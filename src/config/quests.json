@@ -1,0 +1,66 @@
+{
+  "tutorial": [
+    {
+      "id": "tutorial_recruit",
+      "name": "整军备战",
+      "description": "在云京城募兵，让队伍达到 10 人。",
+      "kind": "tutorial",
+      "step": 1,
+      "objectives": [{ "type": "recruit", "required": 10, "description": "队伍人数达到 10" }],
+      "rewardGold": 100,
+      "rewardXp": 80
+    },
+    {
+      "id": "tutorial_bandits",
+      "name": "初试锋芒",
+      "description": "击败 1 队流寇。",
+      "kind": "tutorial",
+      "step": 2,
+      "objectives": [{ "type": "defeat", "targetId": "bandit_small", "required": 1, "description": "击败流寇小股" }],
+      "rewardGold": 150,
+      "rewardXp": 120
+    },
+    {
+      "id": "tutorial_promote",
+      "name": "锻炼乡勇",
+      "description": "将任意乡勇晋升为 2 阶兵种。",
+      "kind": "tutorial",
+      "step": 3,
+      "objectives": [{ "type": "promote", "targetId": "militia", "required": 1, "description": "完成一次乡勇晋升" }],
+      "rewardGold": 180,
+      "rewardXp": 160
+    },
+    {
+      "id": "tutorial_heifeng_boss",
+      "name": "黑风寨之乱",
+      "description": "击败黑风寨外围敌方首领偏师。",
+      "kind": "tutorial",
+      "step": 4,
+      "objectives": [{ "type": "defeatBoss", "targetId": "heifeng_boss", "required": 1, "description": "击败黑风寨首领偏师" }],
+      "rewardGold": 500,
+      "rewardXp": 300
+    }
+  ],
+  "bounties": [
+    {
+      "id": "bounty_hunt_bandits",
+      "name": "清剿流寇",
+      "type": "hunt",
+      "targetIds": ["bandit_small", "rebel_medium"],
+      "rewardGoldMin": 250,
+      "rewardGoldMax": 500,
+      "required": 1,
+      "description": "清剿指定数量的流寇或叛军。"
+    },
+    {
+      "id": "bounty_deliver_rations",
+      "name": "军粮转运",
+      "type": "deliver",
+      "targetIds": ["qingxi", "yanmen"],
+      "rewardGoldMin": 250,
+      "rewardGoldMax": 500,
+      "required": 1,
+      "description": "将军粮运送至指定友好城镇。"
+    }
+  ]
+}

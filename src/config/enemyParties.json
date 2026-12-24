@@ -1,0 +1,80 @@
+[
+  {
+    "id": "bandit_small",
+    "name": "流寇小股",
+    "origin": "ranger",
+    "faction": "bandit",
+    "power": 150,
+    "minSize": 8,
+    "maxSize": 15,
+    "squads": [{ "troopId": "militia", "count": 12, "wounded": 0, "xpPool": 0 }],
+    "troopPools": [{ "troopId": "militia", "minCount": 8, "maxCount": 15 }],
+    "spawnZoneIds": ["zone_yunjing_bandits", "zone_qingxi_bandits"]
+  },
+  {
+    "id": "rebel_medium",
+    "name": "叛军偏师",
+    "origin": "commander",
+    "faction": "enemy",
+    "power": 680,
+    "minSize": 20,
+    "maxSize": 35,
+    "squads": [
+      { "troopId": "shieldman", "count": 14, "wounded": 0, "xpPool": 0 },
+      { "troopId": "archer", "count": 8, "wounded": 0, "xpPool": 0 },
+      { "troopId": "light_cav", "count": 4, "wounded": 0, "xpPool": 0 }
+    ],
+    "troopPools": [
+      { "troopId": "shieldman", "minCount": 10, "maxCount": 18 },
+      { "troopId": "archer", "minCount": 5, "maxCount": 10 },
+      { "troopId": "light_cav", "minCount": 2, "maxCount": 6 }
+    ],
+    "spawnZoneIds": ["zone_road_rebels", "zone_heifeng_rebels"]
+  },
+  {
+    "id": "elite_large",
+    "name": "敌国精锐",
+    "origin": "commander",
+    "faction": "enemy",
+    "power": 1800,
+    "minSize": 45,
+    "maxSize": 55,
+    "squads": [
+      { "troopId": "heavy_inf", "count": 18, "wounded": 0, "xpPool": 0 },
+      { "troopId": "crossbow", "count": 12, "wounded": 0, "xpPool": 0 },
+      { "troopId": "heavy_cav", "count": 10, "wounded": 0, "xpPool": 0 },
+      { "troopId": "shieldman", "count": 10, "wounded": 0, "xpPool": 0 }
+    ],
+    "troopPools": [
+      { "troopId": "heavy_inf", "minCount": 15, "maxCount": 22 },
+      { "troopId": "crossbow", "minCount": 8, "maxCount": 15 },
+      { "troopId": "heavy_cav", "minCount": 7, "maxCount": 12 },
+      { "troopId": "shieldman", "minCount": 8, "maxCount": 14 }
+    ],
+    "spawnZoneIds": ["zone_yanmen_elites"]
+  },
+  {
+    "id": "heifeng_boss",
+    "name": "黑风寨首领偏师",
+    "origin": "commander",
+    "faction": "bandit",
+    "power": 1900,
+    "minSize": 45,
+    "maxSize": 55,
+    "squads": [
+      { "troopId": "heavy_inf", "count": 16, "wounded": 0, "xpPool": 0 },
+      { "troopId": "shieldman", "count": 14, "wounded": 0, "xpPool": 0 },
+      { "troopId": "archer", "count": 10, "wounded": 0, "xpPool": 0 },
+      { "troopId": "light_cav", "count": 10, "wounded": 0, "xpPool": 0 }
+    ],
+    "troopPools": [
+      { "troopId": "heavy_inf", "minCount": 14, "maxCount": 20 },
+      { "troopId": "shieldman", "minCount": 10, "maxCount": 18 },
+      { "troopId": "archer", "minCount": 8, "maxCount": 13 },
+      { "troopId": "light_cav", "minCount": 7, "maxCount": 12 }
+    ],
+    "spawnZoneIds": ["zone_heifeng_boss"],
+    "objective": "tutorial_step_4",
+    "boss": true
+  }
+]

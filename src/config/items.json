@@ -1,0 +1,21 @@
+[
+  { "id": "dao_common", "name": "普通横刀", "category": "weapon", "weaponType": "dao", "basePrice": 60, "atk": 8, "description": "制式横刀，适合日常作战。" },
+  { "id": "dao_steel", "name": "精钢横刀", "category": "weapon", "weaponType": "dao", "basePrice": 180, "atk": 18, "description": "精钢锻打的锋利横刀。" },
+  { "id": "spear_iron", "name": "玄铁长枪", "category": "weapon", "weaponType": "spear", "basePrice": 190, "atk": 20, "description": "沉稳锋利的长枪。" },
+  { "id": "bow_hunter", "name": "猎弓", "category": "weapon", "weaponType": "bow", "basePrice": 120, "atk": 12, "description": "适合野外狩猎的硬木弓。" },
+  { "id": "bow_strong", "name": "强弓", "category": "weapon", "weaponType": "bow", "basePrice": 260, "atk": 24, "description": "需要臂力才能驾驭的强弓。" },
+  { "id": "armor_cloth", "name": "布衣", "category": "armor", "basePrice": 40, "armor": 2, "description": "轻便的布制衣物。" },
+  { "id": "armor_light", "name": "轻甲", "category": "armor", "basePrice": 160, "armor": 10, "description": "便于行动的轻型甲胄。" },
+  { "id": "armor_heavy", "name": "玄甲", "category": "armor", "basePrice": 360, "armor": 24, "description": "防护出色的重型甲胄。" },
+  { "id": "horse_pony", "name": "驽马", "category": "horse", "basePrice": 140, "speedBonus": 0.15, "description": "耐力一般但价格便宜的坐骑。" },
+  { "id": "horse_war", "name": "战马", "category": "horse", "basePrice": 320, "speedBonus": 0.35, "description": "适合冲阵和长途行军的战马。" },
+  { "id": "horse_heavy", "name": "铁骑战马", "category": "horse", "basePrice": 520, "speedBonus": 0.45, "description": "披甲战马，负重和冲击力都很强。" },
+  { "id": "food_ration", "name": "军粮", "category": "food", "basePrice": 12, "description": "一份可供一名士兵一日食用的军粮。" },
+  { "id": "salt", "name": "精盐", "category": "trade", "basePrice": 40, "description": "云京城出产的精盐。" },
+  { "id": "tea", "name": "青溪茗茶", "category": "trade", "basePrice": 35, "description": "青溪镇出产的香茶。" },
+  { "id": "fur", "name": "北地皮毛", "category": "trade", "basePrice": 55, "description": "雁门关一带出产的皮毛。" },
+  { "id": "spoils_blade", "name": "缴获兵刃", "category": "loot", "basePrice": 35, "atk": 3, "description": "战场上缴获的旧兵刃。" },
+  { "id": "spoils_armor", "name": "破损甲片", "category": "loot", "basePrice": 45, "armor": 2, "description": "还能卖给铁匠的破损甲片。" },
+  { "id": "battleSpoils", "name": "战场缴获", "category": "loot", "basePrice": 40, "description": "从敌军营地缴获的杂物。" },
+  { "id": "fieldSupplies", "name": "军需补给", "category": "loot", "basePrice": 25, "description": "可转卖的多余军需。" }
+]

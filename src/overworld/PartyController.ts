@@ -1,0 +1,211 @@
+import * as THREE from 'three'
+import { useGameStore } from '../store/useGameStore'
+import { getLod2Geometry } from '../engine/ProceduralModels'
+import { getToonMaterial } from '../engine/ToonMaterialFactory'
+import { getWorldHeight, ChunkManager } from './ChunkManager'
+import { NavGrid } from './NavGrid'
+
+export interface PartyControllerOptions {
+  onEnterTown?: (townId: string) => void
+  baseSpeed?: number
+}
+
+// 管理大地图棋子、贴地路径和时间推进，所有移动状态都保存在这里。
+export class PartyController {
+  readonly root = new THREE.Group()
+  readonly position = new THREE.Vector3()
+  readonly pathPreview = new THREE.Group()
+  readonly gameStore = useGameStore()
+  readonly baseSpeed: number
+  onEnterTown: ((townId: string) => void) | null
+  timeScale: 0 | 1 | 2 = 1
+  resting = false
+  private readonly marker = new THREE.Mesh(
+    new THREE.RingGeometry(1.15, 1.45, 20),
+    getToonMaterial('#D9A441'),
+  )
+  private readonly token: THREE.Mesh
+  private readonly pathLine = new THREE.Line(
+    new THREE.BufferGeometry(),
+    new THREE.LineDashedMaterial({ color: '#D9A441', dashSize: 0.55, gapSize: 0.35 }),
+  )
+  private readonly pathPoints: Array<{ x: number; z: number }> = []
+  private readonly target = new THREE.Vector3()
+  private pathIndex = 0
+  private targetTownId: string | undefined
+  private targetTownX = 0
+  private targetTownZ = 0
+  private moving = false
+  private disposed = false
+  private previewDirty = false
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly chunkManager: ChunkManager,
+    private readonly navGrid: NavGrid,
+    options: PartyControllerOptions = {},
+  ) {
+    this.baseSpeed = options.baseSpeed ?? 5
+    this.onEnterTown = options.onEnterTown ?? null
+    this.position.set(this.gameStore.playerMapPos.x, getWorldHeight(this.gameStore.playerMapPos.x, this.gameStore.playerMapPos.z), this.gameStore.playerMapPos.z)
+    this.root.name = 'player-party-token'
+    this.token = new THREE.Mesh(getLod2Geometry(true), getToonMaterial('#B13A2E'))
+    this.token.scale.setScalar(1.9)
+    this.token.position.y = 0.2
+    this.root.add(this.token, this.marker, this.pathPreview)
+    this.marker.rotation.x = -Math.PI / 2
+    this.pathLine.visible = false
+    this.pathPreview.add(this.pathLine)
+    this.scene.add(this.root)
+    this.syncVisualPosition()
+  }
+
+  get isMoving(): boolean { return this.moving }
+
+  get moveSpeed(): number {
+    // 规格书 5.2：玩家战略机动优势、骑兵占比和官道加成按顺序相乘。
+    const roadBonus = this.navGrid.isOnRoad(this.position.x, this.position.z) ? 1.25 : 1
+    return this.baseSpeed * (1 + this.gameStore.cavalryRatio * 0.35) * roadBonus * 1.1
+  }
+
+  setTimeScale(scale: 0 | 1 | 2): void {
+    this.timeScale = scale
+  }
+
+  setResting(resting: boolean): void {
+    this.resting = resting
+  }
+
+  resetPosition(worldX: number, worldZ: number): void {
+    const point = this.findNearestWalkable(worldX, worldZ)
+    this.position.set(point.x, getWorldHeight(point.x, point.z), point.z)
+    this.gameStore.playerMapPos = { x: point.x, z: point.z }
+    this.clearPath()
+    this.syncVisualPosition()
+  }
+
+  moveTo(worldX: number, worldZ: number, targetTownId?: string): boolean {
+    const destination = this.findNearestWalkable(worldX, worldZ)
+    const path = this.navGrid.findPath(this.position.x, this.position.z, destination.x, destination.z)
+    if (path.length === 0) return false
+    this.pathPoints.length = 0
+    for (const point of path) this.pathPoints.push(point)
+    this.pathIndex = this.pathPoints.length > 1 ? 1 : 0
+    this.targetTownId = targetTownId
+    this.targetTownX = worldX
+    this.targetTownZ = worldZ
+    this.moving = this.pathIndex > 0
+    this.previewDirty = true
+    this.updatePathPreview()
+    return true
+  }
+
+  update(dt: number): void {
+    if (this.disposed) return
+    const safeDt = Math.max(0, Math.min(dt, 0.1))
+    if (this.moving) {
+      const pathPoint = this.pathPoints[this.pathIndex]
+      if (!pathPoint) {
+        this.finishMovement()
+      } else {
+        this.target.set(pathPoint.x, getWorldHeight(pathPoint.x, pathPoint.z), pathPoint.z)
+        const dx = this.target.x - this.position.x
+        const dz = this.target.z - this.position.z
+        const distance = Math.hypot(dx, dz)
+        const step = this.moveSpeed * safeDt
+        if (distance <= step || distance < 0.03) {
+          this.position.x = this.target.x
+          this.position.z = this.target.z
+          this.pathIndex += 1
+          if (this.pathIndex >= this.pathPoints.length) this.finishMovement()
+        } else {
+          this.position.x += dx / distance * step
+          this.position.z += dz / distance * step
+        }
+        this.position.y = getWorldHeight(this.position.x, this.position.z)
+        this.gameStore.playerMapPos = { x: this.position.x, z: this.position.z }
+        this.syncVisualPosition()
+      }
+    }
+    if (this.timeScale > 0 && (this.moving || this.resting)) {
+      // 1 个现实秒对应 0.25 个游戏小时，倍速只影响世界时钟。
+      this.gameStore.advanceTime(safeDt * 0.25 * this.timeScale)
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    this.root.removeFromParent()
+    this.pathLine.geometry.dispose()
+    ;(this.pathLine.material as THREE.Material).dispose()
+    this.marker.geometry.dispose()
+  }
+
+  private finishMovement(): void {
+    this.moving = false
+    this.pathIndex = 0
+    this.updatePathPreview()
+    if (this.targetTownId && Math.hypot(this.position.x - this.targetTownX, this.position.z - this.targetTownZ) < 4.2) {
+      const townId = this.targetTownId
+      this.targetTownId = undefined
+      this.onEnterTown?.(townId)
+    }
+  }
+
+  private clearPath(): void {
+    this.pathPoints.length = 0
+    this.pathIndex = 0
+    this.targetTownId = undefined
+    this.targetTownX = 0
+    this.targetTownZ = 0
+    this.moving = false
+    this.updatePathPreview()
+  }
+
+  private updatePathPreview(): void {
+    if (!this.previewDirty && this.pathLine.visible === this.moving) return
+    this.previewDirty = false
+    if (!this.moving || this.pathPoints.length < 2) {
+      this.pathLine.visible = false
+      return
+    }
+    const vertices = new Float32Array((this.pathPoints.length - this.pathIndex + 1) * 3)
+    let offset = 0
+    vertices[offset++] = this.position.x
+    vertices[offset++] = getWorldHeight(this.position.x, this.position.z) + 0.08
+    vertices[offset++] = this.position.z
+    for (let index = this.pathIndex; index < this.pathPoints.length; index += 1) {
+      const point = this.pathPoints[index]!
+      vertices[offset++] = point.x
+      vertices[offset++] = getWorldHeight(point.x, point.z) + 0.08
+      vertices[offset++] = point.z
+    }
+    this.pathLine.geometry.dispose()
+    this.pathLine.geometry = new THREE.BufferGeometry()
+    this.pathLine.geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3))
+    this.pathLine.computeLineDistances()
+    this.pathLine.visible = true
+  }
+
+  private syncVisualPosition(): void {
+    this.root.position.set(this.position.x, this.position.y, this.position.z)
+    this.token.rotation.y = Math.atan2(this.target.x - this.position.x, this.target.z - this.position.z)
+    if (this.moving) this.previewDirty = true
+  }
+
+  private findNearestWalkable(worldX: number, worldZ: number): { x: number; z: number } {
+    const bounds = this.chunkManager.getWorldBounds()
+    const x = THREE.MathUtils.clamp(worldX, bounds.minX, bounds.maxX)
+    const z = THREE.MathUtils.clamp(worldZ, bounds.minZ, bounds.maxZ)
+    if (this.navGrid.isWalkable(x, z)) return { x, z }
+    for (let radius = 2; radius <= 20; radius += 2) {
+      for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+        const candidateX = THREE.MathUtils.clamp(x + Math.cos(angle) * radius, bounds.minX, bounds.maxX)
+        const candidateZ = THREE.MathUtils.clamp(z + Math.sin(angle) * radius, bounds.minZ, bounds.maxZ)
+        if (this.navGrid.isWalkable(candidateX, candidateZ)) return { x: candidateX, z: candidateZ }
+      }
+    }
+    return { x: this.gameStore.playerMapPos.x, z: this.gameStore.playerMapPos.z }
+  }
+}

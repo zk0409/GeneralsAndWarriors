@@ -142,6 +142,7 @@ export class CombatEngine {
   private width = 1
   private height = 1
   private heroLeadership = 10
+  private playerUnitCount = 50
   private readonly playerReserve: string[] = []
   private readonly enemyReserve: string[] = []
   private readonly playerCasualtyTotals: Record<string, number> = {}
@@ -189,7 +190,7 @@ export class CombatEngine {
     return unit
   }
 
-  // 重置百人槽位并将超过五十人的编制保存在援军队列中。
+  // 重置双方实际槽位；超过五十人的编制仍保存在援军队列中。
   startBattle(config: BattleLaunchConfig = createSkirmish50v50Config()): void {
     this.playerReserve.length = 0
     this.enemyReserve.length = 0
@@ -199,16 +200,17 @@ export class CombatEngine {
     const enemyRoster = config.enemyTroops.length ? config.enemyTroops : ['militia']
     for (let index = 50; index < playerRoster.length; index++) this.playerReserve.push(playerRoster[index]!)
     for (let index = 50; index < enemyRoster.length; index++) this.enemyReserve.push(enemyRoster[index]!)
+    this.playerUnitCount = Math.min(50, Math.max(1, playerRoster.length))
 
     for (const unit of this.units) {
-      const enemy = unit.id >= 50
+      const enemy = unit.id >= this.playerUnitCount
       const roster = enemy ? enemyRoster : playerRoster
-      const rosterIndex = unit.id % 50
+      const rosterIndex = enemy ? unit.id - this.playerUnitCount : unit.id
       const troop = troopById.get(roster[rosterIndex] ?? 'militia') ?? troopById.get('militia')!
       unit.faction = enemy ? 'enemy' : 'player'
       unit.team = enemy ? 'enemy' : 'ally'
       unit.isHero = unit.id === 0
-      unit.isGeneral = unit.id === 50
+      unit.isGeneral = unit.id === this.playerUnitCount
       unit.troopId = troop.id
       unit.troopName = unit.isHero ? '先锋将领' : unit.isGeneral ? '敌方主将' : troop.name
       unit.squadType = troop.squadType

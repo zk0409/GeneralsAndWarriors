@@ -10,6 +10,7 @@ export type AIState = 'IDLE' | 'ADVANCE' | 'ENGAGE' | 'FLANK' | 'RETREAT' | 'DEA
 
 export interface AIUnit {
   id: number
+  isGeneral: boolean
   team: 'ally' | 'enemy'
   squadType: SquadType
   position: { x: number; z: number }
@@ -119,7 +120,7 @@ export class UnitAI {
       const dz = other.position.z - unit.position.z
       let score = dx * dx + dz * dz
       if (unit.squadType === 'cavalry' && other.squadType === 'archer') score *= 0.48
-      if (other.id === 0 || other.id === 50) score *= 0.8
+      if (other.id === 0 || other.isGeneral) score *= 0.8
       if (score < targetDistance) {
         targetDistance = score
         targetIndex = index

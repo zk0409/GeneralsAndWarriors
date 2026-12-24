@@ -1,0 +1,69 @@
+{
+  "mapVersion": "1.0.0",
+  "chunkSize": 100,
+  "gridResolution": 32,
+  "chunks": [
+    {
+      "id": "chunk_0_0",
+      "cx": 0,
+      "cz": 0,
+      "biome": "plains",
+      "townIds": ["yunjing"],
+      "spawnZoneIds": ["zone_yunjing_bandits"]
+    },
+    {
+      "id": "chunk_1_0",
+      "cx": 1,
+      "cz": 0,
+      "biome": "highland",
+      "townIds": ["yanmen"],
+      "spawnZoneIds": ["zone_yanmen_elites"]
+    },
+    {
+      "id": "chunk_0_1",
+      "cx": 0,
+      "cz": 1,
+      "biome": "plains",
+      "townIds": ["heifeng"],
+      "spawnZoneIds": ["zone_heifeng_rebels", "zone_heifeng_boss"]
+    },
+    {
+      "id": "chunk_1_1",
+      "cx": 1,
+      "cz": 1,
+      "biome": "watertown",
+      "townIds": ["qingxi"],
+      "spawnZoneIds": ["zone_qingxi_bandits", "zone_road_rebels"]
+    }
+  ],
+  "roadNodes": [
+    { "id": "yunjing_gate", "x": 42, "z": 44, "neighbors": ["north_pass", "west_bridge"], "kind": "town" },
+    { "id": "north_pass", "x": 100, "z": 45, "neighbors": ["yunjing_gate", "yanmen_gate", "north_bridge"], "kind": "pass" },
+    { "id": "yanmen_gate", "x": 154, "z": 46, "neighbors": ["north_pass", "east_boundary", "qingxi_road"], "kind": "town", "river": true, "bridge": true },
+    { "id": "west_bridge", "x": 45, "z": 100, "neighbors": ["yunjing_gate", "heifeng_road", "south_bridge"], "kind": "bridge", "river": true, "bridge": true },
+    { "id": "north_bridge", "x": 150, "z": 100, "neighbors": ["north_pass", "qingxi_road", "east_boundary"], "kind": "bridge", "river": true, "bridge": true },
+    { "id": "heifeng_road", "x": 46, "z": 130, "neighbors": ["west_bridge", "heifeng_gate", "south_bridge"], "kind": "junction" },
+    { "id": "heifeng_gate", "x": 46, "z": 154, "neighbors": ["heifeng_road", "south_bridge"], "kind": "town" },
+    { "id": "south_bridge", "x": 100, "z": 150, "neighbors": ["west_bridge", "heifeng_gate", "qingxi_road"], "kind": "bridge", "river": true, "bridge": true },
+    { "id": "qingxi_road", "x": 130, "z": 148, "neighbors": ["south_bridge", "north_bridge", "qingxi_gate"], "kind": "junction" },
+    { "id": "qingxi_gate", "x": 152, "z": 148, "neighbors": ["qingxi_road", "yanmen_gate", "east_boundary"], "kind": "town" },
+    { "id": "east_boundary", "x": 200, "z": 100, "neighbors": ["yanmen_gate", "north_bridge", "qingxi_gate"], "kind": "boundary" }
+  ],
+  "roadSegments": [
+    { "from": "yunjing_gate", "to": "north_pass", "cost": 1 },
+    { "from": "north_pass", "to": "yanmen_gate", "cost": 1, "river": true, "bridge": true },
+    { "from": "yunjing_gate", "to": "west_bridge", "cost": 1, "river": true, "bridge": true },
+    { "from": "north_pass", "to": "north_bridge", "cost": 1, "river": true, "bridge": true },
+    { "from": "yanmen_gate", "to": "east_boundary", "cost": 1 },
+    { "from": "west_bridge", "to": "heifeng_road", "cost": 1 },
+    { "from": "west_bridge", "to": "south_bridge", "cost": 1, "river": true, "bridge": true },
+    { "from": "heifeng_road", "to": "heifeng_gate", "cost": 1 },
+    { "from": "heifeng_gate", "to": "south_bridge", "cost": 1 },
+    { "from": "south_bridge", "to": "qingxi_road", "cost": 1, "river": true, "bridge": true },
+    { "from": "north_bridge", "to": "qingxi_road", "cost": 1, "river": true, "bridge": true },
+    { "from": "north_bridge", "to": "east_boundary", "cost": 1 },
+    { "from": "qingxi_road", "to": "qingxi_gate", "cost": 1 },
+    { "from": "qingxi_gate", "to": "yanmen_gate", "cost": 1 },
+    { "from": "qingxi_gate", "to": "east_boundary", "cost": 1 }
+  ]
+}

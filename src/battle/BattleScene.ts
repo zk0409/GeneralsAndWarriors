@@ -154,24 +154,30 @@ export class BattleScene {
   // 初次建立百人模型槽位，后续启动只重置战斗数据与单位位置。
   startBattle(config: BattleLaunchConfig = createSkirmish50v50Config()): void {
     if (this.lod) this.lod.dispose()
-    if (this.combat.units.length === 0) {
-      const defaultConfig = createSkirmish50v50Config()
-      for (let index = 0; index < 100; index++) {
-        const enemy = index >= 50
-        const rosterIndex = index % 50
-        const troopId = (enemy ? defaultConfig.enemyTroops : defaultConfig.playerTroops)[rosterIndex]!
-        const troop = troopById.get(troopId)!
+    const playerSlots = Math.min(50, Math.max(1, config.playerTroops.length))
+    const enemySlots = Math.min(50, Math.max(1, config.enemyTroops.length))
+    const requiredSlots = playerSlots + enemySlots
+    // 小规模战斗按实际人数建立槽位，切换到演武时再重建为 50v50。
+    if (this.combat.units.length !== requiredSlots) {
+      for (const unit of this.combat.units) unit.rig.root.removeFromParent()
+      this.combat.units.length = 0
+      this.hudState.unitPositions.length = 0
+      for (let index = 0; index < requiredSlots; index++) {
+        const enemy = index >= playerSlots
+        const rosterIndex = enemy ? index - playerSlots : index
+        const troopId = (enemy ? config.enemyTroops : config.playerTroops)[rosterIndex] ?? 'militia'
+        const troop = troopById.get(troopId) ?? troopById.get('militia')!
         const row = Math.floor(rosterIndex / 10)
         const column = rosterIndex % 10
-        const x = index === 0 ? 0 : (column - 4.5) * 1.7
-        const z = index === 0 ? 12 : enemy ? -4 - row * 1.8 : 12 + row * 1.8
+        const x = rosterIndex === 0 ? 0 : (column - 4.5) * 1.7
+        const z = rosterIndex === 0 ? (enemy ? -8 : 12) : enemy ? -4 - row * 1.8 : 12 + row * 1.8
         const spec: UnitVisualSpec = {
           faction: enemy ? 'enemy' : 'player',
           squadType: troop.squadType,
           weapon: troop.weapon,
           hasShield: troop.hasShield,
           mounted: troop.mounted,
-          isHero: index === 0,
+          isHero: !enemy && rosterIndex === 0,
           tier: troop.tier,
           ...(enemy ? { accentColor: '#71809A' } : {}),
         }
@@ -182,9 +188,10 @@ export class BattleScene {
     } else {
       for (let index = 0; index < this.combat.units.length; index++) {
         const unit = this.combat.units[index]!
-        const enemy = index >= 50
+        const enemy = index >= playerSlots
         const roster = enemy ? config.enemyTroops : config.playerTroops
-        const troop = troopById.get(roster[index % 50] ?? 'militia') ?? troopById.get('militia')!
+        const rosterIndex = enemy ? index - playerSlots : index
+        const troop = troopById.get(roster[rosterIndex] ?? 'militia') ?? troopById.get('militia')!
         const needsHorse = troop.mounted || troop.squadType === 'cavalry'
         if (
           unit.troopId === troop.id
@@ -200,7 +207,7 @@ export class BattleScene {
           weapon: index === 0 ? unit.weapon : troop.weapon,
           hasShield: troop.hasShield,
           mounted: troop.mounted,
-          isHero: index === 0,
+          isHero: !enemy && rosterIndex === 0,
           tier: troop.tier,
           ...(enemy ? { accentColor: '#71809A' } : {}),
         }
@@ -215,10 +222,10 @@ export class BattleScene {
     this.combat.timeScale = 1
     this.heroDownObserved = false
     this.camera.setOverview(false)
+    this.hudState.unitPositions.length = this.combat.units.length
     for (let index = 0; index < this.combat.units.length; index++) {
       const unit = this.combat.units[index]!
-      const snapshot = this.hudState.unitPositions[index]
-      if (!snapshot) continue
+      const snapshot = this.hudState.unitPositions[index] ?? (this.hudState.unitPositions[index] = { x: 0, z: 0, team: unit.team, hp: unit.hp })
       snapshot.x = unit.position.x
       snapshot.z = unit.position.z
       snapshot.team = unit.team
