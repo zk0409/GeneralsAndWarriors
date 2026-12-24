@@ -28,7 +28,14 @@ export class BattleScene {
   private heroDownObserved = false
   private disposed = false
 
-  constructor(private readonly manager: RendererManager, width: number, height: number, outlineEnabled: boolean, particleDensity: number) {
+  constructor(
+    private readonly manager: RendererManager,
+    width: number,
+    height: number,
+    outlineEnabled: boolean,
+    particleDensity: number,
+    initialBattleConfig: BattleLaunchConfig = createSkirmish50v50Config(),
+  ) {
     this.outlineEnabled = outlineEnabled
     this.scene.background = new THREE.Color('#9CB8A2')
     this.scene.fog = new THREE.Fog('#9CB8A2', 65, 185)
@@ -43,7 +50,7 @@ export class BattleScene {
     this.vfx = new BattleVFX(particleDensity)
     this.scene.add(this.vfx.root)
     this.combat = new CombatEngine(this.vfx, this.camera)
-    this.startBattle()
+    this.startBattle(initialBattleConfig)
     this.lod = new LODManager(this.scene, this.combat.units, this.quality)
     this.lod.setOutlineEnabled(outlineEnabled)
     this.camera.update(1, this.heroPosition, this.mounted)
@@ -167,6 +174,7 @@ export class BattleScene {
         const rosterIndex = enemy ? index - playerSlots : index
         const troopId = (enemy ? config.enemyTroops : config.playerTroops)[rosterIndex] ?? 'militia'
         const troop = troopById.get(troopId) ?? troopById.get('militia')!
+        const heroProfile = !enemy && rosterIndex === 0 ? config.heroProfile : undefined
         const row = Math.floor(rosterIndex / 10)
         const column = rosterIndex % 10
         const x = rosterIndex === 0 ? 0 : (column - 4.5) * 1.7
@@ -174,11 +182,12 @@ export class BattleScene {
         const spec: UnitVisualSpec = {
           faction: enemy ? 'enemy' : 'player',
           squadType: troop.squadType,
-          weapon: troop.weapon,
-          hasShield: troop.hasShield,
-          mounted: troop.mounted,
+          weapon: heroProfile?.weapon ?? troop.weapon,
+          hasShield: heroProfile ? false : troop.hasShield,
+          mounted: heroProfile ? heroProfile.hasHorse : troop.mounted,
           isHero: !enemy && rosterIndex === 0,
           tier: troop.tier,
+          ...(!enemy && rosterIndex === 0 && heroProfile?.accentColor ? { accentColor: heroProfile.accentColor } : {}),
           ...(enemy ? { accentColor: '#71809A' } : {}),
         }
         const rig = createLod0Unit(spec, this.outlineEnabled)
@@ -192,24 +201,29 @@ export class BattleScene {
         const roster = enemy ? config.enemyTroops : config.playerTroops
         const rosterIndex = enemy ? index - playerSlots : index
         const troop = troopById.get(roster[rosterIndex] ?? 'militia') ?? troopById.get('militia')!
-        const needsHorse = troop.mounted || troop.squadType === 'cavalry'
+        const heroProfile = !enemy && rosterIndex === 0 ? config.heroProfile : undefined
+        const weapon = heroProfile?.weapon ?? troop.weapon
+        const mounted = heroProfile ? heroProfile.hasHorse : troop.mounted
+        const accentColor = enemy ? '#71809A' : heroProfile?.accentColor
+        const needsHorse = mounted || troop.squadType === 'cavalry'
         if (
           unit.troopId === troop.id
           && unit.squadType === troop.squadType
-          && unit.weapon === troop.weapon
-          && unit.hasShield === troop.hasShield
-          && unit.mounted === troop.mounted
+          && unit.weapon === weapon
+          && unit.hasShield === (heroProfile ? false : troop.hasShield)
+          && unit.mounted === mounted
+          && unit.accentColor === accentColor
           && Boolean(unit.rig.horse) === needsHorse
         ) continue
         const spec: UnitVisualSpec = {
           faction: enemy ? 'enemy' : 'player',
           squadType: troop.squadType,
-          weapon: index === 0 ? unit.weapon : troop.weapon,
-          hasShield: troop.hasShield,
-          mounted: troop.mounted,
+          weapon,
+          hasShield: heroProfile ? false : troop.hasShield,
+          mounted,
           isHero: !enemy && rosterIndex === 0,
           tier: troop.tier,
-          ...(enemy ? { accentColor: '#71809A' } : {}),
+          ...(accentColor ? { accentColor } : {}),
         }
         unit.rig.root.removeFromParent()
         const rig = createLod0Unit(spec, this.outlineEnabled)
@@ -240,6 +254,7 @@ export class BattleScene {
   }
 
   startSkirmish50v50(): void { this.startBattle(createSkirmish50v50Config()) }
+  retreatBattle(): BattleResultSummary { return this.combat.retreatBattle() }
   runCrowdStressTest(): void { this.combat.gatherAllUnitsAroundHero(12) }
   setTimeScale(scale: 1 | 3): void { this.combat.timeScale = scale }
   simulateToResult(): BattleResultSummary { return this.combat.simulateRemainingBattle() }

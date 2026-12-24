@@ -1,14 +1,20 @@
 import * as THREE from 'three'
+import itemsJson from '../config/items.json'
+import originsJson from '../config/origins.json'
 import { useGameStore } from '../store/useGameStore'
 import { getLod2Geometry } from '../engine/ProceduralModels'
 import { getToonMaterial } from '../engine/ToonMaterialFactory'
 import { getWorldHeight, ChunkManager } from './ChunkManager'
 import { NavGrid } from './NavGrid'
+import type { ItemConfig, OriginConfig } from '../types/overworld'
 
 export interface PartyControllerOptions {
   onEnterTown?: (townId: string) => void
   baseSpeed?: number
 }
+
+const items = itemsJson as ItemConfig[]
+const origins = originsJson as OriginConfig[]
 
 // 管理大地图棋子、贴地路径和时间推进，所有移动状态都保存在这里。
 export class PartyController {
@@ -52,6 +58,7 @@ export class PartyController {
     this.token = new THREE.Mesh(getLod2Geometry(true), getToonMaterial('#B13A2E'))
     this.token.scale.setScalar(1.9)
     this.token.position.y = 0.2
+    this.refreshHeroVisual()
     this.root.add(this.token, this.marker, this.pathPreview)
     this.marker.rotation.x = -Math.PI / 2
     this.pathLine.visible = false
@@ -65,7 +72,16 @@ export class PartyController {
   get moveSpeed(): number {
     // 规格书 5.2：玩家战略机动优势、骑兵占比和官道加成按顺序相乘。
     const roadBonus = this.navGrid.isOnRoad(this.position.x, this.position.z) ? 1.25 : 1
-    return this.baseSpeed * (1 + this.gameStore.cavalryRatio * 0.35) * roadBonus * 1.1
+    const horseBonus = items.find((item) => item.id === this.gameStore.hero.equipment.horseId)?.speedBonus ?? 0
+    return this.baseSpeed * (1 + this.gameStore.cavalryRatio * 0.35) * roadBonus * 1.1 * (1 + horseBonus)
+  }
+
+  refreshHeroVisual(): void {
+    // 主角换出身或坐骑时同步更新大地图棋子颜色与骑乘几何。
+    const origin = origins.find((entry) => entry.id === this.gameStore.hero.originId)
+    const horse = items.find((item) => item.id === this.gameStore.hero.equipment.horseId && item.category === 'horse')
+    this.token.geometry = getLod2Geometry(Boolean(horse))
+    this.token.material = getToonMaterial(origin?.theme.primary ?? '#B13A2E')
   }
 
   setTimeScale(scale: 0 | 1 | 2): void {

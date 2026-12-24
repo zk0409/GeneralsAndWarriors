@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import townsJson from '../config/towns.json'
-import type { BattleDebugStats } from '../types/battle'
+import troopsJson from '../config/troops.json'
+import type { BattleDebugStats, TroopConfig } from '../types/battle'
 import type { TownConfig } from '../types/overworld'
 import type { OverworldOverlaySnapshot, OverworldScene } from '../overworld/OverworldScene'
 import { useGameStore } from '../store/useGameStore'
@@ -13,12 +14,13 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   openTown: [townId: string]
-  skirmish: []
+  openParty: []
 }>()
 
 const game = useGameStore()
 const world = useWorldStore()
 const towns = townsJson as TownConfig[]
+const troops = troopsJson as TroopConfig[]
 const mapCanvas = ref<HTMLCanvasElement | null>(null)
 const snapshot = ref<OverworldOverlaySnapshot | null>(null)
 const timeScale = ref<0 | 1 | 2>(1)
@@ -47,6 +49,16 @@ const timePeriod = computed(() => {
 const visibleTowns = computed(() => (snapshot.value?.towns ?? []).filter((town) => town.visible))
 const visibleEnemies = computed(() => (snapshot.value?.enemies ?? []).filter((enemy) => enemy.visible))
 const activeBounty = computed(() => game.quests.activeBounty)
+// 红点只在属性点可分配或实际满足升级经验与铜钱条件时出现。
+const hasPromotableTroop = computed(() => game.party.some((stack) => {
+  const troop = troops.find((entry) => entry.id === stack.troopId)
+  if (!troop || stack.count <= 0 || stack.xpPool < (troop.xpToUpgrade || (troop.tier === 1 ? 100 : 260))) return false
+  return troop.upgradesTo.some((targetId) => {
+    const target = troops.find((entry) => entry.id === targetId)
+    return Boolean(target) && game.gold >= (target?.upgradeCost || (troop.tier === 1 ? 30 : 80))
+  })
+}))
+const showPartyHint = computed(() => game.hero.statPoints > 0 || hasPromotableTroop.value)
 
 function cycleTimeScale(): void {
   // 时间按钮按暂停、1 倍、2 倍循环，并同步大地图控制器。
@@ -232,7 +244,10 @@ watch(snapshot, drawMinimap)
       <button class="min-h-12 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/80 px-3 text-xs font-semibold" @click="scene.camera.centerOn(game.playerMapPos.x, game.playerMapPos.z)">回中主角</button>
       <button class="min-h-12 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/80 px-3 text-xs font-semibold" @click="scene.camera.rotateBy(-0.45)">左旋</button>
       <button class="min-h-12 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/80 px-3 text-xs font-semibold" @click="scene.camera.rotateBy(0.45)">右旋</button>
-      <button class="min-h-12 rounded border border-[#C83E37] bg-[#C83E37]/90 px-3 text-xs font-bold" @click="emit('skirmish')">50v50 演武</button>
+      <button class="relative min-h-12 rounded border border-[#D9A441] bg-[#C83E37]/90 px-3 text-xs font-bold" @click="emit('openParty')">
+        部队与养成
+        <span v-if="showPartyHint" class="absolute -right-1 -top-1 h-3 w-3 rounded-full border border-[#F5EFE2] bg-gradient-to-br from-[#D9A441] to-[#C83E37] shadow-[0_0_8px_#C83E37]" aria-label="有可分配属性点或可晋升兵种" />
+      </button>
     </div>
   </div>
 </template>

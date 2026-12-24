@@ -3,6 +3,7 @@ import balanceData from '../config/balance.json'
 import troopsData from '../config/troops.json'
 import type { Lod0UnitRig, UnitVisualSpec } from '../engine/ProceduralModels'
 import { setUnitMounted, setUnitWeapon } from '../engine/ProceduralModels'
+import { audioSynth } from '../engine/AudioSynth'
 import type { InputSnapshot } from '../engine/InputManager'
 import type { CommandState, SquadType, WeaponType } from '../types/game'
 import type { BattleKillFeedItem, BattleResultSummary, BalanceConfig, LodLevel, TroopConfig } from '../types/battle'
@@ -20,6 +21,21 @@ export interface BattleLaunchConfig {
   playerTroops: string[]
   enemyTroops: string[]
   heroLeadership?: number
+  heroProfile?: {
+    might: number
+    leadership: number
+    vitality: number
+    maxHp: number
+    hp: number
+    weapon: WeaponType
+    hasBow: boolean
+    weaponBonusAtk: number
+    armorBonus: number
+    hasHorse: boolean
+    accentColor?: string
+    originId?: import('../types/game').HeroOriginId
+    bowWeaponBonusAtk?: number
+  }
 }
 
 // 为两边各准备主将与四十九名混编士兵，超出前五十名的兵种留作增援。
@@ -71,6 +87,13 @@ export interface CombatUnit extends VFXUnit {
   stamina: number
   rage: number
   weapon: WeaponType
+  primaryWeapon: WeaponType
+  hasBow: boolean
+  canMount: boolean
+  freeWeaponSwap: boolean
+  primaryWeaponBaseAtk: number
+  bowWeaponBaseAtk: number
+  accentColor?: string
   hasShield: boolean
   armor: number
   weaponBaseAtk: number
@@ -170,6 +193,9 @@ export class CombatEngine {
       rig, position: rig.root.position, velocity: new THREE.Vector3(),
       spawn: new THREE.Vector3(x, 0, z), facing: spec.faction === 'enemy' ? 0 : Math.PI,
       hp: maxHp, maxHp, stamina: 100, rage: 0, weapon: troop.weapon,
+      primaryWeapon: troop.weapon, hasBow: true, canMount: true, freeWeaponSwap: true,
+      primaryWeaponBaseAtk: troop.attack, bowWeaponBaseAtk: troop.attack,
+      ...(spec.accentColor ? { accentColor: spec.accentColor } : {}),
       mounted: troop.mounted, hasShield: troop.hasShield, armor: troop.armor,
       weaponBaseAtk: troop.attack, might: spec.isHero ? 30 : 8,
       stagger: 0, invincible: 0, blocking: false, blockAt: -Infinity,
@@ -215,20 +241,30 @@ export class CombatEngine {
       unit.troopName = unit.isHero ? '先锋将领' : unit.isGeneral ? '敌方主将' : troop.name
       unit.squadType = troop.squadType
       unit.tier = troop.tier
-      unit.weapon = unit.isHero ? unit.weapon : troop.weapon
-      unit.mounted = troop.mounted
-      unit.hasShield = troop.hasShield
-      unit.armor = troop.armor
-      unit.weaponBaseAtk = unit.isHero ? unit.weaponBaseAtk : troop.attack
+      const heroProfile = unit.isHero ? config.heroProfile : undefined
+      unit.weapon = heroProfile?.weapon ?? (unit.isHero ? unit.weapon : troop.weapon)
+      unit.primaryWeapon = heroProfile?.weapon ?? unit.weapon
+      unit.hasBow = heroProfile ? heroProfile.hasBow : true
+      unit.canMount = heroProfile ? heroProfile.hasHorse : true
+      unit.freeWeaponSwap = !heroProfile
+      unit.primaryWeaponBaseAtk = heroProfile?.weaponBonusAtk ?? troop.attack
+      unit.bowWeaponBaseAtk = heroProfile?.bowWeaponBonusAtk ?? heroProfile?.weaponBonusAtk ?? troop.attack
+      unit.mounted = heroProfile ? heroProfile.hasHorse : troop.mounted
+      unit.hasShield = heroProfile ? false : troop.hasShield
+      unit.armor = heroProfile?.armorBonus ?? troop.armor
+      unit.weaponBaseAtk = heroProfile?.weaponBonusAtk ?? (unit.isHero ? unit.weaponBaseAtk : troop.attack)
+      if (heroProfile?.accentColor) unit.accentColor = heroProfile.accentColor
+      else delete unit.accentColor
       unit.attackRange = troop.attackRange
       unit.attackCooldownBase = troop.attackCooldown
       unit.moveSpeedBase = troop.moveSpeed
-      unit.maxSpeed = troop.moveSpeed
+      unit.maxSpeed = unit.isHero ? unit.mounted ? 12 : 5 : troop.moveSpeed
       unit.powerScore = troop.powerScore
       unit.antiCavalry = troop.antiCavalry ?? false
       unit.armorPierce = troop.armorPierce ?? 0
-      unit.maxHp = unit.isHero ? 520 : troop.maxHp
-      unit.hp = unit.maxHp
+      unit.maxHp = heroProfile?.maxHp ?? (unit.isHero ? 520 : troop.maxHp)
+      unit.hp = heroProfile ? THREE.MathUtils.clamp(heroProfile.hp, 0, unit.maxHp) : unit.maxHp
+      if (heroProfile) unit.might = heroProfile.might
       unit.morale = 100
       this.vfx.restoreFlash(unit)
       unit.flashTime = 0
@@ -260,6 +296,7 @@ export class CombatEngine {
     }
     this.hero = this.units[0]!
     this.heroLeadership = Math.max(0, config.heroLeadership ?? 10)
+    audioSynth.playHorn()
     this.playerMorale = 100
     this.enemyMorale = 100
     this.playerReinforcements = this.playerReserve.length
@@ -346,6 +383,15 @@ export class CombatEngine {
     this.result = summary
     this.battleEnded = true
     this.announce(victory ? '战局已定 · 我军获胜' : '战局已定 · 敌军获胜')
+    return summary
+  }
+
+  // 撤离按战败结算，并沿用常规败方伤亡推演。
+  retreatBattle(): BattleResultSummary {
+    const summary = this.createResult(false, this.playerAlive, this.enemyAlive, true)
+    this.result = summary
+    this.battleEnded = true
+    this.announce('撤离战场 · 我军败退')
     return summary
   }
 
@@ -461,19 +507,31 @@ export class CombatEngine {
     if (input.pressed.weapon && hero.stagger <= 0) {
       this.cancelAim()
       this.vfx.restoreFlash(hero)
-      hero.weapon = hero.weapon === 'dao' ? 'spear' : hero.weapon === 'spear' ? 'bow' : 'dao'
-      hero.weaponBaseAtk = WEAPON_ATTACK[hero.weapon]
-      hero.attackTime = hero.cooldown = 0
-      hero.hitPending = false
-      setUnitWeapon(hero.rig, hero.weapon)
-      this.announce(hero.weapon === 'dao' ? '环首刀 · 近身连斩' : hero.weapon === 'spear' ? '长枪 · 破阵突刺' : '长弓 · 按住轻击蓄力')
+      if (!hero.hasBow) {
+        this.announce('尚未装备长弓')
+      } else {
+        hero.weapon = hero.freeWeaponSwap
+          ? hero.weapon === 'dao' ? 'spear' : hero.weapon === 'spear' ? 'bow' : 'dao'
+          : hero.weapon === 'bow' ? hero.primaryWeapon : 'bow'
+        hero.weaponBaseAtk = hero.freeWeaponSwap
+          ? WEAPON_ATTACK[hero.weapon]
+          : hero.weapon === 'bow' ? hero.bowWeaponBaseAtk : hero.primaryWeaponBaseAtk
+        hero.attackTime = hero.cooldown = 0
+        hero.hitPending = false
+        setUnitWeapon(hero.rig, hero.weapon)
+        this.announce(hero.weapon === 'bow' ? '长弓 · 按住轻击蓄力' : hero.weapon === 'dao' ? '环首刀 · 近身连斩' : '长枪 · 破阵突刺')
+      }
     }
     if (input.pressed.mount && hero.stagger <= 0) {
-      hero.mounted = !hero.mounted
-      hero.maxSpeed = hero.mounted ? 12 : 5
-      hero.speed = 0
-      setUnitMounted(hero.rig, hero.mounted)
-      this.announce(hero.mounted ? '上马 · 铁骑踏阵' : '下马 · 步战迎敌')
+      if (hero.canMount) {
+        hero.mounted = !hero.mounted
+        hero.maxSpeed = hero.mounted ? 12 : 5
+        hero.speed = 0
+        setUnitMounted(hero.rig, hero.mounted)
+        this.announce(hero.mounted ? '上马 · 铁骑踏阵' : '下马 · 步战迎敌')
+      } else {
+        this.announce('尚未装备战马')
+      }
     }
     hero.blocking = input.held.block && hero.stagger <= 0 && hero.attackTime <= 0 && hero.dodgeTime <= 0 && hero.stamina > 1
     if (hero.blocking) hero.stamina = Math.max(0, hero.stamina - dt * 5)
@@ -536,6 +594,7 @@ export class CombatEngine {
       }
       if (input.released.light && this.aiming) {
         this.fireArrow(hero, Math.min(1, hero.bowCharge / 1.1))
+        audioSynth.playBowRelease()
         hero.cooldown = 0.4
         hero.attackTime = hero.attackDuration = 0.3
         hero.attackKind = 'shot'
@@ -555,6 +614,7 @@ export class CombatEngine {
 
   private startAttack(unit: CombatUnit, kind: 'light' | 'heavy' | 'shot'): void {
     if (unit.isHero) {
+      if (kind !== 'shot') audioSynth.playSlash(kind === 'heavy')
       unit.stamina -= kind === 'heavy' ? 18 : 6
       if (kind === 'light') {
         unit.combo = unit.comboWindow > 0 ? unit.combo % 3 + 1 : 1
@@ -623,6 +683,7 @@ export class CombatEngine {
         attacker.hitPending = false
         attacker.attackTime = 0
         target.rage = Math.min(100, target.rage + 20)
+        audioSynth.playParry()
         this.hitstop = 0.055
         this.camera.triggerShake(0.16, 0.18)
         if (target.inFrustum && target.lod === 0) this.vfx.slash(target.position, target.facing, 'parry')
@@ -643,6 +704,7 @@ export class CombatEngine {
       }
     }
     target.hp = Math.max(0, target.hp - amount)
+    if (attacker.isHero || target.isHero) audioSynth.playHit(heavy || unblockable)
     target.rage = Math.min(100, target.rage + (target.isHero ? 8 : 3))
     attacker.rage = Math.min(100, attacker.rage + (attacker.isHero ? 10 : 3))
     target.stagger = Math.max(target.stagger, frontBlocked && !heavy ? 0 : heavy ? 0.45 : 0.18)
@@ -718,6 +780,7 @@ export class CombatEngine {
 
   private releaseRage(): void {
     const hero = this.hero
+    audioSynth.playRageBurst()
     hero.rage = 0
     hero.invincible = 0.6
     hero.attackTime = hero.attackDuration = 0.55
@@ -967,6 +1030,13 @@ export class CombatEngine {
     unit.hasShield = troop.hasShield
     unit.armor = troop.armor
     unit.weaponBaseAtk = troop.attack
+    unit.primaryWeaponBaseAtk = troop.attack
+    unit.bowWeaponBaseAtk = troop.attack
+    unit.primaryWeapon = troop.weapon
+    unit.hasBow = troop.weapon === 'bow'
+    unit.canMount = troop.mounted
+    unit.freeWeaponSwap = false
+    delete unit.accentColor
     unit.attackRange = troop.attackRange
     unit.attackCooldownBase = troop.attackCooldown
     unit.moveSpeedBase = troop.moveSpeed
@@ -1070,6 +1140,8 @@ export class CombatEngine {
       enemyKilled += item.killed
     }
     const totalEnemyCasualties = enemyWounded + enemyKilled
+    if (victory) audioSynth.playVictory()
+    else audioSynth.playDefeat()
     return {
       victory,
       player: {

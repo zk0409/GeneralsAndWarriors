@@ -124,6 +124,45 @@ export const useWorldStore = defineStore('world', () => {
     }
   }
 
+  function hydrateState(
+    savedTownStates: Record<string, { lastRefreshDay: number; availableRecruits: string[] }>,
+    savedEnemies: Array<WorldEnemyEntity & { spawnZoneId?: string }>,
+    currentDay = 1,
+  ): void {
+    // 保留旧存档中的城镇状态，再为当前地图新增的据点填入默认招募列表。
+    const nextTownStates: Record<string, TownState> = {}
+    for (const [townId, state] of Object.entries(savedTownStates ?? {})) {
+      if (!state || !Array.isArray(state.availableRecruits)) continue
+      nextTownStates[townId] = {
+        lastRefreshDay: Number.isFinite(state.lastRefreshDay) ? state.lastRefreshDay : currentDay,
+        availableRecruits: [...state.availableRecruits],
+      }
+    }
+    for (const town of towns) {
+      if (nextTownStates[town.id]) continue
+      nextTownStates[town.id] = {
+        lastRefreshDay: currentDay,
+        availableRecruits: [...(town.recruitIds ?? [])],
+      }
+    }
+    townStates.value = nextTownStates
+
+    // 旧版本可能没有保存 spawnZoneId，按实体 ID 反推，避免补刷出重复敌军。
+    const zoneIds = worldConfig.value.chunks.flatMap((chunk) => chunk.spawnZoneIds)
+    worldEnemies.value = (savedEnemies ?? []).map((enemy) => ({
+      id: enemy.id,
+      templateId: enemy.templateId,
+      x: enemy.x,
+      z: enemy.z,
+      troops: cloneTroops(enemy.troops ?? []),
+      ...(enemy.spawnZoneId
+        ? { spawnZoneId: enemy.spawnZoneId }
+        : { spawnZoneId: zoneIds.find((zoneId) => enemy.id.includes(`_${zoneId}_`) || enemy.id.endsWith(`_${zoneId}`)) }),
+      ...(enemy.defeated ? { defeated: true } : {}),
+    }))
+    maintainWorldEnemies()
+  }
+
   function setWorldConfig(config: WorldMapConfig): void {
     worldConfig.value = {
       ...config,
@@ -185,6 +224,7 @@ export const useWorldStore = defineStore('world', () => {
     initializeTownStates,
     refreshTownStates,
     maintainWorldEnemies,
+    hydrateState,
     setWorldConfig,
     getItemTownPrice,
     assessEncounter,

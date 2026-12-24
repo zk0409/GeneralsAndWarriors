@@ -4,8 +4,10 @@ import townsJson from '../config/towns.json'
 import itemsJson from '../config/items.json'
 import questsJson from '../config/quests.json'
 import troopsJson from '../config/troops.json'
+import { audioSynth } from '../engine/AudioSynth'
 import type { BountyTemplate, ItemConfig, TownConfig } from '../types/overworld'
 import { useGameStore } from '../store/useGameStore'
+import { useSaveStore } from '../store/useSaveStore'
 import { useWorldStore } from '../store/useWorldStore'
 
 interface RecruitConfig {
@@ -27,6 +29,7 @@ const emit = defineEmits<{
 }>()
 
 const game = useGameStore()
+const saveStore = useSaveStore()
 const world = useWorldStore()
 const towns = townsJson as TownConfig[]
 const items = itemsJson as ItemConfig[]
@@ -54,6 +57,7 @@ const availableBounties = computed(() => bountyTemplates.map((template) => ({
 })))
 
 function close(): void {
+  audioSynth.playButton()
   emit('update:modelValue', false)
 }
 
@@ -66,7 +70,10 @@ function notify(message: string): void {
 }
 
 function recruit(troopId: string, cost: number): void {
-  notify(game.recruitTroop(troopId, cost) ? '募兵成功，队伍已壮大' : '铜钱不足或队伍已满')
+  audioSynth.playButton()
+  const success = game.recruitTroop(troopId, cost)
+  if (success) audioSynth.playCoin()
+  notify(success ? '募兵成功，队伍已壮大' : '铜钱不足或队伍已满')
 }
 
 function inventoryCount(itemId: string): number {
@@ -78,6 +85,8 @@ function buyTrade(item: ItemConfig, quantity: number): void {
   if (!props.townId) return
   const price = world.getItemTownPrice(props.townId, item.id, 'buy')
   const bought = game.buyItem(item.id, price, quantity)
+  audioSynth.playButton()
+  if (bought > 0) audioSynth.playCoin()
   notify(bought > 0 ? `买入${item.name} ×${bought}` : '铜钱不足')
 }
 
@@ -86,6 +95,8 @@ function sellTrade(item: ItemConfig, quantity: number): void {
   if (!props.townId) return
   const price = world.getItemTownPrice(props.townId, item.id, 'sell')
   const sold = game.sellItem(item.id, price, quantity)
+  audioSynth.playButton()
+  if (sold > 0) audioSynth.playCoin()
   notify(sold > 0 ? `卖出${item.name} ×${sold}` : '背包中没有可卖货物')
 }
 
@@ -93,20 +104,27 @@ function buyShopItem(item: ItemConfig): void {
   if (!props.townId) return
   const price = world.getItemTownPrice(props.townId, item.id, 'buy')
   const bought = game.buyItem(item.id, price, 1)
+  audioSynth.playButton()
+  if (bought > 0) audioSynth.playCoin()
   notify(bought > 0 ? `购入${item.name}` : '铜钱不足')
 }
 
 function sellAllLoot(): void {
   const result = game.sellAllLoot()
+  audioSynth.playButton()
+  if (result.soldCount > 0) audioSynth.playCoin()
   notify(`一键出售 ${result.soldCount} 件战利品，获得 ${result.totalGold} 铜钱`)
 }
 
 function refillFood(): void {
   const result = game.refillFoodFor7Days(town.value?.foodPrice ?? 0)
+  audioSynth.playButton()
+  if (result.quantity > 0) audioSynth.playCoin()
   notify(`补入 ${result.quantity} 份军粮，花费 ${result.spent} 铜钱`)
 }
 
 function acceptBounty(template: BountyTemplate): void {
+  audioSynth.playButton()
   notify(game.acceptBounty(template) ? `已接取悬赏：${template.name}` : '已有进行中的悬赏')
 }
 
@@ -115,16 +133,23 @@ function deliverBounty(): void {
   if (!activeBounty.value || !props.townId) return
   game.recordBountyProgress('deliver', props.townId)
   const reward = game.claimBounty()
+  audioSynth.playButton()
+  if (reward > 0) audioSynth.playCoin()
   notify(reward > 0 ? `军粮交付完成，获得 ${reward} 铜钱` : '尚未满足交付条件')
 }
 
 function claimHunt(): void {
   const reward = game.claimBounty()
+  audioSynth.playButton()
+  if (reward > 0) audioSynth.playCoin()
   notify(reward > 0 ? `悬赏结算完成，获得 ${reward} 铜钱` : '清剿进度尚未达标')
 }
 
 function rest(): void {
-  notify(game.restAtInn(props.townId ?? '') ? '客栈休整完成，伤兵已归队' : '铜钱不足或此处无法休整')
+  audioSynth.playButton()
+  const success = game.restAtInn(props.townId ?? '')
+  if (success) saveStore.autoSave()
+  notify(success ? '客栈休整完成，伤兵已归队' : '铜钱不足或此处无法休整')
 }
 
 function quickSellPrice(item: ItemConfig): number {
@@ -156,7 +181,7 @@ function quickSellPrice(item: ItemConfig): number {
 
           <template v-else>
             <nav class="mt-4 grid grid-cols-4 gap-1 border-b border-[#9C7639]/35">
-              <button v-for="tab in [{ id: 'recruit', label: '募兵' }, { id: 'market', label: '市集与铁匠' }, { id: 'bounty', label: '酒馆悬赏' }, { id: 'inn', label: '客栈休整' }]" :key="tab.id" class="min-h-12 border-b-2 px-2 text-xs font-semibold sm:text-sm" :class="activeTab === tab.id ? 'border-[#C83E37] bg-[#C83E37]/10 text-[#C83E37]' : 'border-transparent text-[#76613C]'" @click="activeTab = tab.id as typeof activeTab">{{ tab.label }}</button>
+              <button v-for="tab in [{ id: 'recruit', label: '募兵' }, { id: 'market', label: '市集与铁匠' }, { id: 'bounty', label: '酒馆悬赏' }, { id: 'inn', label: '客栈休整' }]" :key="tab.id" class="min-h-12 border-b-2 px-2 text-xs font-semibold sm:text-sm" :class="activeTab === tab.id ? 'border-[#C83E37] bg-[#C83E37]/10 text-[#C83E37]' : 'border-transparent text-[#76613C]'" @click="audioSynth.playButton(); activeTab = tab.id as typeof activeTab">{{ tab.label }}</button>
             </nav>
 
             <div v-if="activeTab === 'recruit'" class="mt-4 grid gap-3 sm:grid-cols-2">

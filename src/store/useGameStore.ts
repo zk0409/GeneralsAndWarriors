@@ -182,6 +182,8 @@ export const useGameStore = defineStore('game', () => {
       if (itemId) addInventory(itemId, 1)
     }
     questsState.value = { tutorialStep: 1, activeBounty: null }
+    // 贵族初始兵力已达目标时，直接完成募兵教学步骤。
+    if (totalHealthyTroops.value >= 10) questsState.value.tutorialStep = 2
     playerMapPos.value = { x: 42, z: 44 }
     battlesWon.value = 0
     originSelected.value = originId
@@ -426,6 +428,12 @@ export const useGameStore = defineStore('game', () => {
     return true
   }
 
+  function unequipSlot(slot: keyof HeroState['equipment']): boolean {
+    if (!hero.value.equipment[slot]) return false
+    hero.value.equipment[slot] = null
+    return true
+  }
+
   function promoteTroop(fromId: string, toId: string): boolean {
     const from = party.value.find((entry) => entry.troopId === fromId)
     const fromConfig = getTroop(fromId)
@@ -482,6 +490,7 @@ export const useGameStore = defineStore('game', () => {
     grantHeroXp,
     allocateStat,
     equipItem,
+    unequipSlot,
     promoteTroop,
     addInventory,
   }
