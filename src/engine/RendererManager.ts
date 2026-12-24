@@ -159,6 +159,8 @@ export class RendererManager {
     this.renderer.setPixelRatio(pixelRatio)
     this.renderer.setSize(window.innerWidth, window.innerHeight, false)
     this.onResize?.(window.innerWidth, window.innerHeight)
+    // 部分浏览器只发送 resize，不发送 orientationchange。
+    this.checkOrientation()
   }
 
   private checkOrientation(): void {

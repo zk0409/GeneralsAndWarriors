@@ -82,7 +82,6 @@ export class BattleVFX {
   private readonly arrowsMesh: THREE.InstancedMesh
   private readonly arcMaterial = new THREE.MeshBasicMaterial({
     color: 0xffffff,
-    vertexColors: true,
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: false,
@@ -337,6 +336,8 @@ export class BattleVFX {
     this.rings.dispose()
     this.arcMesh.dispose()
     this.waveMesh.dispose()
+    // 箭矢实例属性独立于共享几何，也需要显式释放。
+    this.arrowsMesh.dispose()
     this.root.removeFromParent()
     this.root.clear()
   }

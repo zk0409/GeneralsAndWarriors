@@ -161,6 +161,8 @@ export interface BattleResultSummary {
     killed: number
     surviving: number
     casualtiesByTroop: Record<string, { wounded: number; killed: number }>
+    // 实际参与战斗的士兵数，不包含英雄及尚未参战的援军。
+    deployedByTroop?: Record<string, number>
   }
   enemy: {
     wounded: number

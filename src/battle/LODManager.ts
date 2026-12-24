@@ -7,9 +7,11 @@ import {
   type Lod0UnitRig,
   type Lod1Archetype,
 } from '../engine/ProceduralModels'
-import { getHitFlashMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
+import { getHitFlashMaterial, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
 import type { BalanceConfig, LodLevel, LodManagedUnit } from '../types/battle'
 import type { QualityLevel } from '../types/game'
+import { Lod0InstanceBatches } from './Lod0InstanceBatches'
+import { LodHealthBars } from './LodHealthBars'
 
 const balance = balanceData as BalanceConfig
 const FACTION_COLOR_VALUES = {
@@ -22,23 +24,10 @@ const FACTION_COLOR_VALUES = {
 // 所有帧内矩阵和视锥工作空间只初始化一次，供整个管理器重复使用。
 const worldUp = new THREE.Vector3(0, 1, 0)
 
-interface Lod0InstanceSource {
-  unitIndex: number
-  mesh: THREE.Mesh
-  color: THREE.Color
-  horsePart: boolean
-}
-
-interface Lod0InstanceBatch {
-  mesh: THREE.InstancedMesh
-  outline: boolean
-  sources: Lod0InstanceSource[]
-}
-
 export class LODManager {
   private readonly lod0Rigs: Lod0UnitRig[]
   private readonly lod0Pools = new Map<string, Lod0UnitRig[]>()
-  private readonly lod0Batches: Lod0InstanceBatch[] = []
+  private readonly lod0Instances: Lod0InstanceBatches
   private readonly desiredLods: Int8Array
   private readonly lastLods: Int8Array
   private readonly candidateIndices: Int32Array
@@ -48,7 +37,6 @@ export class LODManager {
   private readonly sphere = new THREE.Sphere()
   private readonly transform = new THREE.Object3D()
   private readonly factionColor = new THREE.Color()
-  private readonly cameraRight = new THREE.Vector3()
   private readonly white = new THREE.Color(0xffffff)
   private readonly factionColors = {
     player: new THREE.Color(FACTION_COLOR_VALUES.player),
@@ -58,20 +46,9 @@ export class LODManager {
   }
   private readonly lod1Meshes: Record<Lod1Archetype, THREE.InstancedMesh>
   private readonly lod2Meshes: { foot: THREE.InstancedMesh; mounted: THREE.InstancedMesh }
-  private readonly healthBarBackground: THREE.InstancedMesh
-  private readonly healthBarFill: THREE.InstancedMesh
-  private readonly healthBarBackgroundMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    depthTest: false,
-    depthWrite: false,
-  })
-  private readonly healthBarFillMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    depthTest: false,
-    depthWrite: false,
-  })
-  private readonly lod1Material = new THREE.MeshToonMaterial({ color: 0xffffff })
-  private readonly lod0Material = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true })
+  private readonly healthBars: LodHealthBars
+  private readonly lod1Material = getToonMaterial(0xffffff)
+  private readonly lod0Material = getToonMaterial(0xffffff)
   private readonly outlineMaterial = new THREE.MeshBasicMaterial({
     color: 0x1f1e1c,
     side: THREE.BackSide,
@@ -102,7 +79,6 @@ export class LODManager {
     this.distanceSquared = new Float64Array(units.length)
     this.lod0Rigs = new Array<Lod0UnitRig>(units.length)
 
-    const batchMap = new Map<string, Lod0InstanceBatch>()
     for (let index = 0; index < units.length; index++) {
       const unit = units[index]!
       const signature = this.appearanceSignature(unit)
@@ -116,47 +92,16 @@ export class LODManager {
       const pool = this.lod0Pools.get(signature)
       if (pool) pool.push(rig)
       else this.lod0Pools.set(signature, [rig])
-      if (unit.isHero) continue
-
-      for (const part of rig.meshes) {
-        const outline = part.userData.isOutline === true
-        const key = `${part.geometry.uuid}:${outline ? 1 : 0}`
-        let batch = batchMap.get(key)
-        if (!batch) {
-          const mesh = new THREE.InstancedMesh(
-            part.geometry,
-            outline ? this.outlineMaterial : this.lod0Material,
-            Math.max(1, units.length * 24),
-          )
-          mesh.name = outline ? 'LOD0 outline parts' : 'LOD0 articulated parts'
-          mesh.count = 0
-          mesh.frustumCulled = false
-          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-          for (let instance = 0; instance < mesh.instanceMatrix.count; instance++) {
-            mesh.setColorAt(instance, this.white)
-          }
-          if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-          this.scene.add(mesh)
-          batch = { mesh, outline, sources: [] }
-          batchMap.set(key, batch)
-        }
-        const material = Array.isArray(part.material) ? part.material[0] : part.material
-        const sourceColor = 'color' in material && material.color instanceof THREE.Color
-          ? material.color.clone()
-          : this.white.clone()
-        let parent: THREE.Object3D | null = part
-        let horsePart = false
-        while (parent && parent !== rig.root) {
-          if (parent === rig.horse?.horseRoot) {
-            horsePart = true
-            break
-          }
-          parent = parent.parent
-        }
-        batch.sources.push({ unitIndex: index, mesh: part, color: sourceColor, horsePart })
-      }
     }
-    this.lod0Batches.push(...batchMap.values())
+    this.lod0Instances = new Lod0InstanceBatches(
+      scene,
+      units,
+      this.lod0Rigs,
+      this.lod0Material,
+      this.outlineMaterial,
+      Math.max(1, ...Object.values(balance.lod.lod0BudgetCap)),
+    )
+    this.healthBars = new LodHealthBars(scene, units)
 
     const capacity = Math.max(1, units.length)
     this.lod1Meshes = {
@@ -169,20 +114,6 @@ export class LODManager {
       foot: this.createInstanceMesh(getLod2Geometry(false), this.lod1Material, capacity),
       mounted: this.createInstanceMesh(getLod2Geometry(true), this.lod1Material, capacity),
     }
-    const barGeometry = new THREE.BoxGeometry(0.8, 0.07, 0.035)
-    barGeometry.clearGroups()
-    this.healthBarBackground = this.createInstanceMesh(
-      barGeometry,
-      this.healthBarBackgroundMaterial,
-      capacity,
-    )
-    this.healthBarFill = this.createInstanceMesh(
-      barGeometry,
-      this.healthBarFillMaterial,
-      capacity,
-    )
-    this.healthBarBackground.renderOrder = 3
-    this.healthBarFill.renderOrder = 4
   }
 
   // 每帧更新可见性和低模选择；低模矩阵按配置频率刷新。
@@ -196,6 +127,7 @@ export class LODManager {
     const lod1DistanceSquared = balance.lod.lod1MaxDistance ** 2
     let candidateCount = 0
     let heroIndex = -1
+    let rigChanged = false
 
     // 先确定主将索引，确保他优先占用近景模型预算。
     for (let index = 0; index < this.units.length; index++) {
@@ -208,6 +140,21 @@ export class LODManager {
     // 复用球体与距离缓存，集中更新视锥结果和候选单位距离。
     for (let index = 0; index < this.units.length; index++) {
       const unit = this.units[index]!
+      const currentRig = unit.rig
+      if (currentRig && currentRig !== this.lod0Rigs[index]) {
+        // 援军可能换兵种重建外观；保留 unit.position 原引用并同步到新 root。
+        this.lod0Rigs[index]!.root.visible = false
+        this.lod0Rigs[index]!.root.removeFromParent()
+        currentRig.root.visible = false
+        currentRig.root.position.copy(unit.position)
+        currentRig.root.rotation.y = unit.facing
+        for (const part of currentRig.meshes) part.geometry.clearGroups()
+        setOutlinesVisible(currentRig.root, this.outlineEnabled)
+        if (unit.isHero) this.scene.add(currentRig.root)
+        else currentRig.root.removeFromParent()
+        this.lod0Rigs[index] = currentRig
+        rigChanged = true
+      }
       this.desiredLods[index] = -1
       unit.inFrustum = unit.hp > 0 && this.frustum.intersectsSphere(this.sphere
         .set(unit.position, unit.mounted ? 2.35 : 1.65))
@@ -263,7 +210,7 @@ export class LODManager {
     let lod1Count = 0
     let lod2Count = 0
     let culledCount = 0
-    let membershipChanged = false
+    let membershipChanged = rigChanged
 
     for (let index = 0; index < this.units.length; index++) {
       const unit = this.units[index]!
@@ -321,8 +268,8 @@ export class LODManager {
       this.updateLod2()
       this.lod2Elapsed = 0
     }
-    this.updateLod0Instances()
-    this.updateHealthBars(camera)
+    this.lod0Instances.update(this.desiredLods, this.outlineEnabled)
+    this.healthBars.update(camera)
   }
 
   // 质量或外部设置改变后仍受最高画质档位预算限制。
@@ -344,9 +291,7 @@ export class LODManager {
     for (let index = 0; index < this.lod0Rigs.length; index++) {
       setOutlinesVisible(this.lod0Rigs[index]!.root, enabled)
     }
-    for (const batch of this.lod0Batches) {
-      if (batch.outline) batch.mesh.visible = enabled
-    }
+    this.lod0Instances.setOutlineEnabled(enabled)
   }
 
   // 返回最近一帧的可见单位和距离层级统计。
@@ -359,19 +304,12 @@ export class LODManager {
     if (this.disposed) return
     this.disposed = true
     for (const rig of this.lod0Rigs) rig.root.removeFromParent()
-    for (const batch of this.lod0Batches) this.disposeInstanceMesh(batch.mesh)
+    this.lod0Instances.dispose()
     for (const mesh of Object.values(this.lod1Meshes)) this.disposeInstanceMesh(mesh)
     for (const mesh of Object.values(this.lod2Meshes)) this.disposeInstanceMesh(mesh)
-    this.disposeInstanceMesh(this.healthBarBackground)
-    this.disposeInstanceMesh(this.healthBarFill)
-    this.healthBarBackground.geometry.dispose()
-    this.healthBarBackgroundMaterial.dispose()
-    this.healthBarFillMaterial.dispose()
-    this.lod1Material.dispose()
-    this.lod0Material.dispose()
+    this.healthBars.dispose()
     this.outlineMaterial.dispose()
     this.lod0Pools.clear()
-    this.lod0Batches.length = 0
   }
 
   // 初始化时预热 instanceColor，避免第一次渲染产生延迟分配。
@@ -409,31 +347,6 @@ export class LODManager {
       } else if (mesh.material !== original) {
         mesh.material = original
       }
-    }
-  }
-
-  // 复用关节世界矩阵合批近景部位，并以实例色显示阵营配色与受击闪白。
-  private updateLod0Instances(): void {
-    for (const batch of this.lod0Batches) {
-      let count = 0
-      for (const source of batch.sources) {
-        const unit = this.units[source.unitIndex]!
-        if (
-          this.desiredLods[source.unitIndex] !== 0
-          || unit.isHero
-          || unit.hp <= 0
-          || (source.horsePart && !unit.mounted)
-        ) continue
-        batch.mesh.setMatrixAt(count, source.mesh.matrixWorld)
-        if (!batch.outline && batch.mesh.instanceColor) {
-          batch.mesh.setColorAt(count, unit.flashTime && unit.flashTime > 0 ? this.white : source.color)
-        }
-        count++
-      }
-      batch.mesh.count = count
-      batch.mesh.instanceMatrix.needsUpdate = true
-      if (batch.mesh.instanceColor) batch.mesh.instanceColor.needsUpdate = true
-      batch.mesh.visible = !batch.outline || this.outlineEnabled
     }
   }
 
@@ -491,45 +404,6 @@ export class LODManager {
     mesh.count = count
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  }
-
-  // 只为视锥内的受伤单位与敌方将领合批显示血条。
-  private updateHealthBars(camera: THREE.Camera): void {
-    let count = 0
-    camera.updateMatrixWorld()
-    this.cameraRight.setFromMatrixColumn(camera.matrixWorld, 0)
-    for (let index = 0; index < this.units.length; index++) {
-      const unit = this.units[index]!
-      if (
-        !unit.inFrustum ||
-        unit.hp <= 0 ||
-        (unit.hp >= unit.maxHp && (
-          unit.faction !== 'enemy'
-          || (!unit.isHero && !(unit as LodManagedUnit & { isGeneral?: boolean }).isGeneral)
-        ))
-      ) continue
-
-      const ratio = THREE.MathUtils.clamp(unit.hp / Math.max(1, unit.maxHp), 0, 1)
-      this.transform.position.set(unit.position.x, unit.position.y + (unit.mounted ? 2.9 : 1.9), unit.position.z)
-      this.transform.quaternion.copy(camera.quaternion)
-      this.transform.scale.set(1, 1, 1)
-      this.transform.updateMatrix()
-      this.healthBarBackground.setMatrixAt(count, this.transform.matrix)
-      this.setInstanceFactionColor(this.healthBarBackground, count, unit.faction, 0.38)
-
-      this.transform.position.addScaledVector(this.cameraRight, (ratio - 1) * 0.4)
-      this.transform.scale.x = ratio
-      this.transform.updateMatrix()
-      this.healthBarFill.setMatrixAt(count, this.transform.matrix)
-      this.setInstanceFactionColor(this.healthBarFill, count, unit.faction, 1)
-      count++
-    }
-    this.healthBarBackground.count = count
-    this.healthBarFill.count = count
-    this.healthBarBackground.instanceMatrix.needsUpdate = true
-    this.healthBarFill.instanceMatrix.needsUpdate = true
-    if (this.healthBarBackground.instanceColor) this.healthBarBackground.instanceColor.needsUpdate = true
-    if (this.healthBarFill.instanceColor) this.healthBarFill.instanceColor.needsUpdate = true
   }
 
   // 复用同一变换对象构造骑乘或步行实例矩阵。

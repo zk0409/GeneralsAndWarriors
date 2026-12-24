@@ -195,7 +195,11 @@ export class InputManager {
     if (this.joystickMode === 'floating') { this.visual.baseX = e.clientX; this.visual.baseY = e.clientY }
     this.visual.active = true
     this.updateStick(e.clientX, e.clientY)
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    try {
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    } catch {
+      // 触点可能已被浏览器取消，继续依赖 window 上的释放事件。
+    }
   }
 
   private readonly onCameraDown = (event: Event): void => {
@@ -206,7 +210,11 @@ export class InputManager {
     this.cameraDragPointerId = e.pointerId
     this.lastX = e.clientX
     this.lastY = e.clientY
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    try {
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    } catch {
+      // 捕获失败不影响全局触点跟踪与抬手清理。
+    }
   }
 
   private readonly onCanvasDown = (event: Event): void => {

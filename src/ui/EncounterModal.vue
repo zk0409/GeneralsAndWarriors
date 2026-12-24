@@ -31,10 +31,6 @@ function troopName(stack: TroopStack): string {
   return troops.find((troop) => troop.id === stack.troopId)?.name ?? stack.troopId
 }
 
-function close(): void {
-  emit('update:modelValue', false)
-}
-
 function engage(): void {
   emit('update:modelValue', false)
   emit('engage')
@@ -48,7 +44,8 @@ function retreat(): void {
 
 <template>
   <Transition name="encounter-modal">
-    <div v-if="modelValue && assessment" class="fixed inset-0 z-50 grid place-items-center bg-[#171814]/82 pl-[max(.75rem,var(--safe-area-left))] pr-[max(.75rem,var(--safe-area-right))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))] backdrop-blur-sm" @click.self="close">
+    <!-- 遮罩不能静默关闭遭遇，必须明确迎战或撤退以应用保护时间。 -->
+    <div v-if="modelValue && assessment" class="fixed inset-0 z-50 grid place-items-center bg-[#171814]/82 pl-[max(.75rem,var(--safe-area-left))] pr-[max(.75rem,var(--safe-area-right))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))] backdrop-blur-sm">
       <section class="relative max-h-[calc(100dvh-max(1.5rem,var(--safe-area-top))-max(1.5rem,var(--safe-area-bottom)))] w-full max-w-2xl overflow-y-auto border-2 border-[#9C7639] bg-[#F5EFE2] text-[#1F1E1C] shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="encounter-title">
         <div class="pointer-events-none absolute inset-1 border border-[#9C7639]/35" />
         <div class="relative p-5 sm:p-7">

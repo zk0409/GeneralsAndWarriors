@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import enemyPartiesJson from './config/enemyParties.json'
-import itemsJson from './config/items.json'
-import originsJson from './config/origins.json'
 import { BattleScene } from './battle/BattleScene'
+import { buildBattleConfig } from './battle/CampaignBattleConfig'
 import { createSkirmish50v50Config, type BattleLaunchConfig } from './battle/CombatEngine'
 import { audioSynth } from './engine/AudioSynth'
 import { InputManager } from './engine/InputManager'
@@ -14,8 +13,8 @@ import { useSaveStore, type SaveSlotId } from './store/useSaveStore'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useWorldStore } from './store/useWorldStore'
 import type { BattleDebugStats, BattleResultSummary } from './types/battle'
-import type { AppSceneState, TroopStack } from './types/game'
-import type { EncounterAssessment, EnemyPartyTemplate, ItemConfig, OriginConfig } from './types/overworld'
+import type { AppSceneState } from './types/game'
+import type { EncounterAssessment, EnemyPartyTemplate, OriginConfig } from './types/overworld'
 import BattleHUD from './ui/BattleHUD.vue'
 import BattleResultModal from './ui/BattleResultModal.vue'
 import DebugOverlay from './ui/DebugOverlay.vue'
@@ -24,6 +23,7 @@ import MainMenu from './ui/MainMenu.vue'
 import OriginSelectModal from './ui/OriginSelectModal.vue'
 import OverworldHUD from './ui/OverworldHUD.vue'
 import PartyModal from './ui/PartyModal.vue'
+import PauseMenu from './ui/PauseMenu.vue'
 import SettingsModal from './ui/SettingsModal.vue'
 import TownModal from './ui/TownModal.vue'
 
@@ -32,8 +32,6 @@ const game = useGameStore()
 const saveStore = useSaveStore()
 const world = useWorldStore()
 const enemyTemplates = enemyPartiesJson as EnemyPartyTemplate[]
-const origins = originsJson as OriginConfig[]
-const items = itemsJson as ItemConfig[]
 const canvas = ref<HTMLCanvasElement | null>(null)
 const appState = ref<AppSceneState>('MAIN_MENU')
 const isPortrait = ref(false)
@@ -68,54 +66,12 @@ const enemyName = computed(() => {
   const enemy = world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)
   return enemyTemplates.find((template) => template.id === enemy?.templateId)?.name ?? '野外敌军'
 })
-const modalOpen = computed(() => showTown.value || showParty.value || showEncounter.value)
-const manualSaveSlots: SaveSlotId[] = ['slot_1', 'slot_2', 'slot_3']
+const modalOpen = computed(() => showTown.value || showParty.value || showEncounter.value || showSettings.value)
 
 function notify(message: string): void {
   toast.value = message
   window.clearTimeout(toastTimer)
   toastTimer = window.setTimeout(() => { toast.value = '' }, 2200)
-}
-
-function buildBattleConfig(enemyId: string | null): BattleLaunchConfig {
-  // 将健康兵力与敌军编制展开，并把装备和加点数值传给战场主将。
-  const playerTroops: string[] = []
-  for (const stack of game.party as TroopStack[]) {
-    for (let index = 0; index < Math.max(0, stack.count); index++) playerTroops.push(stack.troopId)
-  }
-  const enemy = world.worldEnemies.find((entry) => entry.id === enemyId)
-  const enemyTroops: string[] = []
-  for (const stack of enemy?.troops ?? []) {
-    for (let index = 0; index < Math.max(0, stack.count); index++) enemyTroops.push(stack.troopId)
-  }
-  const equipment = game.hero.equipment
-  const mainWeapon = items.find((item) => item.id === equipment.mainWeaponId)
-  const rangedWeapon = items.find((item) => item.id === equipment.rangedWeaponId)
-  const armor = items.find((item) => item.id === equipment.armorId)
-  const origin = origins.find((entry) => entry.id === game.hero.originId)
-  const primaryWeapon = mainWeapon?.weaponType ?? (rangedWeapon?.weaponType === 'bow' ? 'bow' : 'dao')
-  return {
-    playerTroops: playerTroops.length > 0 ? playerTroops : ['militia'],
-    enemyTroops: enemyTroops.length > 0 ? enemyTroops : ['militia'],
-    heroLeadership: game.hero.stats.leadership,
-    heroProfile: {
-      might: game.hero.stats.might,
-      leadership: game.hero.stats.leadership,
-      vitality: game.hero.stats.vitality,
-      maxHp: game.hero.maxHp,
-      hp: game.hero.hp,
-      weapon: primaryWeapon,
-      hasBow: mainWeapon?.weaponType === 'bow' || rangedWeapon?.weaponType === 'bow',
-      weaponBonusAtk: mainWeapon?.atk ?? rangedWeapon?.atk ?? 0,
-      bowWeaponBonusAtk: rangedWeapon?.weaponType === 'bow'
-        ? rangedWeapon.atk ?? 0
-        : mainWeapon?.weaponType === 'bow' ? mainWeapon.atk ?? 0 : 0,
-      armorBonus: armor?.armor ?? 0,
-      hasHorse: Boolean(items.find((item) => item.id === equipment.horseId && item.category === 'horse')),
-      accentColor: origin?.theme.primary,
-      originId: game.hero.originId,
-    },
-  }
 }
 
 function setupOverworld(sceneInstance: OverworldScene): void {
@@ -242,7 +198,7 @@ function engageEncounter(): void {
   if (!encounterEnemyId.value) return
   activeEnemyTemplateId = world.worldEnemies.find((enemy) => enemy.id === encounterEnemyId.value)?.templateId ?? null
   showEncounter.value = false
-  switchToBattle(buildBattleConfig(encounterEnemyId.value))
+  switchToBattle(buildBattleConfig(game, world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)))
 }
 
 function retreatEncounter(): void {
@@ -263,10 +219,12 @@ function finishBattleResult(): void {
   }
   if (!activeBattleIsSkirmish) {
     const goldBefore = game.gold
+    // 先保留战场血量；结算升级可能补满血，最后仍回写真实战损。
+    const remainingHp = battleScene.value?.combat.hero.hp ?? game.hero.hp
     game.applyPostBattleResult(result, activeEnemyTemplateId ?? 'bandit_small')
+    game.hero.hp = Math.max(1, Math.min(game.hero.maxHp, remainingHp))
     if (result.victory && encounterEnemyId.value) {
-      const enemy = world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)
-      if (enemy) enemy.defeated = true
+      world.markEnemyDefeated(encounterEnemyId.value, game.day)
       world.maintainWorldEnemies()
     }
     if (!result.victory && game.gold > goldBefore + result.copperGained) notify('官府赈济：已补给铜钱与乡勇')
@@ -402,11 +360,14 @@ watch(() => [game.hero.originId, game.hero.equipment.horseId], () => {
   // 出身主题或战马槽变化时即时刷新大地图主角棋子。
   overworldScene.value?.party.refreshHeroVisual()
 })
-watch([showTown, showParty, showEncounter], ([townOpen, partyOpen, encounterOpen], [wasTownOpen, wasPartyOpen]) => {
+watch([showTown, showParty, showEncounter, showSettings], ([townOpen, partyOpen, encounterOpen, settingsOpen], [wasTownOpen, wasPartyOpen]) => {
   // 模态打开时暂停世界并清空地图触点，城镇或军帐关闭后自动存档。
-  if (townOpen || partyOpen || encounterOpen) inputs?.resetTransientInputs()
+  if (townOpen || partyOpen || encounterOpen || settingsOpen) inputs?.resetTransientInputs()
   const current = overworldScene.value
-  if (current) current.camera.enabled = !(townOpen || partyOpen || encounterOpen)
+  if (current) {
+    current.modalOpen = townOpen || partyOpen || encounterOpen || settingsOpen
+    current.camera.enabled = !current.modalOpen
+  }
   if (appState.value === 'OVERWORLD' && ((wasTownOpen && !townOpen) || (wasPartyOpen && !partyOpen))) saveStore.autoSave()
 })
 
@@ -448,8 +409,15 @@ onBeforeUnmount(() => {
       :joystick-mode="settings.joystickMode"
       @toast="notify"
     />
-    <div v-if="appState === 'OVERWORLD' || appState === 'BATTLE_ACTIVE'" class="pause-placement pointer-events-none absolute right-[max(.75rem,var(--safe-area-right))] z-20">
-      <button class="pointer-events-auto grid min-h-12 min-w-12 place-items-center rounded-full border border-[#D9A441] bg-[#1F1E1C]/75 text-lg text-[#F5EFE2]" aria-label="暂停游戏" @click="pauseGame">Ⅱ</button>
+    <!-- 大地图入口留在左下；战场入口独占左上，避开地图、摇杆和技能区。 -->
+    <div
+      v-if="appState === 'OVERWORLD' || appState === 'BATTLE_ACTIVE'"
+      class="pointer-events-none absolute left-[max(.75rem,var(--safe-area-left))] z-20"
+      :class="appState === 'OVERWORLD'
+        ? 'bottom-[max(.75rem,var(--safe-area-bottom))]'
+        : 'top-[max(.5rem,var(--safe-area-top))]'"
+    >
+      <button class="pointer-events-auto grid min-h-12 min-w-12 place-items-center rounded-full border border-[#D9A441] bg-[#1F1E1C]/75 text-lg text-[#F5EFE2]" aria-label="暂停游戏" title="暂停游戏" @click="pauseGame">Ⅱ</button>
     </div>
     <div v-if="appState === 'BATTLE_LOADING'" class="absolute inset-0 z-30 grid place-items-center bg-[#1F1E1C]/75 text-xl font-bold tracking-[.2em] text-[#F5EFE2]">
       正在整军布阵
@@ -457,28 +425,16 @@ onBeforeUnmount(() => {
     <div v-if="isPortrait && appState !== 'MAIN_MENU' && appState !== 'ORIGIN_SELECT'" class="absolute inset-0 z-30 grid place-items-center bg-[#1F1E1C]/90 px-8 text-center text-[#F5EFE2]">
       <div><div class="mb-4 text-6xl text-[#D9A441]">↻</div><h1 class="text-2xl font-bold tracking-[.2em]">请旋转至横屏游玩</h1><p class="mt-3 text-sm opacity-80">山河辽阔，请横持设备进入战场</p></div>
     </div>
-    <div v-else-if="showPause" class="absolute inset-0 z-30 grid place-items-center overflow-y-auto bg-[#1F1E1C]/75 px-6 py-8 text-[#F5EFE2] backdrop-blur-sm">
-      <section class="w-full max-w-md rounded-xl border border-[#D9A441] bg-[#1F1E1C]/95 p-6 text-center">
-        <h1 class="mb-6 text-3xl font-bold tracking-[.25em]">暂歇片刻</h1>
-        <button class="mb-3 min-h-12 w-full rounded-lg bg-[#3A8C7D] font-bold" @click="continueGame">
-          {{ appState === 'BATTLE_ACTIVE' ? '继续战斗' : '继续游戏' }}
-        </button>
-        <button class="mb-3 min-h-12 w-full rounded-lg border border-[#D9A441] font-semibold" @click="showSettings = true">游戏设置</button>
-        <template v-if="appState === 'OVERWORLD'">
-          <div class="mt-3 border-t border-[#D9A441]/35 pt-4">
-            <h2 class="mb-2 text-sm font-bold text-[#D9A441]">保存进度 · 手动三槽</h2>
-            <div v-for="slot in manualSaveSlots" :key="slot" class="mb-2 grid grid-cols-[1fr_auto] gap-2">
-              <button class="min-h-12 rounded border border-[#D9A441]/60 px-3 text-left text-sm" @click="saveManualSlot(slot)">
-                {{ slot === 'slot_1' ? '手动存档一' : slot === 'slot_2' ? '手动存档二' : '手动存档三' }}
-              </button>
-              <button class="min-h-12 rounded border border-[#D9A441]/40 px-3 text-xs" @click="exportManualSlot(slot)">导出 JSON</button>
-            </div>
-          </div>
-          <button class="mt-2 min-h-12 w-full rounded-lg border border-[#C83E37] text-[#F07469]" @click="returnToMainMenu">返回主菜单</button>
-        </template>
-        <button v-else class="mt-2 min-h-12 w-full rounded-lg border border-[#C83E37] text-[#F07469]" @click="retreatFromBattle">撤离返回</button>
-      </section>
-    </div>
+    <PauseMenu
+      v-else-if="showPause"
+      :campaign="appState === 'OVERWORLD'"
+      @resume="continueGame"
+      @settings="showSettings = true"
+      @save="saveManualSlot"
+      @export="exportManualSlot"
+      @exit="returnToMainMenu"
+      @retreat="retreatFromBattle"
+    />
     <Transition name="notice">
       <div v-if="toast" role="status" class="pointer-events-none absolute bottom-[max(1.5rem,var(--safe-area-bottom))] left-1/2 z-50 -translate-x-1/2 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/85 px-5 py-3 text-center text-sm text-[#F5EFE2] shadow-xl">{{ toast }}</div>
     </Transition>
@@ -501,5 +457,4 @@ onBeforeUnmount(() => {
 <style scoped>
 .notice-enter-active,.notice-leave-active{transition:opacity .15s,transform .15s}
 .notice-enter-from,.notice-leave-to{opacity:0;transform:translate(-50%,6px)}
-.pause-placement{top:calc(max(.5rem,var(--safe-area-top)) + 4.2rem)}
 </style>

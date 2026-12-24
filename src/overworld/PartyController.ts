@@ -59,11 +59,12 @@ export class PartyController {
     this.token.scale.setScalar(1.9)
     this.token.position.y = 0.2
     this.refreshHeroVisual()
-    this.root.add(this.token, this.marker, this.pathPreview)
+    this.root.add(this.token, this.marker)
     this.marker.rotation.x = -Math.PI / 2
     this.pathLine.visible = false
     this.pathPreview.add(this.pathLine)
-    this.scene.add(this.root)
+    // 路径顶点已是世界坐标，不能随棋子再次平移。
+    this.scene.add(this.root, this.pathPreview)
     this.syncVisualPosition()
   }
 
@@ -116,9 +117,12 @@ export class PartyController {
     return true
   }
 
-  update(dt: number): void {
+  update(dt: number, effectiveScale = this.timeScale): void {
     if (this.disposed) return
-    const safeDt = Math.max(0, Math.min(dt, 0.1))
+    // 先限制真实帧间隔再乘倍速，让移动和世界时钟使用同一步长。
+    const safeDt = Math.max(0, Math.min(dt, 0.1)) * Math.max(0, effectiveScale)
+    if (safeDt === 0) return
+    const wasMoving = this.moving
     if (this.moving) {
       const pathPoint = this.pathPoints[this.pathIndex]
       if (!pathPoint) {
@@ -133,6 +137,7 @@ export class PartyController {
           this.position.x = this.target.x
           this.position.z = this.target.z
           this.pathIndex += 1
+          this.previewDirty = true
           if (this.pathIndex >= this.pathPoints.length) this.finishMovement()
         } else {
           this.position.x += dx / distance * step
@@ -141,11 +146,12 @@ export class PartyController {
         this.position.y = getWorldHeight(this.position.x, this.position.z)
         this.gameStore.playerMapPos = { x: this.position.x, z: this.position.z }
         this.syncVisualPosition()
+        this.updatePathPreview()
       }
     }
-    if (this.timeScale > 0 && (this.moving || this.resting)) {
-      // 1 个现实秒对应 0.25 个游戏小时，倍速只影响世界时钟。
-      this.gameStore.advanceTime(safeDt * 0.25 * this.timeScale)
+    if (wasMoving || this.resting) {
+      // 行军结束的最后一帧仍计时，避免短路径漏算时间。
+      this.gameStore.advanceTime(safeDt * 0.25)
     }
   }
 
@@ -153,6 +159,7 @@ export class PartyController {
     if (this.disposed) return
     this.disposed = true
     this.root.removeFromParent()
+    this.pathPreview.removeFromParent()
     this.pathLine.geometry.dispose()
     ;(this.pathLine.material as THREE.Material).dispose()
     this.marker.geometry.dispose()
@@ -180,7 +187,27 @@ export class PartyController {
   }
 
   private updatePathPreview(): void {
-    if (!this.previewDirty && this.pathLine.visible === this.moving) return
+    if (!this.previewDirty && this.pathLine.visible === this.moving) {
+      if (this.moving) {
+        // 同一路段只移动首顶点和虚线距离，不重复分配几何缓冲。
+        const positions = this.pathLine.geometry.getAttribute('position')
+        const distances = this.pathLine.geometry.getAttribute('lineDistance')
+        positions.setXYZ(0, this.position.x, this.position.y + 0.08, this.position.z)
+        distances.setX(0, 0)
+        let distance = 0
+        for (let index = 1; index < positions.count; index++) {
+          distance += Math.hypot(
+            positions.getX(index) - positions.getX(index - 1),
+            positions.getY(index) - positions.getY(index - 1),
+            positions.getZ(index) - positions.getZ(index - 1),
+          )
+          distances.setX(index, distance)
+        }
+        positions.needsUpdate = true
+        distances.needsUpdate = true
+      }
+      return
+    }
     this.previewDirty = false
     if (!this.moving || this.pathPoints.length < 2) {
       this.pathLine.visible = false
@@ -207,7 +234,6 @@ export class PartyController {
   private syncVisualPosition(): void {
     this.root.position.set(this.position.x, this.position.y, this.position.z)
     this.token.rotation.y = Math.atan2(this.target.x - this.position.x, this.target.z - this.position.z)
-    if (this.moving) this.previewDirty = true
   }
 
   private findNearestWalkable(worldX: number, worldZ: number): { x: number; z: number } {

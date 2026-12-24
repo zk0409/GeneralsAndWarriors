@@ -48,6 +48,7 @@ export interface ToonMaterialOptions {
   emissive?: string | number
   emissiveIntensity?: number
   side?: THREE.Side
+  vertexColors?: boolean
 }
 
 const toonMaterials = new Map<string, THREE.MeshToonMaterial>()
@@ -81,7 +82,8 @@ export function getToonMaterial(
   const emissive = new THREE.Color(options.emissive ?? 0x000000)
   const emissiveIntensity = options.emissiveIntensity ?? 0
   const side = options.side ?? THREE.FrontSide
-  const key = `${color.getHexString()}:${emissive.getHexString()}:${emissiveIntensity}:${side}`
+  const vertexColors = options.vertexColors ?? false
+  const key = `${color.getHexString()}:${emissive.getHexString()}:${emissiveIntensity}:${side}:${vertexColors}`
   const cached = toonMaterials.get(key)
   if (cached) return cached
 
@@ -90,6 +92,7 @@ export function getToonMaterial(
     emissive,
     emissiveIntensity,
     side,
+    vertexColors,
     gradientMap: getGradientTexture(),
   })
   toonMaterials.set(key, material)
@@ -119,7 +122,7 @@ export function getHitFlashMaterial(): THREE.MeshBasicMaterial {
   return hitFlashMaterial
 }
 
-// 为实体网格可选添加反面描边，并标记描边网格供画质设置切换。
+// 始终预建反面描边，低画质只隐藏，便于运行中重新开启。
 export function createOutlinedMesh(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
@@ -130,18 +133,19 @@ export function createOutlinedMesh(
   const mesh = new THREE.Mesh(geometry, material)
   group.add(mesh)
 
-  if (enableOutline) {
-    const outline = new THREE.Mesh(geometry, getOutlineMaterial())
-    outline.scale.setScalar(outlineScale)
-    outline.userData.isOutline = true
-    group.add(outline)
-  }
+  const outline = new THREE.Mesh(geometry, getOutlineMaterial())
+  outline.scale.setScalar(outlineScale)
+  outline.userData.isOutline = true
+  outline.visible = enableOutline
+  group.add(outline)
 
   return group
 }
 
 // 统一切换场景中的所有扩壳描边。
 export function setOutlinesVisible(root: THREE.Object3D, visible: boolean): void {
+  // 动态替换的装备读取当前开关，不再沿用模型创建时的画质。
+  root.userData.outlinesVisible = visible
   root.traverse((object) => {
     if (object.userData.isOutline === true) object.visible = visible
   })

@@ -58,6 +58,18 @@ const equipmentItems = computed(() => game.inventory
   }))
 const heroXpNeed = computed(() => Math.floor(100 * Math.pow(game.hero.level, 1.4)))
 const heroXpProgress = computed(() => Math.min(100, game.hero.xp / Math.max(1, heroXpNeed.value) * 100))
+// 战后可保留同兵种多个参战栈，界面合并名册并只统计健康栈可用经验。
+const partyForDisplay = computed(() => {
+  const grouped = new Map<string, TroopStack>()
+  for (const stack of game.party) {
+    const row = grouped.get(stack.troopId) ?? { troopId: stack.troopId, count: 0, wounded: 0, xpPool: 0 }
+    row.count += stack.count
+    row.wounded += stack.wounded
+    if (stack.count > 0) row.xpPool += stack.xpPool
+    grouped.set(stack.troopId, row)
+  }
+  return [...grouped.values()].filter((stack) => stack.count + stack.wounded > 0)
+})
 
 function close(): void {
   emit('update:modelValue', false)
@@ -217,7 +229,7 @@ watch(() => game.hero.originId, (originId) => {
         </section>
 
         <div class="mt-4 grid gap-3 sm:grid-cols-2">
-          <article v-for="stack in game.party" :key="stack.troopId" class="border border-[#9C7639]/35 bg-white/35 p-4">
+          <article v-for="stack in partyForDisplay" :key="stack.troopId" class="border border-[#9C7639]/35 bg-white/35 p-4">
             <template v-if="troopConfig(stack.troopId)">
               <div class="flex items-start justify-between gap-3">
                 <div>
@@ -230,7 +242,7 @@ watch(() => game.hero.originId, (originId) => {
                 <span class="border border-[#9C7639]/25 p-2">健康 <b>{{ stack.count }}</b></span>
                 <span class="border border-[#9C7639]/25 p-2">伤兵 <b>{{ stack.wounded }}</b></span>
               </div>
-              <p class="mt-3 text-xs text-[#76613C]">累计经验 {{ stack.xpPool }} / {{ xpRequired(troopConfig(stack.troopId)!) }} · 晋升费 {{ troopConfig(stack.troopId)!.upgradesTo.length ? promotionCost(troopConfig(stack.troopId)!, troopConfig(troopConfig(stack.troopId)!.upgradesTo[0])!) : 0 }} 铜</p>
+              <p class="mt-3 text-xs text-[#76613C]">可用经验 {{ stack.xpPool }} / {{ xpRequired(troopConfig(stack.troopId)!) }} · 晋升费 {{ troopConfig(stack.troopId)!.upgradesTo.length ? promotionCost(troopConfig(stack.troopId)!, troopConfig(troopConfig(stack.troopId)!.upgradesTo[0])!) : 0 }} 铜</p>
               <div v-if="troopConfig(stack.troopId)!.upgradesTo.length" class="mt-3 space-y-2">
                 <div v-for="targetId in troopConfig(stack.troopId)!.upgradesTo" :key="targetId">
                   <template v-if="troopConfig(targetId)">

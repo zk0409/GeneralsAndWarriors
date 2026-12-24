@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { BIOME_PALETTES, disposeAll, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
-import { createLod0Unit, createPineTreeGeometry, createRockGeometry, disposeProceduralGeometries, type UnitVisualSpec } from '../engine/ProceduralModels'
+import { createLod0Unit, createPineTreeGeometry, createRockGeometry, disposeProceduralGeometries, type Lod0UnitRig, type UnitVisualSpec } from '../engine/ProceduralModels'
 import type { RendererManager } from '../engine/RendererManager'
 import type { QualityLevel } from '../types/game'
 import type { BattleResultSummary, TroopConfig } from '../types/battle'
@@ -9,6 +9,7 @@ import { CombatEngine, createSkirmish50v50Config } from './CombatEngine'
 import { BattleCamera } from './BattleCamera'
 import { BattleVFX } from './BattleVFX'
 import { LODManager } from './LODManager'
+import type { CombatUnit } from './CombatTypes'
 import troopsData from '../config/troops.json'
 
 const troops = troopsData as TroopConfig[]
@@ -55,9 +56,6 @@ export class BattleScene {
     this.lod.setOutlineEnabled(outlineEnabled)
     this.camera.update(1, this.heroPosition, this.mounted)
     this.lod.update(this.camera.camera, this.heroPosition, 1 / 60)
-    for (const unit of this.combat.units) {
-      this.hudState.unitPositions.push({ x: unit.position.x, z: unit.position.z, team: unit.team, hp: unit.hp })
-    }
     this.hudState.killFeed = this.combat.killFeed
   }
 
@@ -161,7 +159,7 @@ export class BattleScene {
   // 初次建立百人模型槽位，后续启动只重置战斗数据与单位位置。
   startBattle(config: BattleLaunchConfig = createSkirmish50v50Config()): void {
     if (this.lod) this.lod.dispose()
-    const playerSlots = Math.min(50, Math.max(1, config.playerTroops.length))
+    const playerSlots = 1 + Math.min(49, config.playerTroops.length)
     const enemySlots = Math.min(50, Math.max(1, config.enemyTroops.length))
     const requiredSlots = playerSlots + enemySlots
     // 小规模战斗按实际人数建立槽位，切换到演武时再重建为 50v50。
@@ -172,22 +170,23 @@ export class BattleScene {
       for (let index = 0; index < requiredSlots; index++) {
         const enemy = index >= playerSlots
         const rosterIndex = enemy ? index - playerSlots : index
-        const troopId = (enemy ? config.enemyTroops : config.playerTroops)[rosterIndex] ?? 'militia'
+        const heroSlot = !enemy && rosterIndex === 0
+        const troopId = heroSlot ? 'heavy_cav' : (enemy ? config.enemyTroops[rosterIndex] : config.playerTroops[rosterIndex - 1]) ?? 'militia'
         const troop = troopById.get(troopId) ?? troopById.get('militia')!
-        const heroProfile = !enemy && rosterIndex === 0 ? config.heroProfile : undefined
+        const heroProfile = heroSlot ? config.heroProfile : undefined
         const row = Math.floor(rosterIndex / 10)
         const column = rosterIndex % 10
-        const x = rosterIndex === 0 ? 0 : (column - 4.5) * 1.7
-        const z = rosterIndex === 0 ? (enemy ? -8 : 12) : enemy ? -4 - row * 1.8 : 12 + row * 1.8
+        const x = heroSlot ? 0 : (column - 4.5) * 1.7
+        const z = heroSlot ? 12 : enemy && rosterIndex === 0 ? -8 : enemy ? -4 - row * 1.8 : 12 + row * 1.8
         const spec: UnitVisualSpec = {
           faction: enemy ? 'enemy' : 'player',
           squadType: troop.squadType,
           weapon: heroProfile?.weapon ?? troop.weapon,
           hasShield: heroProfile ? false : troop.hasShield,
           mounted: heroProfile ? heroProfile.hasHorse : troop.mounted,
-          isHero: !enemy && rosterIndex === 0,
+          isHero: heroSlot,
           tier: troop.tier,
-          ...(!enemy && rosterIndex === 0 && heroProfile?.accentColor ? { accentColor: heroProfile.accentColor } : {}),
+          ...(heroSlot && heroProfile?.accentColor ? { accentColor: heroProfile.accentColor } : {}),
           ...(enemy ? { accentColor: '#71809A' } : {}),
         }
         const rig = createLod0Unit(spec, this.outlineEnabled)
@@ -198,30 +197,41 @@ export class BattleScene {
       for (let index = 0; index < this.combat.units.length; index++) {
         const unit = this.combat.units[index]!
         const enemy = index >= playerSlots
-        const roster = enemy ? config.enemyTroops : config.playerTroops
         const rosterIndex = enemy ? index - playerSlots : index
-        const troop = troopById.get(roster[rosterIndex] ?? 'militia') ?? troopById.get('militia')!
-        const heroProfile = !enemy && rosterIndex === 0 ? config.heroProfile : undefined
+        const heroSlot = !enemy && rosterIndex === 0
+        const troopId = heroSlot ? 'heavy_cav' : (enemy ? config.enemyTroops[rosterIndex] : config.playerTroops[rosterIndex - 1]) ?? 'militia'
+        const troop = troopById.get(troopId) ?? troopById.get('militia')!
+        const heroProfile = heroSlot ? config.heroProfile : undefined
         const weapon = heroProfile?.weapon ?? troop.weapon
         const mounted = heroProfile ? heroProfile.hasHorse : troop.mounted
         const accentColor = enemy ? '#71809A' : heroProfile?.accentColor
+        const row = Math.floor(rosterIndex / 10)
+        const column = rosterIndex % 10
+        const x = heroSlot ? 0 : (column - 4.5) * 1.7
+        const z = heroSlot ? 12 : enemy && rosterIndex === 0 ? -8 : enemy ? -4 - row * 1.8 : 12 + row * 1.8
         const needsHorse = mounted || troop.squadType === 'cavalry'
         if (
-          unit.troopId === troop.id
+          unit.faction === (enemy ? 'enemy' : 'player')
+          && unit.isHero === heroSlot
+          && unit.troopId === troop.id
           && unit.squadType === troop.squadType
+          && unit.tier === troop.tier
           && unit.weapon === weapon
           && unit.hasShield === (heroProfile ? false : troop.hasShield)
           && unit.mounted === mounted
           && unit.accentColor === accentColor
           && Boolean(unit.rig.horse) === needsHorse
-        ) continue
+        ) {
+          unit.spawn.set(x, 0, z)
+          continue
+        }
         const spec: UnitVisualSpec = {
           faction: enemy ? 'enemy' : 'player',
           squadType: troop.squadType,
           weapon,
           hasShield: heroProfile ? false : troop.hasShield,
           mounted,
-          isHero: !enemy && rosterIndex === 0,
+          isHero: heroSlot,
           tier: troop.tier,
           ...(accentColor ? { accentColor } : {}),
         }
@@ -230,9 +240,14 @@ export class BattleScene {
         this.world.add(rig.root)
         unit.rig = rig
         unit.position = rig.root.position
+        unit.spawn.set(x, 0, z)
       }
     }
+    for (const unit of this.combat.units) {
+      unit.updateLod0 ??= (rig, deltaSeconds) => this.animateUnit(unit, rig, deltaSeconds)
+    }
     this.combat.startBattle(config)
+    this.frameTime = 0
     this.combat.timeScale = 1
     this.heroDownObserved = false
     this.camera.setOverview(false)
@@ -345,7 +360,7 @@ export class BattleScene {
     if (this.combat.heroDown && !this.heroDownObserved) this.camera.setOverview(true)
     this.heroDownObserved = this.combat.heroDown
     this.camera.update(dt, this.heroPosition, this.mounted)
-    this.animateUnits(dt)
+    this.frameTime += dt
     this.lod.update(this.camera.camera, this.camera.isOverview ? this.camera.getLookTarget() : this.heroPosition, dt)
     const lodStats = this.lod.getStats()
     this.manager.stats.lod0 = lodStats.lod0
@@ -365,40 +380,30 @@ export class BattleScene {
     }
   }
 
-  // 角色动作只改写预建关节节点，LOD 批次随后复用其世界矩阵。
-  private animateUnits(dt: number): void {
-    this.frameTime += dt
-    for (const unit of this.combat.units) {
-      const { rig } = unit
-      if (unit.hp <= 0) {
-        unit.rig.root.visible = false
-        continue
+  // 仅动画当前帧由 LOD 选中的近景单位。
+  private animateUnit(unit: CombatUnit, rig: Lod0UnitRig, dt: number): void {
+    const speed = Math.min(1, Math.hypot(unit.velocity.x, unit.velocity.z) / 4)
+    const gait = unit.gait * (unit.mounted ? 0.9 : 1.6)
+    const attack = unit.attackTime > 0 ? 1 - unit.attackTime / Math.max(0.01, unit.attackDuration) : 0
+    const slashPose = attack > 0 ? Math.sin(attack * Math.PI) : 0
+    const stagger = unit.stagger > 0 ? Math.sin(this.frameTime * 29 + unit.id) * Math.min(1, unit.stagger * 4) : 0
+    const guard = unit.blocking ? 1 : 0
+    const draw = unit.isHero && this.combat.aiming ? 1 : 0
+    rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, stagger * 0.3 - speed * 0.12 + slashPose * 0.12, 8, dt)
+    rig.bodyPivot.rotation.z = THREE.MathUtils.damp(rig.bodyPivot.rotation.z, stagger * 0.15, 8, dt)
+    rig.leftLeg.rotation.x = Math.sin(gait) * speed * (unit.mounted ? 0.22 : 0.78)
+    rig.rightLeg.rotation.x = Math.sin(gait + Math.PI) * speed * (unit.mounted ? 0.22 : 0.78)
+    rig.leftArm.rotation.x = Math.sin(gait + Math.PI) * speed * 0.58 - guard * 0.8
+    rig.rightArm.rotation.x = -Math.sin(gait) * speed * 0.58 + draw * 0.48
+    rig.rightArm.rotation.z = unit.weapon === 'bow' ? -draw * 0.42 : -slashPose * (unit.attackKind === 'heavy' ? 1.45 : 1.05)
+    rig.leftArm.rotation.z = guard * 0.48
+    rig.head.rotation.z = -stagger * 0.1
+    if (rig.horse) {
+      rig.horse.horseHead.rotation.x = Math.sin(gait * 0.5) * 0.08
+      for (let index = 0; index < rig.horse.horseLegs.length; index++) {
+        rig.horse.horseLegs[index]!.rotation.x = Math.sin(gait + (index < 2 ? 0 : Math.PI) + (index % 2 ? Math.PI : 0)) * speed * 0.8
       }
-      rig.root.visible = true
-      rig.root.rotation.y = unit.facing
-      const speed = Math.min(1, Math.hypot(unit.velocity.x, unit.velocity.z) / 4)
-      const gait = unit.gait * (unit.mounted ? 0.9 : 1.6)
-      const attack = unit.attackTime > 0 ? 1 - unit.attackTime / Math.max(0.01, unit.attackDuration) : 0
-      const slashPose = attack > 0 ? Math.sin(attack * Math.PI) : 0
-      const stagger = unit.stagger > 0 ? Math.sin(this.frameTime * 29 + unit.id) * Math.min(1, unit.stagger * 4) : 0
-      const guard = unit.blocking ? 1 : 0
-      const draw = unit.isHero && this.combat.aiming ? 1 : 0
-      rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, stagger * 0.3 - speed * 0.12 + slashPose * 0.12, 8, dt)
-      rig.bodyPivot.rotation.z = THREE.MathUtils.damp(rig.bodyPivot.rotation.z, stagger * 0.15, 8, dt)
-      rig.leftLeg.rotation.x = Math.sin(gait) * speed * (unit.mounted ? 0.22 : 0.78)
-      rig.rightLeg.rotation.x = Math.sin(gait + Math.PI) * speed * (unit.mounted ? 0.22 : 0.78)
-      rig.leftArm.rotation.x = Math.sin(gait + Math.PI) * speed * 0.58 - guard * 0.8
-      rig.rightArm.rotation.x = -Math.sin(gait) * speed * 0.58 + draw * 0.48
-      rig.rightArm.rotation.z = unit.weapon === 'bow' ? -draw * 0.42 : -slashPose * (unit.attackKind === 'heavy' ? 1.45 : 1.05)
-      rig.leftArm.rotation.z = guard * 0.48
-      rig.head.rotation.z = -stagger * 0.1
-      if (rig.horse) {
-        rig.horse.horseHead.rotation.z = Math.sin(gait * 0.5) * 0.08
-        for (let index = 0; index < rig.horse.horseLegs.length; index++) {
-          rig.horse.horseLegs[index]!.rotation.z = Math.sin(gait + (index < 2 ? 0 : Math.PI) + (index % 2 ? Math.PI : 0)) * speed * 0.8
-        }
-        rig.horse.horseRoot.position.y = Math.abs(Math.sin(gait)) * speed * 0.1
-      }
+      rig.horse.horseRoot.position.y = Math.abs(Math.sin(gait)) * speed * 0.1
     }
   }
 
@@ -411,6 +416,10 @@ export class BattleScene {
       unit.rig.root.removeFromParent()
     }
     this.vfx.dispose()
+    // 装饰实例缓冲不属于几何缓存，清空世界节点前单独释放。
+    this.world.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh) object.dispose()
+    })
     for (const geometry of this.sceneGeometries) geometry.dispose()
     this.sceneGeometries.length = 0
     this.world.clear()

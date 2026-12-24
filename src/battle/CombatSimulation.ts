@@ -1,0 +1,425 @@
+import * as THREE from 'three'
+import { createLod0Unit, setUnitMounted, setUnitWeapon, type UnitVisualSpec } from '../engine/ProceduralModels'
+import type { InputSnapshot } from '../engine/InputManager'
+import type { BattleResultSummary } from '../types/battle'
+import { troopById } from './CombatConfig'
+import { CombatActions } from './CombatActions'
+import type { CombatUnit } from './CombatTypes'
+import { settleBattle, type SettlementProjection } from './CombatSettlement'
+
+// 帧推进只调度动作、移动与结算，不再混合英雄输入细节。
+export class CombatSimulation extends CombatActions {
+  update(dt: number, input: Readonly<InputSnapshot>, width: number, height: number): void {
+    this.width = width
+    this.height = height
+    this.wallTime = performance.now() / 1000
+    this.announcementTime = Math.max(0, this.announcementTime - dt)
+    this.camera.rotate(input.lookX, input.lookY)
+    this.camera.zoom(input.zoom)
+    if (input.pressed.overview) this.camera.toggleOverview()
+    if (this.battleEnded) return
+    if (input.pressed.light) this.lightBuffer = 0.22
+    if (input.pressed.heavy) this.heavyBuffer = 0.22
+    if (input.pressed.block) this.hero.blockAt = input.blockPressedAt
+    if (this.hitstop > 0) { this.hitstop = Math.max(0, this.hitstop - dt); return }
+    const simulationDelta = dt * this.timeScale
+    this.time += simulationDelta
+    this.lightBuffer = Math.max(0, this.lightBuffer - simulationDelta)
+    this.heavyBuffer = Math.max(0, this.heavyBuffer - simulationDelta)
+    this.expireKillFeed()
+
+    // 冷却与硬直只跟随模拟时间，顿帧不会悄悄吞掉闪避无敌帧。
+    for (const unit of this.units) {
+      if (unit.hp <= 0) continue
+      unit.cooldown = Math.max(0, unit.cooldown - simulationDelta)
+      unit.stagger = Math.max(0, unit.stagger - simulationDelta)
+      unit.invincible = Math.max(0, unit.invincible - simulationDelta)
+      unit.comboWindow = Math.max(0, unit.comboWindow - simulationDelta)
+      unit.buffTime = Math.max(0, unit.buffTime - simulationDelta)
+      unit.chargeContactCooldown = Math.max(0, unit.chargeContactCooldown - simulationDelta)
+      unit.dodgeTime = Math.max(0, unit.dodgeTime - simulationDelta)
+      unit.stamina = Math.min(100, unit.stamina + simulationDelta * (unit.blocking ? 3 : 15))
+      unit.attackTime = Math.max(0, unit.attackTime - simulationDelta)
+      if (unit.hitPending) {
+        unit.windup -= simulationDelta
+        if (unit.windup <= 0 && unit.stagger <= 0) {
+          unit.hitPending = false
+          if (unit.attackKind === 'shot') this.fireArrow(unit, 0.65)
+          else this.resolveMelee(unit)
+        }
+      }
+      if (unit.stagger > 0) {
+        unit.hitPending = false
+        unit.blocking = false
+        unit.attackTime = 0
+      }
+    }
+    this.updateHero(simulationDelta, input)
+    for (const unit of this.units) {
+      if (unit.isHero || unit.hp <= 0) continue
+      this.unitAI.update(
+        unit,
+        this.units,
+        this.grid,
+        simulationDelta,
+        this.time,
+        unit.team === 'ally' ? this.playerMorale : this.enemyMorale,
+      )
+      if (this.unitAI.shouldAttack) this.startAttack(unit, unit.weapon === 'bow' ? 'shot' : unit.id % 4 === 0 ? 'heavy' : 'light')
+    }
+    this.integrateMovement(simulationDelta)
+    this.updateArrows(simulationDelta)
+    this.advanceReinforcements(simulationDelta)
+    this.updateBattleState()
+  }
+
+  gatherAllUnitsAroundHero(radius = 12): void {
+    const totalAlive = this.playerAlive + this.enemyAlive
+    const centerX = this.hero.position.x
+    const centerZ = this.hero.position.z
+    let slot = 0
+    for (const unit of this.units) {
+      if (unit.hp <= 0) continue
+      if (unit.isHero) {
+        unit.velocity.set(0, 0, 0)
+        continue
+      }
+      const angle = slot * 2.399963229728653
+      const distance = radius * Math.sqrt((slot + 1) / Math.max(1, totalAlive - 1))
+      unit.position.set(
+        centerX + Math.cos(angle) * distance,
+        0,
+        centerZ + Math.sin(angle) * distance,
+      )
+      unit.velocity.set(0, 0, 0)
+      slot++
+    }
+    this.refreshSpatialGrid()
+  }
+
+  // 按存活兵力、援军战力和士气即时推演剩余战局并输出完整结算。
+
+  simulateRemainingBattle(): BattleResultSummary {
+    if (this.result) return this.result
+    let playerPower = 0
+    let enemyPower = 0
+    for (const unit of this.units) {
+      if (unit.hp <= 0 || unit.withdrawn) continue
+      if (unit.team === 'ally') {
+        playerPower += unit.powerScore
+      } else {
+        enemyPower += unit.powerScore
+      }
+    }
+    for (const id of this.playerReserve) playerPower += troopById.get(id)?.powerScore ?? 0
+    for (const id of this.enemyReserve) enemyPower += troopById.get(id)?.powerScore ?? 0
+    const victory = playerPower * this.playerMorale >= enemyPower * this.enemyMorale
+    const summary = this.createResult(victory, 'all')
+    this.result = summary
+    this.battleEnded = true
+    this.announce(victory ? '战局已定 · 我军获胜' : '战局已定 · 敌军获胜')
+    return summary
+  }
+
+  // 撤离按战败结算，并沿用常规败方伤亡推演。
+
+  retreatBattle(): BattleResultSummary {
+    if (this.result) return this.result
+    const summary = this.createResult(false, 'deployed')
+    this.result = summary
+    this.battleEnded = true
+    this.announce('撤离战场 · 我军败退')
+    return summary
+  }
+
+  private integrateMovement(dt: number): void {
+    for (const unit of this.units) {
+      if (unit.hp <= 0) continue
+      unit.position.x += unit.velocity.x * dt
+      unit.position.z += unit.velocity.z * dt
+      unit.velocity.multiplyScalar(Math.exp(-12 * dt))
+      unit.gait += Math.hypot(unit.velocity.x, unit.velocity.z) * dt
+    }
+    this.refreshSpatialGrid()
+    for (let first = 0; first < this.units.length; first++) {
+      const a = this.units[first]!
+      if (a.hp <= 0) continue
+      const nearbyCount = this.grid.queryRadius(a.position.x, a.position.z, 1.6, this.candidates)
+      for (let candidate = 0; candidate < nearbyCount; candidate++) {
+        const second = this.candidates[candidate]!
+        if (second <= first) continue
+        const b = this.units[second]!
+        if (b.hp <= 0) continue
+        let dx = b.position.x - a.position.x
+        let dz = b.position.z - a.position.z
+        let distance = Math.hypot(dx, dz)
+        const radius = (a.mounted ? 0.8 : 0.4) + (b.mounted ? 0.8 : 0.4)
+        if (distance >= radius) continue
+        // 冲锋伤害先于分离判定，策马突围时跳过身体阻挡。
+        if (a.team !== b.team) {
+          if (a.charging && !b.mounted && a.chargeContactCooldown <= 0) {
+            this.damage(a, b, this.calculateDamage(a, b, 1, 1, 1.45), true, true)
+            a.chargeContactCooldown = 0.32
+          }
+          if (b.charging && !a.mounted && b.chargeContactCooldown <= 0) {
+            this.damage(b, a, this.calculateDamage(b, a, 1, 1, 1.45), true, true)
+            b.chargeContactCooldown = 0.32
+          }
+        }
+        if (a.dodgeTime > 0 || b.dodgeTime > 0) continue
+        if (distance < 0.001) { dx = 1; dz = 0; distance = 1 }
+        const push = Math.max(0.03, (radius - distance) * 0.5)
+        a.position.x -= dx / distance * push
+        a.position.z -= dz / distance * push
+        b.position.x += dx / distance * push
+        b.position.z += dz / distance * push
+      }
+    }
+    // 所有位移、垫步和推挤之后执行硬钳制，不依赖可见围栏碰撞。
+    for (const unit of this.units) {
+      if (unit.hp <= 0 || unit.withdrawn) continue
+      unit.position.x = THREE.MathUtils.clamp(unit.position.x, -78, 78)
+      unit.position.z = THREE.MathUtils.clamp(unit.position.z, -78, 78)
+      unit.position.y = 0
+      // 撤离者到达任意边界即离场，不扣作战损或继续阻塞胜负判断。
+      if (
+        unit.command === 'RETREAT'
+        && !unit.isHero
+        && (Math.abs(unit.position.x) >= 77 || Math.abs(unit.position.z) >= 77)
+      ) {
+        unit.withdrawn = true
+        unit.routed = true
+        unit.hp = 0
+        unit.hitPending = false
+        unit.blocking = false
+        unit.velocity.set(0, 0, 0)
+        unit.rig.root.visible = false
+        this.unitAI.invalidate(unit.id)
+        const withdrawn = unit.team === 'ally' ? this.playerWithdrawnByTroop : this.enemyWithdrawnByTroop
+        withdrawn[unit.troopId] = (withdrawn[unit.troopId] ?? 0) + 1
+      }
+    }
+    // 推挤与撤离落定后统一刷新，箭矢和下一帧索敌都读取最终坐标。
+    this.refreshSpatialGrid()
+  }
+
+  // 移除过期播报，长时间没有击杀时终止当前连斩。
+  private expireKillFeed(): void {
+    for (let index = this.killFeed.length - 1; index >= 0; index--) {
+      if (this.time - this.killFeed[index]!.timestamp > 2) this.killFeed.splice(index, 1)
+    }
+    if (this.time - this.lastHeroKillTime > 5) this.heroStreak = 0
+  }
+
+  // 两边各自按间隔从底线复用阵亡槽位，保持场上活动单位不超过五十人。
+
+  private advanceReinforcements(dt: number): void {
+    if (this.playerReserve.length > 0) {
+      this.playerReinforcementTimer -= dt
+      if (this.playerReinforcementTimer <= 0) {
+        let slot: CombatUnit | undefined
+        for (const unit of this.units) {
+          if (unit.team === 'ally' && !unit.isHero && !unit.withdrawn && unit.hp <= 0) {
+            slot = unit
+            break
+          }
+        }
+        if (slot) {
+          this.spawnReinforcement(slot, this.playerReserve.shift()!)
+          this.playerReinforcementTimer = 2.5
+        }
+      }
+    }
+    if (this.enemyReserve.length > 0) {
+      this.enemyReinforcementTimer -= dt
+      if (this.enemyReinforcementTimer <= 0) {
+        let slot: CombatUnit | undefined
+        for (const unit of this.units) {
+          if (unit.team === 'enemy' && !unit.withdrawn && unit.hp <= 0) {
+            slot = unit
+            break
+          }
+        }
+        if (slot) {
+          this.spawnReinforcement(slot, this.enemyReserve.shift()!)
+          this.enemyReinforcementTimer = 2.5
+        }
+      }
+    }
+    this.playerReinforcements = this.playerReserve.length
+    this.enemyReinforcements = this.enemyReserve.length
+  }
+
+  // 将援军兵种属性灌入阵亡槽位，并安排在所属战线后方入场。
+
+  private spawnReinforcement(unit: CombatUnit, troopId: string): void {
+    this.unitAI.invalidate(unit.id)
+    this.vfx.restoreFlash(unit)
+    for (const arrow of this.vfx.arrows) {
+      if (arrow.active && arrow.owner === unit.id) this.vfx.recycleArrow(arrow)
+    }
+    if (this.lockedTarget === unit) {
+      this.lockedTarget = null
+      this.lockScreen.visible = false
+    }
+    const troop = troopById.get(troopId) ?? troopById.get('militia')!
+    const accentColor = unit.team === 'enemy' ? '#71809A' : undefined
+    const needsHorse = troop.mounted || troop.squadType === 'cavalry'
+    const rigMatches =
+      unit.squadType === troop.squadType
+      && unit.tier === troop.tier
+      && unit.weapon === troop.weapon
+      && unit.hasShield === troop.hasShield
+      && unit.mounted === troop.mounted
+      && unit.accentColor === accentColor
+      && Boolean(unit.rig.horse) === needsHorse
+    if (!rigMatches) {
+      const spec: UnitVisualSpec = {
+        faction: unit.team === 'enemy' ? 'enemy' : 'player',
+        squadType: troop.squadType,
+        weapon: troop.weapon,
+        hasShield: troop.hasShield,
+        mounted: troop.mounted,
+        isHero: false,
+        tier: troop.tier,
+        ...(accentColor ? { accentColor } : {}),
+      }
+      const rig = createLod0Unit(spec, unit.rig.root.userData.outlinesVisible !== false)
+      rig.root.position.copy(unit.position)
+      unit.rig.root.removeFromParent()
+      unit.rig = rig
+    }
+    unit.troopId = troop.id
+    unit.troopName = troop.name
+    unit.squadType = troop.squadType
+    unit.tier = troop.tier
+    unit.weapon = troop.weapon
+    unit.mounted = troop.mounted
+    unit.hasShield = troop.hasShield
+    unit.armor = troop.armor
+    unit.weaponBaseAtk = troop.attack
+    unit.primaryWeaponBaseAtk = troop.attack
+    unit.bowWeaponBaseAtk = troop.attack
+    unit.primaryWeapon = troop.weapon
+    unit.hasBow = troop.weapon === 'bow'
+    unit.canMount = troop.mounted
+    unit.freeWeaponSwap = false
+    if (accentColor) unit.accentColor = accentColor
+    else delete unit.accentColor
+    unit.attackRange = troop.attackRange
+    unit.attackCooldownBase = troop.attackCooldown
+    unit.moveSpeedBase = troop.moveSpeed
+    unit.maxSpeed = troop.moveSpeed
+    unit.powerScore = troop.powerScore
+    unit.antiCavalry = troop.antiCavalry ?? false
+    unit.armorPierce = troop.armorPierce ?? 0
+    unit.maxHp = troop.maxHp
+    unit.hp = troop.maxHp
+    unit.position.set((unit.id % 10 - 4.5) * 1.5, 0, unit.team === 'ally' ? 70 : -70)
+    unit.spawn.copy(unit.position)
+    unit.velocity.set(0, 0, 0)
+    unit.facing = unit.team === 'ally' ? Math.PI : 0
+    unit.cooldown = 1
+    unit.speed = 0
+    unit.stamina = unit.morale = 100
+    unit.rage = unit.combo = unit.comboWindow = unit.bowCharge = unit.buffTime = unit.gait = 0
+    unit.stagger = unit.invincible = unit.attackTime = unit.attackDuration = unit.windup = 0
+    unit.dodgeTime = unit.dodgeX = unit.dodgeZ = unit.chargeContactCooldown = 0
+    unit.respawnTime = unit.reinforcementTime = 0
+    unit.blockAt = -Infinity
+    unit.attackKind = 'light'
+    unit.blocking = unit.charging = unit.hitPending = false
+    unit.routed = false
+    unit.withdrawn = false
+    unit.aiState = 'ADVANCE'
+    unit.command = 'FOLLOW'
+    unit.offscreenAccum = 0
+    unit.inFrustum = false
+    unit.lod = 2
+    unit.flashTime = 0
+    unit.isHero = unit.isGeneral = false
+    unit.rig.root.visible = false
+    setUnitWeapon(unit.rig, unit.weapon)
+    setUnitMounted(unit.rig, unit.mounted)
+    if (unit.team === 'ally') {
+      this.playerDeployedByTroop[troop.id] = (this.playerDeployedByTroop[troop.id] ?? 0) + 1
+    }
+    this.grid.insert(unit.id, unit.position.x, unit.position.z)
+  }
+
+  // 双方兵力与援军归零时生成自动结算。
+
+  private updateBattleState(): void {
+    if (this.battleEnded) return
+    let playerCanReinforce = false
+    let enemyCanReinforce = false
+    for (const unit of this.units) {
+      if (unit.isHero || unit.withdrawn) continue
+      if (unit.team === 'ally') playerCanReinforce = true
+      else enemyCanReinforce = true
+    }
+    // 撤离的队列不再返场；没有可复用槽位时，候补不阻塞胜负结算。
+    const playerRemaining = this.playerAlive + (playerCanReinforce ? this.playerReserve.length : 0)
+    const enemyRemaining = this.enemyAlive + (enemyCanReinforce ? this.enemyReserve.length : 0)
+    if (playerRemaining > 0 && enemyRemaining > 0) return
+    this.battleEnded = true
+    this.result = this.createResult(playerRemaining > 0, 'none')
+    this.announce(playerRemaining > 0 ? '战局已定 · 我军获胜' : '战局已定 · 敌军获胜')
+  }
+
+  // 只传入结算所需快照，避免结算逻辑反向修改战斗运行体。
+  private createResult(victory: boolean, projection: SettlementProjection): BattleResultSummary {
+    return settleBattle({
+      units: this.units,
+      playerReserve: this.playerReserve,
+      enemyReserve: this.enemyReserve,
+      playerCasualties: this.playerCasualtyTotals,
+      enemyCasualties: this.enemyCasualtyTotals,
+      playerWithdrawn: this.playerWithdrawnByTroop,
+      enemyWithdrawn: this.enemyWithdrawnByTroop,
+      playerDeployed: this.playerDeployedByTroop,
+      heroLeadership: this.heroLeadership,
+      highestHeroStreak: this.highestHeroStreak,
+      time: this.time,
+      killFeed: this.killFeed,
+    }, victory, projection)
+  }
+
+  private respawn(unit: CombatUnit): void {
+    this.unitAI.invalidate(unit.id)
+    this.vfx.restoreFlash(unit)
+    unit.hp = unit.maxHp
+    unit.position.copy(unit.spawn)
+    unit.velocity.set(0, 0, 0)
+    unit.stagger = unit.attackTime = unit.attackDuration = unit.windup = unit.speed = 0
+    unit.dodgeTime = unit.dodgeX = unit.dodgeZ = unit.buffTime = unit.bowCharge = 0
+    unit.rage = unit.combo = unit.comboWindow = unit.gait = unit.chargeContactCooldown = 0
+    unit.respawnTime = unit.reinforcementTime = unit.offscreenAccum = 0
+    unit.cooldown = 1 + unit.id * 0.06
+    unit.invincible = 0.8
+    unit.stamina = 100
+    unit.morale = 100
+    unit.facing = unit.team === 'ally' ? Math.PI : 0
+    unit.blockAt = -Infinity
+    unit.routed = unit.withdrawn = false
+    unit.blocking = unit.charging = unit.hitPending = false
+    unit.command = 'FOLLOW'
+    unit.aiState = 'ADVANCE'
+    unit.inFrustum = false
+    unit.lod = 2
+    unit.rig.root.visible = false
+    this.grid.insert(unit.id, unit.position.x, unit.position.z)
+  }
+
+  respawnTrainingEnemies(): void {
+    for (const unit of this.units) if (unit.team === 'enemy') this.respawn(unit)
+    this.clearCounts(this.enemyCasualtyTotals)
+    this.clearCounts(this.enemyWithdrawnByTroop)
+    this.enemyMorale = 100
+    this.battleEnded = false
+    this.result = null
+    this.killFeed.length = 0
+    for (const arrow of this.vfx.arrows) this.vfx.recycleArrow(arrow)
+    this.cancelAim()
+  }
+}

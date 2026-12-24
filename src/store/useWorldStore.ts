@@ -91,6 +91,7 @@ export const useWorldStore = defineStore('world', () => {
   const townStates = ref<Record<string, TownState>>({})
   const worldEnemies = ref<WorldEnemyEntity[]>([])
   const retreatImmunityRemaining = ref(0)
+  const worldDay = ref(1)
 
   function initializeTownStates(currentDay = 1): void {
     const next: Record<string, TownState> = {}
@@ -113,13 +114,32 @@ export const useWorldStore = defineStore('world', () => {
     }
   }
 
-  function maintainWorldEnemies(): void {
+  // 击败记录先保留到次日，首领墓碑不移除，防止读档或每帧维护立即补刷。
+  function maintainWorldEnemies(currentDay = worldDay.value): void {
+    if (Number.isFinite(currentDay)) worldDay.value = Math.max(worldDay.value, Math.floor(currentDay))
+    for (const enemy of worldEnemies.value) {
+      if (!enemy.defeated || enemy.defeatedDay !== undefined) continue
+      enemy.defeatedDay = worldDay.value
+    }
+    const expiredIds = new Set(worldEnemies.value.filter((enemy) => {
+      const template = enemyTemplates.find((entry) => entry.id === enemy.templateId)
+      return enemy.defeated && !template?.boss
+        && worldDay.value - (enemy.defeatedDay ?? worldDay.value) >= 1
+    }).map((enemy) => enemy.id))
+    if (expiredIds.size > 0) {
+      worldEnemies.value = worldEnemies.value.filter((enemy) => !expiredIds.has(enemy.id))
+    }
     const existingZones = new Set(worldEnemies.value.map((enemy) => enemy.spawnZoneId))
     for (const chunk of worldConfig.value.chunks) {
       for (const zoneId of chunk.spawnZoneIds) {
         if (existingZones.has(zoneId)) continue
         const template = enemyTemplates.find((entry) => entry.spawnZoneIds?.includes(zoneId))
-        if (template) worldEnemies.value.push(createEnemyEntity(template, 0, zoneId))
+        if (!template) continue
+        const defeatedBoss = template.boss
+          && worldEnemies.value.some((enemy) => enemy.templateId === template.id && enemy.defeated)
+        if (defeatedBoss) continue
+        worldEnemies.value.push(createEnemyEntity(template, 0, zoneId))
+        existingZones.add(zoneId)
       }
     }
   }
@@ -129,6 +149,7 @@ export const useWorldStore = defineStore('world', () => {
     savedEnemies: Array<WorldEnemyEntity & { spawnZoneId?: string }>,
     currentDay = 1,
   ): void {
+    worldDay.value = Number.isFinite(currentDay) ? Math.max(1, Math.floor(currentDay)) : 1
     // 保留旧存档中的城镇状态，再为当前地图新增的据点填入默认招募列表。
     const nextTownStates: Record<string, TownState> = {}
     for (const [townId, state] of Object.entries(savedTownStates ?? {})) {
@@ -159,8 +180,19 @@ export const useWorldStore = defineStore('world', () => {
         ? { spawnZoneId: enemy.spawnZoneId }
         : { spawnZoneId: zoneIds.find((zoneId) => enemy.id.includes(`_${zoneId}_`) || enemy.id.endsWith(`_${zoneId}`)) }),
       ...(enemy.defeated ? { defeated: true } : {}),
+      ...(typeof enemy.defeatedDay === 'number' && Number.isFinite(enemy.defeatedDay)
+        ? { defeatedDay: Math.max(1, Math.floor(enemy.defeatedDay)) }
+        : enemy.defeated ? { defeatedDay: worldDay.value } : {}),
     }))
-    maintainWorldEnemies()
+    maintainWorldEnemies(worldDay.value)
+  }
+
+  // 记录敌军击败日，普通敌军次日刷新，首领则永久保留击败状态。
+  function markEnemyDefeated(enemyId: string, defeatedDay = worldDay.value): void {
+    const enemy = worldEnemies.value.find((entry) => entry.id === enemyId)
+    if (!enemy) return
+    enemy.defeated = true
+    enemy.defeatedDay = Number.isFinite(defeatedDay) ? Math.max(1, Math.floor(defeatedDay)) : worldDay.value
   }
 
   function setWorldConfig(config: WorldMapConfig): void {
@@ -171,6 +203,7 @@ export const useWorldStore = defineStore('world', () => {
       roadSegments: [...(config.roadSegments ?? [])],
     }
     initializeTownStates(1)
+    worldDay.value = 1
     worldEnemies.value = []
     maintainWorldEnemies()
   }
@@ -224,6 +257,7 @@ export const useWorldStore = defineStore('world', () => {
     initializeTownStates,
     refreshTownStates,
     maintainWorldEnemies,
+    markEnemyDefeated,
     hydrateState,
     setWorldConfig,
     getItemTownPrice,

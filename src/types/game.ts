@@ -79,6 +79,8 @@ export interface SaveData {
   inventory: Array<{ itemId: string; quantity: number }>
   quests: QuestProgress
   playerMapPos: { x: number; z: number }
+  // 可选字段兼容未记录胜场的旧存档。
+  battlesWon?: number
   townStates: Record<string, { lastRefreshDay: number; availableRecruits: string[] }>
   worldEnemies: Array<{
     id: string
@@ -86,5 +88,9 @@ export interface SaveData {
     x: number
     z: number
     troops: TroopStack[]
+    // 可选字段支持旧地图存档按实体 ID 补全刷新区与冷却信息。
+    spawnZoneId?: string
+    defeated?: boolean
+    defeatedDay?: number
   }>
 }

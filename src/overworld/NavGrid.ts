@@ -243,8 +243,12 @@ export class NavGrid {
   }
 
   private isGlobalCellWalkable(column: number, row: number): boolean {
-    const point = this.cellToWorld(column, row)
-    return this.isWalkable(point.x, point.z)
+    // 全局格坐标直接映射到区块缓存，A* 邻居展开不再采样高度场。
+    const resolution = this.config.gridResolution
+    const cx = Math.floor(this.bounds.minX / this.config.chunkSize) + Math.floor(column / resolution)
+    const cz = Math.floor(this.bounds.minZ / this.config.chunkSize) + Math.floor(row / resolution)
+    const grid = this.getGrid(cx, cz)
+    return grid.walkable[(row % resolution) * grid.width + column % resolution] === 1
   }
 
   private findLocalPath(start: { x: number; z: number }, goal: { x: number; z: number }): Array<{ x: number; z: number }> {
@@ -263,7 +267,8 @@ export class NavGrid {
     const gScore = new Float32Array(width * height)
     gScore.fill(Number.POSITIVE_INFINITY)
     const closed = new Uint8Array(width * height)
-    const heuristic = (column: number, row: number): number => Math.hypot(goalCell.column - column, goalCell.row - row)
+    // 启发值使用最低官道代价，避免高估后错误提前关闭最优路径。
+    const heuristic = (column: number, row: number): number => Math.hypot(goalCell.column - column, goalCell.row - row) * cellSize * 0.35
     gScore[startIndex] = 0
     pushHeap(open, { index: startIndex, priority: heuristic(startCell.column, startCell.row) })
     const directions = [
@@ -284,15 +289,18 @@ export class NavGrid {
         if (nextColumn < 0 || nextColumn >= width || nextRow < 0 || nextRow >= height) continue
         const nextIndex = nextRow * width + nextColumn
         if (closed[nextIndex] || !this.isGlobalCellWalkable(nextColumn, nextRow)) continue
-        const current = this.cellToWorld(column, row)
-        const next = this.cellToWorld(nextColumn, nextRow)
-        const cx = Math.floor(next.x / this.config.chunkSize)
-        const cz = Math.floor(next.z / this.config.chunkSize)
+        // 禁止斜穿不可走的拐角，复用同一份 walkable 缓存。
+        if (dx !== 0 && dz !== 0 && (
+          !this.isGlobalCellWalkable(nextColumn, row) || !this.isGlobalCellWalkable(column, nextRow)
+        )) continue
+        const resolution = this.config.gridResolution
+        const cx = Math.floor(this.bounds.minX / this.config.chunkSize) + Math.floor(nextColumn / resolution)
+        const cz = Math.floor(this.bounds.minZ / this.config.chunkSize) + Math.floor(nextRow / resolution)
         const localGrid = this.getGrid(cx, cz)
-        const localColumn = Math.max(0, Math.min(localGrid.width - 1, Math.floor((next.x - cx * this.config.chunkSize) / cellSize)))
-        const localRow = Math.max(0, Math.min(localGrid.height - 1, Math.floor((next.z - cz * this.config.chunkSize) / cellSize)))
+        const localColumn = nextColumn % resolution
+        const localRow = nextRow % resolution
         const terrainCost = localGrid.cost[localRow * localGrid.width + localColumn] || 1
-        const nextScore = gScore[entry.index]! + Math.hypot(next.x - current.x, next.z - current.z) * terrainCost
+        const nextScore = gScore[entry.index]! + Math.hypot(dx!, dz!) * cellSize * terrainCost
         if (nextScore >= gScore[nextIndex]!) continue
         cameFrom[nextIndex] = entry.index
         gScore[nextIndex] = nextScore

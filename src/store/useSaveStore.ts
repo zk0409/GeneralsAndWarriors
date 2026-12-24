@@ -149,12 +149,18 @@ function normalizeSaveData(value: unknown): SaveData | null {
     if (!isRecord(enemy) || typeof enemy.id !== 'string' || typeof enemy.templateId !== 'string') return null
     const troops = normalizeStacks(enemy.troops)
     if (!troops) return null
+    // 敌军来源、击败状态与冷却日必须往返保存，首领才不会在读档后复活。
     worldEnemies.push({
       id: enemy.id,
       templateId: enemy.templateId,
       x: finiteNumber(enemy.x, 0),
       z: finiteNumber(enemy.z, 0),
       troops,
+      ...(typeof enemy.spawnZoneId === 'string' ? { spawnZoneId: enemy.spawnZoneId } : {}),
+      ...(enemy.defeated === true ? { defeated: true } : {}),
+      ...(typeof enemy.defeatedDay === 'number' && Number.isFinite(enemy.defeatedDay)
+        ? { defeatedDay: Math.max(1, Math.floor(enemy.defeatedDay)) }
+        : {}),
     })
   }
 
@@ -175,6 +181,7 @@ function normalizeSaveData(value: unknown): SaveData | null {
       x: finiteNumber(value.playerMapPos.x, 42),
       z: finiteNumber(value.playerMapPos.z, 44),
     },
+    battlesWon: Math.max(0, Math.floor(finiteNumber(value.battlesWon, quests.tutorialStep >= 3 ? 1 : 0))),
     townStates,
     worldEnemies,
   }
@@ -215,6 +222,7 @@ export const useSaveStore = defineStore('save', () => {
       inventory: game.inventory.map((item) => ({ ...item })),
       quests: cloneQuest(game.quests),
       playerMapPos: { ...game.playerMapPos },
+      battlesWon: game.battlesWon,
       townStates: Object.fromEntries(
         Object.entries(world.townStates).map(([townId, state]) => [
           townId,
@@ -227,6 +235,9 @@ export const useSaveStore = defineStore('save', () => {
         x: enemy.x,
         z: enemy.z,
         troops: enemy.troops.map(cloneStack),
+        ...(enemy.spawnZoneId ? { spawnZoneId: enemy.spawnZoneId } : {}),
+        ...(enemy.defeated ? { defeated: true } : {}),
+        ...(enemy.defeatedDay !== undefined ? { defeatedDay: enemy.defeatedDay } : {}),
       })),
     }
   }
@@ -277,8 +288,16 @@ export const useSaveStore = defineStore('save', () => {
     game.inventory = data.inventory.map((item) => ({ ...item }))
     game.quests = cloneQuest(data.quests)
     game.playerMapPos = { ...data.playerMapPos }
+    game.battlesWon = data.battlesWon ?? 0
     game.originSelected = data.hero.originId
     world.hydrateState(data.townStates, data.worldEnemies, data.day)
+    // 旧档可能丢失敌军击败字段，已完成主线可证明首领应保持清除。
+    for (const enemy of world.worldEnemies) {
+      if (enemy.templateId !== 'heifeng_boss') continue
+      if (data.quests.tutorialStep >= 5) world.markEnemyDefeated(enemy.id, data.day)
+      // 兼容首领已提前击败、但主线仍停在首领步骤的存档。
+      else if (enemy.defeated) game.checkTutorialProgress({ type: 'defeatBoss', targetId: enemy.templateId })
+    }
     return true
   }
 

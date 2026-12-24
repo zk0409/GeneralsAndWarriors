@@ -112,9 +112,11 @@ export class OverworldScene {
     this.timeScale = timeScale
     this.camera.update(dt)
     this.chunkManager.updateActiveChunks(this.party.position.x, this.party.position.z)
-    this.party.setTimeScale(this.modalOpen ? 0 : this.timeScale)
-    this.party.update(this.modalOpen ? 0 : dt)
-    this.ai.update(this.modalOpen ? 0 : dt)
+    // 模态暂停与手动倍速共同驱动行军、敌军和世界时钟。
+    const effectiveScale = this.modalOpen ? 0 : this.timeScale
+    this.party.setTimeScale(this.timeScale)
+    this.party.update(dt, effectiveScale)
+    this.ai.update(dt, effectiveScale)
     this.updateLighting(this.gameStore.timeOfDay)
     this.manager.stats.activeChunks = this.chunkManager.getActiveChunkCount()
   }
@@ -221,6 +223,8 @@ export class OverworldScene {
   }
 
   private handleTap(clientX: number, clientY: number): void {
+    // 模态期间即使收到残留触点，也不允许覆盖行军目的地。
+    if (this.modalOpen) return
     this.screenPoint.set(0, 0, 0)
     if (!this.camera.raycastGround(clientX, clientY, this.screenPoint)) return
     let townId: string | undefined

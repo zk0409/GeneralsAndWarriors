@@ -44,6 +44,7 @@ export class OverworldAI {
   private readonly agents = new Map<string, EnemyAgent>()
   private readonly markerGeometry = new THREE.RingGeometry(0.7, 0.9, 12)
   private lowFrequencyAccumulator = 0
+  private simulationTime = 0
   private disposed = false
 
   constructor(
@@ -58,6 +59,7 @@ export class OverworldAI {
     this.scene.add(this.root)
     this.worldStore.maintainWorldEnemies()
     this.syncEntities()
+    this.updateMeshes()
   }
 
   get activeMeshCount(): number {
@@ -70,12 +72,18 @@ export class OverworldAI {
     return !!this.agents.get(enemyId)?.mesh
   }
 
-  update(dt: number): void {
+  update(dt: number, effectiveScale = 1): void {
     if (this.disposed) return
-    this.worldStore.tickRetreatImmunity(dt)
+    // 使用模拟时间，暂停时不移动、不耗保护时间，也不触发遭遇。
+    const safeDt = Math.max(0, Math.min(dt, 0.1)) * Math.max(0, effectiveScale)
+    if (safeDt === 0) {
+      this.updateMeshes()
+      return
+    }
+    this.simulationTime += safeDt
+    this.worldStore.tickRetreatImmunity(safeDt)
     this.worldStore.maintainWorldEnemies()
     this.syncEntities()
-    const safeDt = Math.max(0, Math.min(dt, 0.1))
     this.lowFrequencyAccumulator += safeDt
     if (this.lowFrequencyAccumulator < 0.5) {
       this.updateMeshes()
@@ -102,8 +110,8 @@ export class OverworldAI {
       } else if (agent.mode === 'evade') {
         agent.directionX = -dx / Math.max(0.001, distance)
         agent.directionZ = -dz / Math.max(0.001, distance)
-      } else if (performance.now() / 1000 >= agent.retargetAt) {
-        this.retargetPatrol(agent, performance.now() / 1000)
+      } else if (this.simulationTime >= agent.retargetAt) {
+        this.retargetPatrol(agent, this.simulationTime)
       }
       this.moveAgent(agent, logicDt)
     }
@@ -189,7 +197,7 @@ export class OverworldAI {
     if (!this.navGrid.isWalkable(nextX, nextZ)) {
       agent.directionX = -agent.directionX
       agent.directionZ = -agent.directionZ
-      this.retargetPatrol(agent, performance.now() / 1000)
+      this.retargetPatrol(agent, this.simulationTime)
       return
     }
     agent.entity.x = nextX

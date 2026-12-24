@@ -74,7 +74,13 @@ const edgeStyle = (direction: HitDirection) => ({
 
 function setPressed(action: InputAction, pressed: boolean, event: PointerEvent): void {
   event.preventDefault()
-  if (pressed && event.currentTarget instanceof HTMLElement) event.currentTarget.setPointerCapture(event.pointerId)
+  if (pressed && event.currentTarget instanceof HTMLElement) {
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // 触点失效时仍交给输入管理器处理全局释放事件。
+    }
+  }
   props.input.setButtonPressed(action, pressed, event.pointerId)
   refresh.value++
 }
@@ -210,7 +216,8 @@ onBeforeUnmount(() => {
       </span>
     </div>
 
-    <header class="hero-status pointer-events-none absolute left-[max(0.75rem,var(--safe-area-left))] top-[max(0.5rem,var(--safe-area-top))] w-[min(230px,34vw)] rounded-sm border-l-[3px] border-[#D9A441] bg-[#1F1E1C]/72 px-3 py-2 shadow-lg">
+    <!-- 状态栏与左上暂停入口分行，横屏短视口也不占用摇杆触点。 -->
+    <header class="hero-status pointer-events-none absolute left-[max(0.75rem,var(--safe-area-left))] top-[calc(max(.5rem,var(--safe-area-top))+4.8rem)] w-[min(230px,34vw)] rounded-sm border-l-[3px] border-[#D9A441] bg-[#1F1E1C]/72 px-3 py-2 shadow-lg">
       <div class="flex items-baseline justify-between gap-2"><span class="text-sm font-semibold tracking-[0.18em]">先锋将领</span><span class="text-[10px] text-[#D9A441]">{{ mounted ? '马上突击' : '步战前线' }}</span></div>
       <div class="mt-1.5 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">气血</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#C83E37] transition-[width]" :style="{ width: `${Math.max(0, hero.hp / hero.maxHp * 100)}%` }" /></div><span>{{ Math.max(0, Math.ceil(hero.hp)) }}</span></div>
       <div class="mt-1 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">体力</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#7FA67C]" :style="{ width: `${hero.stamina}%` }" /></div><span>{{ Math.floor(hero.stamina) }}</span></div>
@@ -300,7 +307,7 @@ onBeforeUnmount(() => {
 .battle-callout-enter-from,.battle-callout-leave-to{opacity:0;transform:translate(-50%,-6px)}
 .streak-callout-enter-from,.streak-callout-leave-to{opacity:0;transform:translate(-50%,-6px)}
 .hero-status,.army-comparison,.tactical-map,.kill-feed{z-index:11}
-@media (max-width:700px){.hero-status{top:calc(max(.5rem,var(--safe-area-top)) + 4.8rem);width:min(220px,36vw)}}
+@media (max-width:700px){.hero-status{width:min(220px,36vw)}}
 @keyframes rage-pulse{50%{box-shadow:0 0 22px rgba(217,164,65,.8)}}
 @keyframes morale-warning{to{opacity:.35}}
 </style>

@@ -51,6 +51,10 @@ const tradeItems = computed(() => ['salt', 'tea', 'fur']
   .map((id) => items.find((item) => item.id === id))
   .filter((item): item is ItemConfig => Boolean(item)))
 const activeBounty = computed(() => game.quests.activeBounty)
+const bountyTargetTownName = computed(() => {
+  const targetId = activeBounty.value?.type === 'deliver' ? activeBounty.value.targetId : ''
+  return towns.find((entry) => entry.id === targetId)?.name ?? targetId
+})
 const availableBounties = computed(() => bountyTemplates.map((template) => ({
   ...template,
   rewardGold: Math.floor((template.rewardGoldMin + template.rewardGoldMax) / 2),
@@ -125,7 +129,7 @@ function refillFood(): void {
 
 function acceptBounty(template: BountyTemplate): void {
   audioSynth.playButton()
-  notify(game.acceptBounty(template) ? `已接取悬赏：${template.name}` : '已有进行中的悬赏')
+  notify(game.acceptBounty(template, props.townId ?? '') ? `已接取悬赏：${template.name}` : '已有进行中的悬赏')
 }
 
 function deliverBounty(): void {
@@ -228,7 +232,7 @@ function quickSellPrice(item: ItemConfig): number {
             <div v-else-if="activeTab === 'bounty'" class="mt-4">
               <div v-if="activeBounty" class="border border-[#9C7639]/45 bg-white/35 p-4">
                 <h3 class="font-bold text-[#C83E37]">进行中的悬赏</h3>
-                <p class="mt-2 text-sm">目标：{{ activeBounty.type === 'hunt' ? '清剿指定敌军' : `运送军粮至 ${activeBounty.targetId}` }}</p>
+                <p class="mt-2 text-sm">目标：{{ activeBounty.type === 'hunt' ? '清剿指定敌军' : `运送军粮至 ${bountyTargetTownName}` }}</p>
                 <div class="mt-3 h-2 bg-[#9C7639]/20"><div class="h-full bg-[#3A8C7D]" :style="{ width: `${Math.min(100, activeBounty.current / activeBounty.required * 100)}%` }" /></div>
                 <p class="mt-1 text-xs text-[#76613C]">进度 {{ activeBounty.current }}/{{ activeBounty.required }} · 赏金 {{ activeBounty.rewardGold }} 铜</p>
                 <button v-if="activeBounty.type === 'deliver' && activeBounty.targetId === town.id" class="mt-4 min-h-12 border border-[#C83E37] bg-[#C83E37] px-5 font-bold text-[#FFF7E8]" @click="deliverBounty">领赏交付</button>

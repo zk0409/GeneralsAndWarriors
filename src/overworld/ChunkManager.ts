@@ -126,6 +126,7 @@ function disposeObject(root: THREE.Object3D): void {
   root.traverse((object) => {
     const mesh = object as THREE.Mesh
     // 实例属性缓冲由 InstancedMesh 独立持有，卸载时一并释放。
+    if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
     if (mesh.geometry?.userData.chunkOwned === true) mesh.geometry.dispose()
     if (Array.isArray(mesh.material)) {
       for (const material of mesh.material) {
@@ -197,9 +198,9 @@ export class ChunkManager {
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
     geometry.setIndex(indices)
     geometry.computeVertexNormals()
-    const material = new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide })
+    // 顶点地貌色使用同一三阶渐变，材质交由场景统一释放。
+    const material = getToonMaterial(0xffffff, { vertexColors: true, side: THREE.DoubleSide })
     geometry.userData.chunkOwned = true
-    material.userData.chunkOwned = true
     return new THREE.Mesh(geometry, material)
   }
 

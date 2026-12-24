@@ -162,4 +162,6 @@ export interface WorldEnemyEntity {
   troops: TroopStack[]
   spawnZoneId?: string
   defeated?: boolean
+  // 普通敌军按击败日跨日补刷，首领始终保留 defeated。
+  defeatedDay?: number
 }

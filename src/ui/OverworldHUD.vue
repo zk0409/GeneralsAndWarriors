@@ -49,15 +49,21 @@ const timePeriod = computed(() => {
 const visibleTowns = computed(() => (snapshot.value?.towns ?? []).filter((town) => town.visible))
 const visibleEnemies = computed(() => (snapshot.value?.enemies ?? []).filter((enemy) => enemy.visible))
 const activeBounty = computed(() => game.quests.activeBounty)
-// 红点只在属性点可分配或实际满足升级经验与铜钱条件时出现。
-const hasPromotableTroop = computed(() => game.party.some((stack) => {
-  const troop = troops.find((entry) => entry.id === stack.troopId)
-  if (!troop || stack.count <= 0 || stack.xpPool < (troop.xpToUpgrade || (troop.tier === 1 ? 100 : 260))) return false
-  return troop.upgradesTo.some((targetId) => {
-    const target = troops.find((entry) => entry.id === targetId)
-    return Boolean(target) && game.gold >= (target?.upgradeCost || (troop.tier === 1 ? 30 : 80))
+// 红点与晋升结算一致，合计同兵种健康栈经验后再检查铜钱。
+const hasPromotableTroop = computed(() => {
+  const xpByTroop = new Map<string, number>()
+  for (const stack of game.party) {
+    if (stack.count > 0) xpByTroop.set(stack.troopId, (xpByTroop.get(stack.troopId) ?? 0) + stack.xpPool)
+  }
+  return [...xpByTroop].some(([troopId, xp]) => {
+    const troop = troops.find((entry) => entry.id === troopId)
+    if (!troop || xp < (troop.xpToUpgrade || (troop.tier === 1 ? 100 : 260))) return false
+    return troop.upgradesTo.some((targetId) => {
+      const target = troops.find((entry) => entry.id === targetId)
+      return Boolean(target) && game.gold >= (target?.upgradeCost || (troop.tier === 1 ? 30 : 80))
+    })
   })
-}))
+})
 const showPartyHint = computed(() => game.hero.statPoints > 0 || hasPromotableTroop.value)
 
 function cycleTimeScale(): void {
@@ -188,7 +194,7 @@ watch(snapshot, drawMinimap)
 <template>
   <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden text-[#F5EFE2]">
     <header class="pointer-events-auto absolute left-[max(.5rem,var(--safe-area-left))] right-[max(.5rem,var(--safe-area-right))] top-[max(.5rem,var(--safe-area-top))] flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border border-[#D9A441]/55 bg-[#1F1E1C]/80 px-3 py-2 text-[11px] shadow-lg backdrop-blur-sm sm:gap-x-5 sm:px-4 sm:text-sm">
-      <span class="font-semibold text-[#D9A441]">銅钱 {{ game.gold }}</span>
+      <span class="font-semibold text-[#D9A441]">铜钱 {{ game.gold }}</span>
       <span :class="foodDays < 1 ? 'text-[#E06458]' : ''">粮草 {{ game.food }} · {{ Number.isFinite(foodDays) ? `${foodDays.toFixed(1)}日` : '充足' }}</span>
       <span>士气 {{ game.morale }}</span>
       <span>兵力 {{ game.totalHealthyTroops }}/{{ game.partyCapacity }}<small v-if="game.totalWoundedTroops" class="ml-1 text-[#D9A441]">伤 {{ game.totalWoundedTroops }}</small></span>
