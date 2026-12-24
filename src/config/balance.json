@@ -1,0 +1,71 @@
+{
+  "battle": {
+    "minActiveUnits": 100,
+    "defaultSkirmishPerSide": 50,
+    "arenaHalfSize": 78,
+    "arenaSize": 160
+  },
+  "lod": {
+    "lod0MaxDistance": 18,
+    "lod1MaxDistance": 40,
+    "lod0BudgetCap": {
+      "high": 36,
+      "medium": 24,
+      "low": 16
+    },
+    "lod1UpdateHz": 30,
+    "lod2UpdateHz": 12,
+    "offscreenLogicHz": 8
+  },
+  "combat": {
+    "mightMultiplier": 2.5,
+    "armorReduction": 0.6,
+    "lightComboMultipliers": [1.0, 1.05, 1.25],
+    "heavyMultiplier": 1.6,
+    "rageMultiplier": 2.4,
+    "rageRadius": 4.5,
+    "blockDamageReduction": 0.7,
+    "parryWindowSec": 0.25,
+    "parryStaggerSec": 1.2,
+    "parryRageGain": 20,
+    "hitstopSec": {
+      "light": 0.045,
+      "heavy": 0.055
+    }
+  },
+  "counters": {
+    "antiCavalryMultiplier": 1.35,
+    "cavalryVsRangedMultiplier": 1.35,
+    "rangedVsUnshieldedMultiplier": 1.2,
+    "rangedVsShieldFrontMultiplier": 0.6
+  },
+  "casualties": {
+    "baseWoundedRatio": 0.7,
+    "leadershipSurvivalBonus": 0.01,
+    "maxWoundedRatio": 0.85
+  },
+  "progression": {
+    "tier1To2Xp": 100,
+    "tier1To2Cost": 30,
+    "tier2To3Xp": 260,
+    "tier2To3Cost": 80,
+    "heroXpBase": 100,
+    "heroXpExponent": 1.4,
+    "heroStatPointsPerLevel": 2,
+    "basePartyCap": 20,
+    "leadershipCapPerPoint": 5
+  },
+  "economyAndMorale": {
+    "foodPerUnitPerDay": 0.2,
+    "starvationMoralePenaltyPerDay": 12,
+    "retreatMoraleThreshold": 20,
+    "retreatImmunitySec": 3,
+    "playerOverworldSpeedBonus": 1.1,
+    "cavalryOverworldSpeedBonus": 0.35,
+    "roadSpeedBonus": 1.25,
+    "reliefMinGold": 100,
+    "reliefMinHealthyTroops": 3,
+    "reliefGrantGold": 150,
+    "reliefGrantMilitia": 3
+  }
+}

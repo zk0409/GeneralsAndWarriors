@@ -4,8 +4,9 @@ import { RendererManager } from './engine/RendererManager'
 import { InputManager } from './engine/InputManager'
 import { BattleScene } from './battle/BattleScene'
 import { useSettingsStore } from './store/useSettingsStore'
-import type { BattleDebugStats } from './types/battle'
+import type { BattleDebugStats, BattleResultSummary } from './types/battle'
 import BattleHUD from './ui/BattleHUD.vue'
+import BattleResultModal from './ui/BattleResultModal.vue'
 import DebugOverlay from './ui/DebugOverlay.vue'
 import SettingsModal from './ui/SettingsModal.vue'
 
@@ -14,6 +15,8 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 const isPortrait = ref(false)
 const showPause = ref(false)
 const showSettings = ref(false)
+const showBattleResult = ref(false)
+const battleResult = ref<BattleResultSummary | null>(null)
 const toast = ref('')
 const stats = ref<BattleDebugStats>({
   fps: 0, drawCalls: 0, triangles: 0, lod0: 0, lod1: 0, lod2: 0, culled: 0, activeChunks: 0,
@@ -24,12 +27,15 @@ const scene = shallowRef<BattleScene | null>(null)
 let inputs: InputManager | null = null
 let statsTimer = 0
 let toastTimer = 0
+let battleResultTimer = 0
+let presentedResult: BattleResultSummary | null = null
 
 // 单一管理器持有渲染时钟，战场和输入在同一帧按固定顺序更新。
 function startBattle(): void {
   if (!canvas.value) return
   manager = new RendererManager(canvas.value, settings.dprMultiplier)
   scene.value = new BattleScene(manager, window.innerWidth, window.innerHeight, settings.outlineEnabled, settings.particleDensity)
+  scene.value.setQuality(settings.quality)
   inputs = new InputManager(canvas.value)
   inputs.cameraSensitivity = settings.cameraSensitivity
   inputs.joystickMode = settings.joystickMode
@@ -54,6 +60,7 @@ function startBattle(): void {
   manager.start()
   isPortrait.value = manager.isPortrait
   startStatsRefresh()
+  startBattleResultRefresh()
 }
 
 // 面板低频同步性能数据，不将渲染帧绑定到 Vue 响应式系统。
@@ -64,6 +71,29 @@ function startStatsRefresh(): void {
     statsTimer = window.setTimeout(refresh, 250)
   }
   refresh()
+}
+
+// 低频检测结算边沿，弹窗打开时清空所有触控和键盘状态。
+function startBattleResultRefresh(): void {
+  battleResultTimer = window.setInterval(() => {
+    const state = scene.value?.getBattleHudState()
+    if (!state?.battleEnded || !state.result || state.result === presentedResult) return
+    presentedResult = state.result
+    battleResult.value = state.result
+    showBattleResult.value = true
+    inputs?.resetTransientInputs()
+    if (inputs) inputs.enabled = false
+  }, 100)
+}
+
+function rematchBattle(): void {
+  showBattleResult.value = false
+  battleResult.value = null
+  presentedResult = null
+  inputs?.resetTransientInputs()
+  if (inputs) inputs.enabled = true
+  scene.value?.startSkirmish50v50()
+  showPause.value = false
 }
 
 function notify(message: string): void {
@@ -89,12 +119,14 @@ watch(() => settings.cameraSensitivity, (value) => { if (inputs) inputs.cameraSe
 watch(() => settings.joystickMode, (value) => { if (inputs) inputs.joystickMode = value })
 watch(() => settings.outlineEnabled, (value) => scene.value?.setOutlineEnabled(value))
 watch(() => settings.particleDensity, (value) => scene.value?.setParticleDensity(value))
+watch(() => settings.quality, (value) => scene.value?.setQuality(value))
 watch(showSettings, (visible) => { if (visible) inputs?.resetTransientInputs() })
 
 onMounted(startBattle)
 onBeforeUnmount(() => {
   window.clearTimeout(statsTimer)
   window.clearTimeout(toastTimer)
+  window.clearInterval(battleResultTimer)
   inputs?.resetTransientInputs()
   inputs?.dispose()
   scene.value?.dispose()
@@ -118,7 +150,7 @@ onBeforeUnmount(() => {
       @toast="notify"
     />
 
-    <div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-end p-3" :style="{ paddingTop: 'max(0.75rem, var(--safe-area-top))', paddingRight: 'max(0.75rem, var(--safe-area-right))' }">
+    <div class="pause-placement pointer-events-none absolute right-[max(0.75rem,var(--safe-area-right))] z-20">
       <button class="pointer-events-auto grid min-h-12 min-w-12 place-items-center rounded-full border border-[#D9A441] bg-[#1F1E1C]/75 text-lg text-[#F5EFE2]" aria-label="暂停游戏" @click="pauseGame">Ⅱ</button>
     </div>
 
@@ -139,10 +171,11 @@ onBeforeUnmount(() => {
     </Transition>
 
     <SettingsModal v-model="showSettings" @toggle-fullscreen="manager?.toggleFullscreen()" />
+    <BattleResultModal v-model="showBattleResult" :result="battleResult" @rematch="rematchBattle" />
     <DebugOverlay
       :stats="stats"
-      @spawn-skirmish="notify('大规模军团混战将在后续里程碑开放')"
-      @gather-units="notify('百人同屏优化将在后续里程碑开放')"
+      @spawn-skirmish="scene?.startSkirmish50v50()"
+      @gather-units="scene?.runCrowdStressTest()"
       @add-copper="notify('大地图资源调试将在后续里程碑开放')"
       @max-morale="scene?.fillHeroRage()"
     />
@@ -152,4 +185,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .notice-enter-active,.notice-leave-active{transition:opacity .15s,transform .15s}
 .notice-enter-from,.notice-leave-to{opacity:0;transform:translate(-50%,6px)}
+.pause-placement{top:calc(max(.5rem,var(--safe-area-top)) + 8.75rem)}
+@media(max-width:700px){.pause-placement{top:calc(max(.5rem,var(--safe-area-top)) + 7.7rem)}}
 </style>

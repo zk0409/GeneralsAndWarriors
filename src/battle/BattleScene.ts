@@ -1,22 +1,31 @@
 import * as THREE from 'three'
 import { BIOME_PALETTES, disposeAll, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
-import { createLod0Unit, createPalisadeSegment, createPineTreeGeometry, createRockGeometry, disposeProceduralGeometries, type UnitVisualSpec } from '../engine/ProceduralModels'
+import { createLod0Unit, createPineTreeGeometry, createRockGeometry, disposeProceduralGeometries, type UnitVisualSpec } from '../engine/ProceduralModels'
 import type { RendererManager } from '../engine/RendererManager'
-import type { WeaponType } from '../types/game'
-import type { CombatUnit } from './CombatEngine'
-import { CombatEngine } from './CombatEngine'
+import type { QualityLevel } from '../types/game'
+import type { BattleResultSummary, TroopConfig } from '../types/battle'
+import type { BattleLaunchConfig } from './CombatEngine'
+import { CombatEngine, createSkirmish50v50Config } from './CombatEngine'
 import { BattleCamera } from './BattleCamera'
 import { BattleVFX } from './BattleVFX'
+import { LODManager } from './LODManager'
+import troopsData from '../config/troops.json'
+
+const troops = troopsData as TroopConfig[]
+const troopById = new Map(troops.map((troop) => [troop.id, troop]))
 
 export class BattleScene {
   readonly scene = new THREE.Scene()
   readonly camera: BattleCamera
   readonly vfx: BattleVFX
   readonly combat: CombatEngine
+  lod: LODManager
   private readonly world = new THREE.Group()
   private readonly sceneGeometries: THREE.BufferGeometry[] = []
   private outlineEnabled: boolean
+  private quality: QualityLevel = 'high'
   private frameTime = 0
+  private heroDownObserved = false
   private disposed = false
 
   constructor(private readonly manager: RendererManager, width: number, height: number, outlineEnabled: boolean, particleDensity: number) {
@@ -31,10 +40,18 @@ export class BattleScene {
     this.scene.add(key)
     this.buildGround()
     this.buildDecorations()
-    this.vfx = new BattleVFX(13, particleDensity)
+    this.vfx = new BattleVFX(particleDensity)
     this.scene.add(this.vfx.root)
     this.combat = new CombatEngine(this.vfx, this.camera)
-    this.createForces()
+    this.startBattle()
+    this.lod = new LODManager(this.scene, this.combat.units, this.quality)
+    this.lod.setOutlineEnabled(outlineEnabled)
+    this.camera.update(1, this.heroPosition, this.mounted)
+    this.lod.update(this.camera.camera, this.heroPosition, 1 / 60)
+    for (const unit of this.combat.units) {
+      this.hudState.unitPositions.push({ x: unit.position.x, z: unit.position.z, team: unit.team, hp: unit.hp })
+    }
+    this.hudState.killFeed = this.combat.killFeed
   }
 
   // 草地、石路和栅栏共享现有卡通材质，不再引入第二套模型工厂。
@@ -52,28 +69,58 @@ export class BattleScene {
     road.rotation.x = -Math.PI / 2
     road.position.set(0, -0.055, -1)
     this.world.add(road)
+    const stoneGeometry = new THREE.CircleGeometry(1, 5)
+    this.sceneGeometries.push(stoneGeometry)
+    const stones = new THREE.InstancedMesh(stoneGeometry, getToonMaterial(0xffffff), 40)
+    stones.frustumCulled = false
     for (let index = 0; index < 40; index++) {
-      const stoneGeometry = new THREE.CircleGeometry(0.13 + (index % 4) * 0.035, 5)
-      this.sceneGeometries.push(stoneGeometry)
-      const stone = new THREE.Mesh(stoneGeometry, getToonMaterial(index % 3 ? '#C9B28B' : '#AD9777'))
-      stone.rotation.x = -Math.PI / 2
-      stone.position.set((index % 5 - 2) * 1.1 + (index % 2) * 0.3, -0.025, -19 + Math.floor(index / 5) * 8.6)
-      this.world.add(stone)
+      const radius = 0.13 + (index % 4) * 0.035
+      transformDecoration.position.set((index % 5 - 2) * 1.1 + (index % 2) * 0.3, -0.025, -19 + Math.floor(index / 5) * 8.6)
+      transformDecoration.rotation.set(-Math.PI / 2, 0, 0)
+      transformDecoration.scale.setScalar(radius)
+      transformDecoration.updateMatrix()
+      stones.setMatrixAt(index, transformDecoration.matrix)
+      stones.setColorAt(index, new THREE.Color(index % 3 ? '#C9B28B' : '#AD9777'))
     }
+    this.world.add(stones)
+
+    const postGeometry = new THREE.BoxGeometry(0.16, 1.35, 0.16)
+    const railGeometry = new THREE.BoxGeometry(2.1, 0.16, 0.16)
+    postGeometry.clearGroups()
+    railGeometry.clearGroups()
+    this.sceneGeometries.push(postGeometry, railGeometry)
+    const posts = new THREE.InstancedMesh(postGeometry, getToonMaterial('#79563B'), 76 * 5)
+    const rails = new THREE.InstancedMesh(railGeometry, getToonMaterial('#79563B'), 76 * 2)
+    posts.frustumCulled = false
+    rails.frustumCulled = false
+    let postIndex = 0
+    let railIndex = 0
+    const localPosts = [-0.95, -0.38, 0.19, 0.76, 1]
     for (let index = 0; index < 76; index++) {
-      const segment = createPalisadeSegment()
       const side = Math.floor(index / 19)
       const offset = (index % 19) * 8 - 72
-      if (side < 2) {
-        segment.position.set(side === 0 ? -80 : 80, 0, offset)
-        segment.scale.x = 3.8
-        segment.rotation.y = Math.PI / 2
-      } else {
-        segment.position.set(offset, 0, side === 2 ? -80 : 80)
-        segment.scale.x = 3.8
+      const baseX = side === 0 ? -80 : side === 1 ? 80 : offset
+      const baseZ = side === 2 ? -80 : side === 3 ? 80 : offset
+      const rotation = side < 2 ? Math.PI / 2 : 0
+      const cosine = Math.cos(rotation)
+      const sine = Math.sin(rotation)
+      for (const localX of localPosts) {
+        const scaledX = localX * 3.8
+        transformDecoration.position.set(baseX + scaledX * cosine, 0.67, baseZ - scaledX * sine)
+        transformDecoration.rotation.set(0, rotation, 0)
+        transformDecoration.scale.set(1, 1, 1)
+        transformDecoration.updateMatrix()
+        posts.setMatrixAt(postIndex++, transformDecoration.matrix)
       }
-      this.world.add(segment)
+      for (const y of [0.32, 0.82]) {
+        transformDecoration.position.set(baseX, y, baseZ)
+        transformDecoration.rotation.set(0, rotation, 0)
+        transformDecoration.scale.set(3.8, 1, 1)
+        transformDecoration.updateMatrix()
+        rails.setMatrixAt(railIndex++, transformDecoration.matrix)
+      }
     }
+    this.world.add(posts, rails)
   }
 
   private buildDecorations(): void {
@@ -82,6 +129,7 @@ export class BattleScene {
       [createRockGeometry(), '#64786C', 60, 911, -94, 94, -94, 94, 3],
     ] as const) {
       const mesh = new THREE.InstancedMesh(geometry, getToonMaterial(color), count)
+      mesh.frustumCulled = false
       // 种子化线性生成让同类装饰保持稳定的散布形态。
       let state = seed
       const sample = (): number => {
@@ -103,35 +151,94 @@ export class BattleScene {
     }
   }
 
-  private createForces(): void {
-    const heroSpec: UnitVisualSpec = { faction: 'player', squadType: 'cavalry', weapon: 'dao', hasShield: false, mounted: false, isHero: true, tier: 3 }
-    const heroRig = createLod0Unit(heroSpec, this.outlineEnabled)
-    this.world.add(heroRig.root)
-    this.combat.addUnit(heroRig, heroSpec, 0, 0)
-    const allies = [[-2.4, 1.2], [2.4, 1.2]] as const
-    for (let index = 0; index < allies.length; index++) {
-      const [x, z] = allies[index]!
-      const spec: UnitVisualSpec = { faction: 'player', squadType: 'infantry', weapon: 'spear', hasShield: index === 0, mounted: false, isHero: false, tier: 2 }
-      this.addSoldier(spec, x, z)
+  // 初次建立百人模型槽位，后续启动只重置战斗数据与单位位置。
+  startBattle(config: BattleLaunchConfig = createSkirmish50v50Config()): void {
+    if (this.lod) this.lod.dispose()
+    if (this.combat.units.length === 0) {
+      const defaultConfig = createSkirmish50v50Config()
+      for (let index = 0; index < 100; index++) {
+        const enemy = index >= 50
+        const rosterIndex = index % 50
+        const troopId = (enemy ? defaultConfig.enemyTroops : defaultConfig.playerTroops)[rosterIndex]!
+        const troop = troopById.get(troopId)!
+        const row = Math.floor(rosterIndex / 10)
+        const column = rosterIndex % 10
+        const x = index === 0 ? 0 : (column - 4.5) * 1.7
+        const z = index === 0 ? 12 : enemy ? -4 - row * 1.8 : 12 + row * 1.8
+        const spec: UnitVisualSpec = {
+          faction: enemy ? 'enemy' : 'player',
+          squadType: troop.squadType,
+          weapon: troop.weapon,
+          hasShield: troop.hasShield,
+          mounted: troop.mounted,
+          isHero: index === 0,
+          tier: troop.tier,
+          ...(enemy ? { accentColor: '#71809A' } : {}),
+        }
+        const rig = createLod0Unit(spec, this.outlineEnabled)
+        this.world.add(rig.root)
+        this.combat.addUnit(rig, spec, x, z, troop.id)
+      }
+    } else {
+      for (let index = 0; index < this.combat.units.length; index++) {
+        const unit = this.combat.units[index]!
+        const enemy = index >= 50
+        const roster = enemy ? config.enemyTroops : config.playerTroops
+        const troop = troopById.get(roster[index % 50] ?? 'militia') ?? troopById.get('militia')!
+        const needsHorse = troop.mounted || troop.squadType === 'cavalry'
+        if (
+          unit.troopId === troop.id
+          && unit.squadType === troop.squadType
+          && unit.weapon === troop.weapon
+          && unit.hasShield === troop.hasShield
+          && unit.mounted === troop.mounted
+          && Boolean(unit.rig.horse) === needsHorse
+        ) continue
+        const spec: UnitVisualSpec = {
+          faction: enemy ? 'enemy' : 'player',
+          squadType: troop.squadType,
+          weapon: index === 0 ? unit.weapon : troop.weapon,
+          hasShield: troop.hasShield,
+          mounted: troop.mounted,
+          isHero: index === 0,
+          tier: troop.tier,
+          ...(enemy ? { accentColor: '#71809A' } : {}),
+        }
+        unit.rig.root.removeFromParent()
+        const rig = createLod0Unit(spec, this.outlineEnabled)
+        this.world.add(rig.root)
+        unit.rig = rig
+        unit.position = rig.root.position
+      }
     }
-    const placements: ReadonlyArray<readonly [number, number, 'infantry' | 'archer' | 'cavalry', WeaponType, boolean, boolean]> = [
-      [-5, -7, 'infantry', 'dao', false, false], [0, -9, 'infantry', 'spear', false, false], [5, -8, 'infantry', 'dao', true, false],
-      [-9, -11, 'archer', 'bow', false, false], [9, -13, 'archer', 'bow', false, false],
-      [-3, -15, 'infantry', 'spear', false, false], [3, -17, 'infantry', 'dao', true, false],
-      [-10, -19, 'cavalry', 'spear', false, true], [10, -21, 'cavalry', 'spear', false, true],
-      [0, -25, 'infantry', 'dao', false, false],
-    ]
-    for (let index = 0; index < placements.length; index++) {
-      const [x, z, squadType, weapon, hasShield, mounted] = placements[index]!
-      const spec: UnitVisualSpec = { faction: 'enemy', squadType, weapon, hasShield, mounted, isHero: false, tier: index % 3 === 0 ? 2 : 1, accentColor: '#71809A' }
-      this.addSoldier(spec, x, z)
+    this.combat.startBattle(config)
+    this.combat.timeScale = 1
+    this.heroDownObserved = false
+    this.camera.setOverview(false)
+    for (let index = 0; index < this.combat.units.length; index++) {
+      const unit = this.combat.units[index]!
+      const snapshot = this.hudState.unitPositions[index]
+      if (!snapshot) continue
+      snapshot.x = unit.position.x
+      snapshot.z = unit.position.z
+      snapshot.team = unit.team
+      snapshot.hp = unit.hp
+    }
+    this.hudState.killFeed = this.combat.killFeed
+    if (this.lod) {
+      this.lod = new LODManager(this.scene, this.combat.units, this.quality)
+      this.lod.setOutlineEnabled(this.outlineEnabled)
+      this.lod.update(this.camera.camera, this.heroPosition, 1 / 60)
     }
   }
 
-  private addSoldier(spec: UnitVisualSpec, x: number, z: number): CombatUnit {
-    const rig = createLod0Unit(spec, this.outlineEnabled)
-    this.world.add(rig.root)
-    return this.combat.addUnit(rig, spec, x, z)
+  startSkirmish50v50(): void { this.startBattle(createSkirmish50v50Config()) }
+  runCrowdStressTest(): void { this.combat.gatherAllUnitsAroundHero(12) }
+  setTimeScale(scale: 1 | 3): void { this.combat.timeScale = scale }
+  simulateToResult(): BattleResultSummary { return this.combat.simulateRemainingBattle() }
+  setQuality(quality: QualityLevel): void {
+    this.quality = quality
+    this.lod.setQuality(quality)
   }
 
   get heroPosition(): THREE.Vector3 { return this.combat.hero.position }
@@ -148,29 +255,95 @@ export class BattleScene {
   setOutlineEnabled(value: boolean): void {
     this.outlineEnabled = value
     for (const unit of this.combat.units) setOutlinesVisible(unit.rig.root, value)
+    this.lod?.setOutlineEnabled(value)
   }
 
   setParticleDensity(value: number): void { this.vfx.setParticleDensity(value) }
 
-  update(dt: number, input: Parameters<CombatEngine['update']>[1], width: number, height: number): void {
-    this.combat.update(dt, input, width, height)
-    this.camera.update(dt, this.heroPosition, this.mounted)
-    this.vfx.update(dt, this.camera.camera, width, height, this.combat.units)
-    this.animateUnits(dt)
-    let activeUnits = 0
-    let deadUnits = 0
-    for (const unit of this.combat.units) {
-      if (unit.hp > 0) activeUnits++
-      else deadUnits++
-    }
-    this.manager.stats.lod0 = activeUnits
-    this.manager.stats.lod1 = 0
-    this.manager.stats.lod2 = 0
-    this.manager.stats.culled = deadUnits
-    this.manager.stats.activeChunks = 1
+  getBattleHudState(): {
+    playerAlive: number
+    enemyAlive: number
+    playerReinforcements: number
+    enemyReinforcements: number
+    playerMorale: number
+    enemyMorale: number
+    killFeed: readonly import('../types/battle').BattleKillFeedItem[]
+    heroStreak: number
+    heroDown: boolean
+    battleEnded: boolean
+    result: BattleResultSummary | null
+    unitPositions: readonly { x: number; z: number; team: 'ally' | 'enemy'; hp: number }[]
+  } {
+    const state = this.hudState
+    state.playerAlive = this.combat.playerAlive
+    state.enemyAlive = this.combat.enemyAlive
+    state.playerReinforcements = this.combat.playerReinforcements
+    state.enemyReinforcements = this.combat.enemyReinforcements
+    state.playerMorale = this.combat.playerMorale
+    state.enemyMorale = this.combat.enemyMorale
+    state.killFeed = this.combat.killFeed
+    state.heroStreak = this.combat.heroStreak
+    state.heroDown = this.combat.heroDown
+    state.battleEnded = this.combat.battleEnded
+    state.result = this.combat.result
+    return state
   }
 
-  // 骨骼动作直接修改模型已有节点，阵亡单位仍保留实例以支持四秒重生。
+  private readonly hudState: {
+    playerAlive: number
+    enemyAlive: number
+    playerReinforcements: number
+    enemyReinforcements: number
+    playerMorale: number
+    enemyMorale: number
+    killFeed: readonly import('../types/battle').BattleKillFeedItem[]
+    heroStreak: number
+    heroDown: boolean
+    battleEnded: boolean
+    result: BattleResultSummary | null
+    unitPositions: { x: number; z: number; team: 'ally' | 'enemy'; hp: number }[]
+  } = {
+    playerAlive: 50,
+    enemyAlive: 50,
+    playerReinforcements: 0,
+    enemyReinforcements: 0,
+    playerMorale: 100,
+    enemyMorale: 100,
+    killFeed: [],
+    heroStreak: 0,
+    heroDown: false,
+    battleEnded: false,
+    result: null,
+    unitPositions: [],
+  }
+
+  update(dt: number, input: Parameters<CombatEngine['update']>[1], width: number, height: number): void {
+    if (this.camera.isOverview) this.camera.panOverview(-input.lookX * 0.14, input.lookY * 0.14)
+    this.combat.update(dt, input, width, height)
+    if (this.combat.heroDown && !this.heroDownObserved) this.camera.setOverview(true)
+    this.heroDownObserved = this.combat.heroDown
+    this.camera.update(dt, this.heroPosition, this.mounted)
+    this.animateUnits(dt)
+    this.lod.update(this.camera.camera, this.camera.isOverview ? this.camera.getLookTarget() : this.heroPosition, dt)
+    const lodStats = this.lod.getStats()
+    this.manager.stats.lod0 = lodStats.lod0
+    this.manager.stats.lod1 = lodStats.lod1
+    this.manager.stats.lod2 = lodStats.lod2
+    this.manager.stats.culled = lodStats.culled
+    this.manager.stats.activeChunks = 1
+    this.vfx.update(dt, this.camera.camera, width, height, this.combat.units)
+    const positions = this.hudState.unitPositions
+    for (let index = 0; index < positions.length; index++) {
+      const unit = this.combat.units[index]!
+      const snapshot = positions[index]!
+      snapshot.x = unit.position.x
+      snapshot.z = unit.position.z
+      snapshot.team = unit.team
+      snapshot.hp = unit.hp
+    }
+  }
+
+  // 角色动作只改写预建关节节点，LOD 批次随后复用其世界矩阵。
   private animateUnits(dt: number): void {
     this.frameTime += dt
     for (const unit of this.combat.units) {
@@ -210,6 +383,7 @@ export class BattleScene {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    this.lod.dispose()
     for (const unit of this.combat.units) {
       this.vfx.restoreFlash(unit)
       unit.rig.root.removeFromParent()

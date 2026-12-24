@@ -1,15 +1,13 @@
 import * as THREE from 'three'
 
-// 临时向量固定分配，避免跟随与震动每帧产生垃圾。
-const followTarget = new THREE.Vector3()
-const desiredPosition = new THREE.Vector3()
-const lookTarget = new THREE.Vector3()
-
 export class BattleCamera {
   readonly camera: THREE.PerspectiveCamera
   yaw = 0
   private pitch = 0.48
   private distance = 9
+  private overviewHeight = 72
+  private overviewPanX = 0
+  private overviewPanZ = 0
   private aim = false
   private overview = false
   private overviewBlend = 0
@@ -17,6 +15,9 @@ export class BattleCamera {
   private shakeDuration = 1
   private shakeIntensity = 0
   private initialized = false
+  private readonly followTarget = new THREE.Vector3()
+  private readonly desiredPosition = new THREE.Vector3()
+  private readonly lookTarget = new THREE.Vector3()
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(54, aspect, 0.1, 420)
@@ -25,13 +26,37 @@ export class BattleCamera {
   get isOverview(): boolean { return this.overview }
 
   rotate(x: number, y: number): void {
+    if (this.overview) return
     this.yaw -= x * 0.005
     this.pitch = THREE.MathUtils.clamp(this.pitch + y * 0.004, 0.22, 1.15)
   }
 
-  zoom(delta: number): void { this.distance = THREE.MathUtils.clamp(this.distance + delta, 4.5, 18) }
+  zoom(delta: number): void {
+    if (this.overview) this.overviewHeight = THREE.MathUtils.clamp(this.overviewHeight + delta, 42, 115)
+    else this.distance = THREE.MathUtils.clamp(this.distance + delta, 4.5, 18)
+  }
+
   setAimZoom(active: boolean): void { this.aim = active }
-  toggleOverview(): void { this.overview = !this.overview }
+
+  setOverview(enabled: boolean): void {
+    this.overview = enabled
+    if (!enabled) this.resetOverviewPan()
+  }
+
+  toggleOverview(): void { this.setOverview(!this.overview) }
+
+  resetOverviewPan(): void {
+    this.overviewPanX = 0
+    this.overviewPanZ = 0
+  }
+
+  panOverview(dx: number, dz: number): void {
+    if (!this.overview) return
+    this.overviewPanX = THREE.MathUtils.clamp(this.overviewPanX + dx, -65, 65)
+    this.overviewPanZ = THREE.MathUtils.clamp(this.overviewPanZ + dz, -65, 65)
+  }
+
+  getLookTarget(): THREE.Vector3 { return this.lookTarget }
 
   triggerShake(intensity: number, duration: number): void {
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity)
@@ -49,20 +74,24 @@ export class BattleCamera {
     const smooth = 1 - Math.exp(-dt * 9)
     this.overviewBlend = THREE.MathUtils.lerp(this.overviewBlend, Number(this.overview), smooth)
     const blend = this.overviewBlend
-    followTarget.copy(heroPosition)
-    followTarget.y += mounted ? 1.65 : 1.05
-    if (!this.initialized) { lookTarget.copy(followTarget); this.initialized = true }
-    lookTarget.lerp(followTarget, smooth)
-    const distance = THREE.MathUtils.lerp(this.distance * (this.aim ? 0.82 : 1), 52, blend)
-    const pitch = THREE.MathUtils.lerp(this.pitch, 1.49, blend)
-    desiredPosition.set(
-      lookTarget.x + Math.sin(this.yaw) * Math.cos(pitch) * distance,
-      Math.max(2.2, lookTarget.y + Math.sin(pitch) * distance),
-      lookTarget.z + Math.cos(this.yaw) * Math.cos(pitch) * distance,
+    this.followTarget.copy(heroPosition)
+    this.followTarget.y += mounted ? 1.65 : 1.05
+    if (!this.initialized) { this.lookTarget.copy(this.followTarget); this.initialized = true }
+    this.followTarget.x += this.overviewPanX
+    this.followTarget.z += this.overviewPanZ
+    this.lookTarget.lerp(this.followTarget, smooth)
+    const overviewPitch = 1.52
+    const overviewDistance = this.overviewHeight / Math.sin(overviewPitch)
+    const distance = THREE.MathUtils.lerp(this.distance * (this.aim ? 0.82 : 1), overviewDistance, blend)
+    const pitch = THREE.MathUtils.lerp(this.pitch, overviewPitch, blend)
+    this.desiredPosition.set(
+      this.lookTarget.x + Math.sin(this.yaw) * Math.cos(pitch) * distance,
+      Math.max(2.2, this.lookTarget.y + Math.sin(pitch) * distance),
+      this.lookTarget.z + Math.cos(this.yaw) * Math.cos(pitch) * distance,
     )
-    this.camera.position.lerp(desiredPosition, this.initialized ? smooth : 1)
+    this.camera.position.lerp(this.desiredPosition, smooth)
     this.camera.position.y = Math.max(2.2, this.camera.position.y)
-    this.camera.lookAt(lookTarget)
+    this.camera.lookAt(this.lookTarget)
     if (this.shakeRemaining > 0) {
       this.shakeRemaining = Math.max(0, this.shakeRemaining - dt)
       const amplitude = this.shakeIntensity * this.shakeRemaining / this.shakeDuration

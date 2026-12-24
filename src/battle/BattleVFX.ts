@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Lod0UnitRig } from '../engine/ProceduralModels'
 import { getHitFlashMaterial } from '../engine/ToonMaterialFactory'
 
@@ -12,6 +13,8 @@ export interface VFXUnit {
   mounted: boolean
   flashTime: number
   buffTime: number
+  inFrustum: boolean
+  lod: 0 | 1 | 2
 }
 export type HitDirection = 'left' | 'right' | 'top' | 'bottom'
 export type DamageLabel = '' | '暴击' | '破防' | '弹反'
@@ -30,7 +33,7 @@ export interface DamageFloat {
   opacity: number
 }
 export interface PooledArrow {
-  mesh: THREE.Mesh
+  mesh: THREE.Object3D
   active: boolean
   life: number
   owner: number
@@ -43,11 +46,17 @@ export interface PooledArrow {
   previousZ: number
 }
 interface ArcEffect {
-  mesh: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>
   life: number
   duration: number
   scale: number
   wave: boolean
+  x: number
+  y: number
+  z: number
+  rotationX: number
+  rotationY: number
+  rotationZ: number
+  color: number
 }
 
 const transform = new THREE.Object3D()
@@ -62,39 +71,62 @@ export class BattleVFX {
   readonly arrows: PooledArrow[] = []
   readonly hitEdges: Record<HitDirection, number> = { left: 0, right: 0, top: 0, bottom: 0 }
   private readonly arcs: ArcEffect[] = []
+  private readonly arcMesh: THREE.InstancedMesh
+  private readonly waveMesh: THREE.InstancedMesh
   private readonly rings: THREE.InstancedMesh
   private readonly arcGeometry = new THREE.TorusGeometry(1, 0.045, 3, 24, Math.PI * 1.15)
   private readonly waveGeometry = new THREE.TorusGeometry(1, 0.025, 3, 48)
   private readonly ringGeometry = new THREE.RingGeometry(0.52, 0.57, 32)
-  private readonly arrowGeometry = new THREE.CylinderGeometry(0.018, 0.026, 0.9, 4).rotateX(Math.PI / 2)
-  private readonly arrowHeadGeometry = new THREE.ConeGeometry(0.075, 0.2, 4).rotateX(Math.PI / 2)
+  private readonly arrowGeometry = this.createArrowGeometry()
   private readonly arrowMaterial = new THREE.MeshBasicMaterial({ color: '#F5EFE2', toneMapped: false })
+  private readonly arrowsMesh: THREE.InstancedMesh
+  private readonly arcMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.AdditiveBlending,
+  })
+  private readonly arcColor = new THREE.Color()
   private readonly ringMaterial = new THREE.MeshBasicMaterial({ color: '#FFFFFF', side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false })
   private density = 1
   private floatIndex = 0
   private serial = 0
   private disposed = false
 
-  constructor(maxUnits: number, particleDensity: number) {
+  constructor(particleDensity: number) {
     this.density = particleDensity
-    this.rings = new THREE.InstancedMesh(this.ringGeometry, this.ringMaterial, maxUnits)
-    this.rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    this.rings = new THREE.InstancedMesh(this.ringGeometry, this.ringMaterial, 128)
     this.rings.frustumCulled = false
+    this.rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     this.root.add(this.rings)
-    for (let index = 0; index < 24; index++) {
-      const material = new THREE.MeshBasicMaterial({ color: '#D9A441', side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })
-      const mesh = new THREE.Mesh(index >= 20 ? this.waveGeometry : this.arcGeometry, material)
-      mesh.visible = false
-      this.root.add(mesh)
-      this.arcs.push({ mesh, life: 0, duration: 1, scale: 1, wave: index >= 20 })
+    for (let index = 0; index < 16; index++) {
+      this.arcs.push({
+        life: 0,
+        duration: 1,
+        scale: 1,
+        wave: index >= 12,
+        x: 0,
+        y: 0,
+        z: 0,
+        rotationX: 0,
+        rotationY: 0,
+        rotationZ: 0,
+        color: 0xd9a441,
+      })
     }
-    for (let index = 0; index < 40; index++) {
-      const mesh = new THREE.Mesh(this.arrowGeometry, this.arrowMaterial)
-      const head = new THREE.Mesh(this.arrowHeadGeometry, this.arrowMaterial)
-      head.position.z = -0.5
-      mesh.add(head)
-      mesh.visible = false
-      this.root.add(mesh)
+    this.arcMesh = this.createArcMesh(this.arcGeometry, 12)
+    this.waveMesh = this.createArcMesh(this.waveGeometry, 4)
+    this.root.add(this.arcMesh, this.waveMesh)
+    this.arrowsMesh = new THREE.InstancedMesh(this.arrowGeometry, this.arrowMaterial, 96)
+    this.arrowsMesh.count = 0
+    this.arrowsMesh.frustumCulled = false
+    this.arrowsMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    this.root.add(this.arrowsMesh)
+    for (let index = 0; index < 96; index++) {
+      const mesh = new THREE.Object3D()
       this.arrows.push({ mesh, active: false, life: 0, owner: -1, damage: 0, vx: 0, vy: 0, vz: 0, previousX: 0, previousY: 0, previousZ: 0 })
     }
     for (let index = 0; index < 48; index++) {
@@ -102,35 +134,61 @@ export class BattleVFX {
     }
   }
 
+  // 每类刀光共享一个实例批次，使最多十六个弧光固定只占两次提交。
+  private createArcMesh(geometry: THREE.BufferGeometry, capacity: number): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geometry, this.arcMaterial, capacity)
+    mesh.count = 0
+    mesh.frustumCulled = false
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    for (let index = 0; index < capacity; index++) mesh.setColorAt(index, this.arcColor.setHex(0xffffff))
+    if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
+    return mesh
+  }
+
   setParticleDensity(value: number): void { this.density = THREE.MathUtils.clamp(value, 0, 1) }
 
   slash(position: THREE.Vector3, facing: number, kind: 'light' | 'heavy' | 'rage' | 'parry'): void {
     const count = Math.max(1, Math.round((kind === 'rage' ? 5 : 2) * this.density))
-    for (let index = 0, emitted = 0; index < 20 && emitted < count; index++) {
+    for (let index = 0, emitted = 0; index < 12 && emitted < count; index++) {
       const arc = this.arcs[index]!
       if (arc.life > 0) continue
       arc.life = arc.duration = kind === 'rage' ? 0.5 : 0.25
       arc.scale = kind === 'rage' ? 3.8 : kind === 'heavy' ? 2 : 1.5
-      arc.mesh.position.copy(position)
-      arc.mesh.position.y += 0.9 + emitted * 0.17
-      arc.mesh.rotation.set(-Math.PI / 2 + emitted * 0.14, 0.12, -facing - 0.4)
-      arc.mesh.material.color.set(kind === 'light' ? '#C83E37' : kind === 'heavy' ? '#D9A441' : '#FFFFFF')
-      arc.mesh.visible = true
+      arc.x = position.x
+      arc.y = position.y + 0.9 + emitted * 0.17
+      arc.z = position.z
+      arc.rotationX = -Math.PI / 2 + emitted * 0.14
+      arc.rotationY = 0.12
+      arc.rotationZ = -facing - 0.4
+      arc.color = kind === 'light' ? 0xc83e37 : kind === 'heavy' ? 0xd9a441 : 0xffffff
       emitted++
     }
   }
 
+  // 合并箭杆与箭头为单一共享几何，整场飞箭只提交一个实例批次。
+  private createArrowGeometry(): THREE.BufferGeometry {
+    const body = new THREE.CylinderGeometry(0.018, 0.026, 0.9, 4).rotateX(Math.PI / 2)
+    const head = new THREE.ConeGeometry(0.075, 0.2, 4).rotateX(Math.PI / 2)
+    head.translate(0, 0, -0.5)
+    const merged = mergeGeometries([body, head], false)!
+    body.dispose()
+    head.dispose()
+    return merged
+  }
+
   wave(position: THREE.Vector3): void {
-    for (let index = 20; index < this.arcs.length; index++) {
+    for (let index = 12; index < this.arcs.length; index++) {
       const arc = this.arcs[index]!
       if (arc.life > 0) continue
       arc.life = arc.duration = 0.65
       arc.scale = 4.5
-      arc.mesh.position.copy(position)
-      arc.mesh.position.y = 0.08
-      arc.mesh.rotation.set(-Math.PI / 2, 0, 0)
-      arc.mesh.material.color.set('#D9A441')
-      arc.mesh.visible = true
+      arc.x = position.x
+      arc.y = 0.08
+      arc.z = position.z
+      arc.rotationX = -Math.PI / 2
+      arc.rotationY = 0
+      arc.rotationZ = 0
+      arc.color = 0xd9a441
       return
     }
   }
@@ -161,7 +219,6 @@ export class BattleVFX {
   recycleArrow(arrow: PooledArrow): void {
     arrow.active = false
     arrow.life = 0
-    arrow.mesh.visible = false
   }
 
   showDamage(position: THREE.Vector3, amount: number, critical = false, label: DamageLabel = ''): void {
@@ -198,15 +255,31 @@ export class BattleVFX {
 
   // 特效按真实帧时推进，顿帧期间仍会淡出，浮字投影复用唯一临时向量。
   update(dt: number, camera: THREE.Camera, width: number, height: number, units: readonly VFXUnit[]): void {
-    for (const arc of this.arcs) {
+    let slashCount = 0
+    let waveCount = 0
+    for (let arcIndex = 0; arcIndex < this.arcs.length; arcIndex++) {
+      const arc = this.arcs[arcIndex]!
       if (arc.life <= 0) continue
       arc.life = Math.max(0, arc.life - dt)
+      if (arc.life <= 0) continue
       const progress = 1 - arc.life / arc.duration
-      arc.mesh.visible = arc.life > 0
-      arc.mesh.material.opacity = (1 - progress) * 0.85
-      arc.mesh.scale.setScalar(arc.scale * (arc.wave ? 0.08 + 0.92 * progress : 0.75 + progress * 0.4))
-      if (!arc.wave) arc.mesh.rotation.z += dt * 4
+      transform.position.set(arc.x, arc.y, arc.z)
+      if (!arc.wave) arc.rotationZ += dt * 4
+      transform.rotation.set(arc.rotationX, arc.rotationY, arc.rotationZ)
+      transform.scale.setScalar(arc.scale * (arc.wave ? 0.08 + 0.92 * progress : 0.75 + progress * 0.4))
+      transform.updateMatrix()
+      this.arcColor.setHex(arc.color).multiplyScalar((1 - progress) * 0.85)
+      const mesh = arc.wave ? this.waveMesh : this.arcMesh
+      const index = arc.wave ? waveCount++ : slashCount++
+      mesh.setMatrixAt(index, transform.matrix)
+      mesh.setColorAt(index, this.arcColor)
     }
+    this.arcMesh.count = slashCount
+    this.waveMesh.count = waveCount
+    this.arcMesh.instanceMatrix.needsUpdate = true
+    this.waveMesh.instanceMatrix.needsUpdate = true
+    if (this.arcMesh.instanceColor) this.arcMesh.instanceColor.needsUpdate = true
+    if (this.waveMesh.instanceColor) this.waveMesh.instanceColor.needsUpdate = true
     for (const item of this.damageFloats) {
       if (!item.active) continue
       item.life = Math.max(0, item.life - dt)
@@ -221,37 +294,49 @@ export class BattleVFX {
     this.hitEdges.right = Math.max(0, this.hitEdges.right - dt * 2.3)
     this.hitEdges.top = Math.max(0, this.hitEdges.top - dt * 2.3)
     this.hitEdges.bottom = Math.max(0, this.hitEdges.bottom - dt * 2.3)
-    this.rings.count = units.length
+    let ringCount = 0
     for (let index = 0; index < units.length; index++) {
       const unit = units[index]!
       if (unit.flashTime > 0) {
         unit.flashTime -= dt
         if (unit.flashTime <= 0) this.restoreFlash(unit)
       }
+      if (!unit.inFrustum || unit.hp <= 0) continue
       transform.position.copy(unit.position)
       transform.position.y = 0.025
       transform.rotation.set(-Math.PI / 2, 0, 0)
-      transform.scale.setScalar(unit.hp <= 0 ? 0 : unit.isHero ? 1.4 : unit.mounted ? 1.6 : 1)
+      transform.scale.setScalar(unit.isHero ? 1.4 : unit.mounted ? 1.6 : 1)
       transform.updateMatrix()
-      this.rings.setMatrixAt(index, transform.matrix)
-      this.rings.setColorAt(index, ringColors[unit.isHero || unit.buffTime > 0 ? 0 : unit.team === 'ally' ? 1 : 2]!)
+      this.rings.setMatrixAt(ringCount, transform.matrix)
+      this.rings.setColorAt(ringCount, ringColors[unit.isHero || unit.buffTime > 0 ? 0 : unit.team === 'ally' ? 1 : 2]!)
+      ringCount++
     }
+    this.rings.count = ringCount
     this.rings.instanceMatrix.needsUpdate = true
     if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true
+    let arrowCount = 0
+    for (const arrow of this.arrows) {
+      if (!arrow.active) continue
+      arrow.mesh.updateMatrix()
+      this.arrowsMesh.setMatrixAt(arrowCount++, arrow.mesh.matrix)
+    }
+    this.arrowsMesh.count = arrowCount
+    this.arrowsMesh.instanceMatrix.needsUpdate = true
   }
 
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
-    for (const arc of this.arcs) arc.mesh.material.dispose()
+    this.arcMaterial.dispose()
     this.arcGeometry.dispose()
     this.waveGeometry.dispose()
     this.ringGeometry.dispose()
     this.arrowGeometry.dispose()
-    this.arrowHeadGeometry.dispose()
     this.arrowMaterial.dispose()
     this.ringMaterial.dispose()
     this.rings.dispose()
+    this.arcMesh.dispose()
+    this.waveMesh.dispose()
     this.root.removeFromParent()
     this.root.clear()
   }

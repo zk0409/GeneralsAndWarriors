@@ -1,4 +1,6 @@
-import type { CommandState, SquadType, WeaponType } from './game'
+import type { CommandState, QualityLevel, SquadType, WeaponType } from './game'
+import type * as THREE from 'three'
+import type { Lod0UnitRig } from '../engine/ProceduralModels'
 
 // 战斗运行时状态用于渲染、调试和单位行为协调。
 export type LodLevel = 0 | 1 | 2
@@ -49,4 +51,148 @@ export interface BattleUnitRuntime {
   health: number
   maxHealth: number
   morale: number
+}
+
+// 兵种的战斗数值与外观配置。
+export interface TroopConfig {
+  id: string
+  name: string
+  tier: 1 | 2 | 3
+  squadType: SquadType
+  weapon: WeaponType
+  hasShield: boolean
+  mounted: boolean
+  recruitCost: number
+  upgradeCost: number
+  dailyWage: number
+  xpToUpgrade: number
+  upgradesTo: string[]
+  maxHp: number
+  attack: number
+  armor: number
+  moveSpeed: number
+  attackRange: number
+  attackCooldown: number
+  powerScore: number
+  antiCavalry?: boolean
+  armorPierce?: number
+}
+
+// 战斗、画质、反制、伤亡和成长所需的集中配置。
+export interface BalanceConfig {
+  battle: {
+    minActiveUnits: number
+    defaultSkirmishPerSide: number
+    arenaHalfSize: number
+    arenaSize: number
+  }
+  lod: {
+    lod0MaxDistance: number
+    lod1MaxDistance: number
+    lod0BudgetCap: Record<QualityLevel, number>
+    lod1UpdateHz: number
+    lod2UpdateHz: number
+    offscreenLogicHz: number
+  }
+  combat: {
+    mightMultiplier: number
+    armorReduction: number
+    lightComboMultipliers: [number, number, number]
+    heavyMultiplier: number
+    rageMultiplier: number
+    rageRadius: number
+    blockDamageReduction: number
+    parryWindowSec: number
+    parryStaggerSec: number
+    parryRageGain: number
+    hitstopSec: { light: number; heavy: number }
+  }
+  counters: {
+    antiCavalryMultiplier: number
+    cavalryVsRangedMultiplier: number
+    rangedVsUnshieldedMultiplier: number
+    rangedVsShieldFrontMultiplier: number
+  }
+  casualties: {
+    baseWoundedRatio: number
+    leadershipSurvivalBonus: number
+    maxWoundedRatio: number
+  }
+  progression: {
+    tier1To2Xp: number
+    tier1To2Cost: number
+    tier2To3Xp: number
+    tier2To3Cost: number
+    heroXpBase: number
+    heroXpExponent: number
+    heroStatPointsPerLevel: number
+    basePartyCap: number
+    leadershipCapPerPoint: number
+  }
+  economyAndMorale: {
+    foodPerUnitPerDay: number
+    starvationMoralePenaltyPerDay: number
+    retreatMoraleThreshold: number
+    retreatImmunitySec: number
+    playerOverworldSpeedBonus: number
+    cavalryOverworldSpeedBonus: number
+    roadSpeedBonus: number
+    reliefMinGold: number
+    reliefMinHealthyTroops: number
+    reliefGrantGold: number
+    reliefGrantMilitia: number
+  }
+}
+
+// 战斗记录中的单条击杀播报。
+export interface BattleKillFeedItem {
+  attackerId: string
+  attackerName: string
+  targetId: string
+  targetName: string
+  timestamp: number
+}
+
+// 双方伤亡、经验奖励、战利品和战斗用时的结算明细。
+export interface BattleResultSummary {
+  victory?: boolean
+  player: {
+    wounded: number
+    killed: number
+    surviving: number
+    casualtiesByTroop: Record<string, { wounded: number; killed: number }>
+  }
+  enemy: {
+    wounded: number
+    killed: number
+    surviving: number
+    casualtiesByTroop: Record<string, { wounded: number; killed: number }>
+  }
+  experienceGained: number
+  copperGained: number
+  loot: Array<{ itemId: string; quantity: number }>
+  killStreak: number
+  durationSec: number
+  killFeed: BattleKillFeedItem[]
+}
+
+// LOD 管理器更新模型、生命值显示和可见性所需的轻量单位接口。
+export interface LodManagedUnit {
+  id: number | string
+  faction: FactionId | 'bandit'
+  squadType: SquadType
+  weapon: WeaponType
+  hasShield: boolean
+  mounted: boolean
+  isHero: boolean
+  tier: 1 | 2 | 3
+  position: THREE.Vector3
+  hp: number
+  maxHp: number
+  facing: number
+  flashTime?: number
+  inFrustum: boolean
+  lod: LodLevel
+  rig?: Lod0UnitRig
+  updateLod0?: (rig: Lod0UnitRig, deltaSeconds: number) => void
 }
