@@ -52,6 +52,10 @@ const timePeriod = computed(() => {
   return '月夜'
 })
 const activeBounty = computed(() => game.quests.activeBounty)
+// 日结利润和最近两日的遇袭情报复用世界快照，不向场景添加绘制对象。
+const caravanProfit = computed(() => game.playerCaravans.reduce((sum, c) => sum + c.lastDailyProfit, 0))
+const latestReport = computed(() => game.caravanReports.find(text =>
+  text.startsWith(`第${game.day}天`) || text.startsWith(`第${game.day - 1}天`)))
 // 红点与晋升结算一致，合计同兵种健康栈经验后再检查第纳尔。
 const hasPromotableTroop = computed(() => {
   const xpByTroop = new Map<string, number>()
@@ -81,9 +85,9 @@ const labels = computed(() => {
   const data = snapshot.value
   const area = labelArea.value?.getBoundingClientRect()
   if (!data || !area) return []
-  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager'; text: string; flag: string; hostile: boolean; left: number; top: number }> = []
-  for (const kind of ['town','lord','enemy','villager'] as const) {
-    const entries = { town: data.towns, lord: data.lords, villager: data.villagers, enemy: data.enemies }[kind]
+  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager' | 'caravan'; text: string; flag: string; hostile: boolean; left: number; top: number }> = []
+  for (const kind of ['town','caravan','lord','enemy','villager'] as const) {
+    const entries = { town: data.towns, caravan: data.caravans, lord: data.lords, villager: data.villagers, enemy: data.enemies }[kind]
     for (const entry of entries) {
       if (!entry.visible || (kind === 'lord' && 'troopCount' in entry && !entry.troopCount)) continue
       const state = world.townStates[entry.id]
@@ -92,6 +96,7 @@ const labels = computed(() => {
       const raided = state?.raidedUntilDay > game.day
       const hostile = state?.ownerId === 'enemy' || kind === 'enemy' || ('hostile' in entry && !!entry.hostile)
       const text = kind === 'town' ? `${icon} ${entry.name}${raided ? ' · 遭劫' : ''}`
+        : kind === 'caravan' ? `◆ ${'troopCount' in entry ? entry.troopCount : 0} 护卫 · ${entry.name}`
         : kind === 'villager' ? `商队 · ${entry.name}` : `${entry.name} · ${'troopCount' in entry ? entry.troopCount : 0}人`
       const flag = kind === 'town' ? townColor(entry.id) : 'bannerColor' in entry && entry.bannerColor ? entry.bannerColor : hostile ? '#cc4736' : '#e4c58a'
       const left = Math.max(area.left, Math.min(area.right - 132, entry.x - 66))
@@ -102,6 +107,7 @@ const labels = computed(() => {
         if (left + 132 > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
         if (left + 132 > area.right - 174 && top + 44 > area.bottom - 100) continue
         if (left < area.left + 132 && top + 44 > area.bottom - 58) continue
+        if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + 132 > area.left + 132 && top + 44 > area.bottom - 54) continue
         if (placed.some(other => Math.abs(left - other.left) < 134 && Math.abs(top - other.top) < 46)) continue
         placed.push({ id: entry.id, kind, text, flag, hostile, left, top })
         break
@@ -190,6 +196,14 @@ function drawMinimap(): void {
     context.arc(point.x, point.y, 2.5, 0, Math.PI * 2)
     context.fill()
   }
+  // 黄底深边方标表示家族商队，离开主镜头后仍可追踪路线。
+  for (const team of game.playerCaravans) {
+    const point = toPoint(team.x, team.z)
+    context.fillStyle = '#ffbf37'
+    context.strokeStyle = '#55310d'
+    context.fillRect(point.x - 3, point.y - 3, 6, 6)
+    context.strokeRect(point.x - 3, point.y - 3, 6, 6)
+  }
   const player = toPoint(data.player.x, data.player.z)
   context.fillStyle = '#D9A441'
   context.strokeStyle = '#1F1E1C'
@@ -267,9 +281,15 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
     <template v-for="label in labels" :key="label.id">
       <button v-if="label.kind === 'town' || label.kind === 'lord'" class="pointer-events-auto absolute w-[132px] truncate px-1 text-[11px]" :class="{ primary: label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top}px` }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : moveToTown(label.id)">
         <i class="mr-1 inline-block size-2.5 rounded-full border border-[#f6deab]" :style="{ backgroundColor: label.flag }" />{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
+        <b v-if="label.kind === 'town' && world.townStates[label.id]?.hasTournament" class="block text-[#ffd56c]">🏆 比武</b>
       </button>
+      <span v-else-if="label.kind === 'caravan'" class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px] text-[#ffda7b]" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.text }}</span>
       <span v-else class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px]" :class="{ 'text-[#ff9f8a]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span>
     </template>
+    <aside v-if="game.playerCaravans.length || latestReport" class="gilt-bar absolute bottom-[var(--b)] left-[calc(var(--l)+132px)] right-[calc(var(--r)+174px)] px-2 py-1 text-center text-[11px]" role="status">
+      <p class="text-[#ffda7b]">家族商队 {{ game.playerCaravans.length }} 支 · 昨日汇入 +{{ caravanProfit }} 第纳尔</p>
+      <p v-if="latestReport" class="truncate text-[#ffac8f]">{{ latestReport }}</p>
+    </aside>
     <nav class="map-tools pointer-events-auto absolute grid grid-cols-2 gap-1.5">
       <button @click="scene.camera.centerOn(game.playerMapPos.x, game.playerMapPos.z)">回中主角</button>
       <button @click="scene.camera.rotateBy(-0.45)">↶ 左旋</button>

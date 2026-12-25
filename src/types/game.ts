@@ -39,6 +39,77 @@ export interface TroopStack {
   xpPool: number
 }
 
+// 同一兵种合并为一栈，新俘虏按人数摊薄已有顺从度。
+export interface PrisonerStack {
+  troopId: string
+  count: number
+  conformity: number
+}
+
+export interface CapturedLordEntry {
+  lordId: string
+  name: string
+  factionId: WorldFactionId
+  clanName: string
+  capturedDay: number
+  status: 'party' | 'dungeon'
+  dungeonTownId?: string | null
+  ransomValue: number
+}
+
+// 每轮保留对阵、演武装备和已押金额，读档不重新抽签。
+export interface TournamentState {
+  townId: string
+  round: number
+  rounds: Array<{
+    format: 'melee' | '2v2' | '1v1'
+    opponents: string[]
+    ally: string | null
+    weaponId: string
+    odds: number
+    bet: number
+  }>
+  prizeItemId: string
+  prizeGold: number
+  pendingPayout: number
+  status: 'active' | 'champion' | 'eliminated'
+}
+
+export interface TournamentRanking {
+  id: string
+  name: string
+  wins: number
+}
+
+// 工坊的资产价值和生产收益分开记录，改建后按新工坊计价。
+export interface OwnedWorkshop {
+  id: string
+  townId: string
+  type: string
+  lastDailyProfit: number
+}
+
+export type SmithingTemplate = 'one_handed' | 'two_handed' | 'polearm'
+export interface ForgeParams {
+  templateType: SmithingTemplate
+  bladeId: string
+  guardId: string
+  gripId: string
+  pommelId: string
+  sizeScale: number
+  customName: string
+}
+
+export interface SmithingOrder {
+  id: string
+  templateType: SmithingTemplate
+  minAttack: number
+  rewardGold: number
+  rewardRenown: number
+  completed: boolean
+  expiresDay: number
+}
+
 export interface HeroState {
   name: string
   cultureId: CultureId
@@ -59,10 +130,16 @@ export interface HeroState {
   equipment: {
     mainWeaponId: string | null
     rangedWeaponId: string | null
+    // 运行期统一使用空槽，旧存档缺少的两个栏位由迁移层补齐。
+    offhandShieldId?: string | null
+    polearmWeaponId?: string | null
     armorId: string | null
     horseId: string | null
   }
 }
+
+// 旧角色配置允许省略新增栏位，运行中的角色则始终可按槽位直接索引。
+export type EquippedHeroState = HeroState & { equipment: Required<HeroState['equipment']> }
 
 export interface QuestProgress {
   tutorialStep: number
@@ -119,6 +196,21 @@ export interface SaveData {
   battlesWon?: number
   renown?: number
   kingdom?: KingdomState | null
+  // 2.2 新增字段全部可缺省，导入早期存档时按新战役规则补齐。
+  prisoners?: PrisonerStack[]
+  capturedLords?: CapturedLordEntry[]
+  executedLordIds?: string[]
+  honor?: number
+  lordRelations?: Record<string, number>
+  tournamentState?: TournamentState | null
+  tournamentLeaderboard?: TournamentRanking[]
+  ownedWorkshops?: OwnedWorkshop[]
+  playerCaravans?: import('./overworld').PlayerCaravan[]
+  caravanReports?: string[]
+  smithingStamina?: number
+  unlockedSmithingParts?: string[]
+  customWeapons?: Record<string, import('./overworld').CustomWeapon>
+  smithingOrders?: Record<string, SmithingOrder[]>
   townStates: Record<string, {
     lastRefreshDay: number
     availableRecruits: string[]
@@ -132,6 +224,7 @@ export interface SaveData {
     raidedUntilDay?: number
     lastVillagerDay?: number
     marketStock?: Record<string, number>
+    hasTournament?: boolean
     recruitStock?: Record<string, number>
   }>
   worldEnemies: Array<{

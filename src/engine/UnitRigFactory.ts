@@ -116,6 +116,10 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
     meshes,
     originalMaterials: [],
   }
+  // 英雄单手装备使用鸢盾，弓和双手长杆收起盾牌。
+  root.userData.isHero = spec.isHero
+  root.userData.training = spec.training ?? false
+  shieldAnchor.visible = spec.hasShield && spec.weapon !== 'bow'
   initializeUnitEquipment(rig, spec.weapon, accent, spec.hasShield)
   rig.originalMaterials = meshes.map((mesh) => mesh.material as THREE.Material)
   return rig

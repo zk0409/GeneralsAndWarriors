@@ -90,6 +90,14 @@ button:disabled { opacity: .58; filter: grayscale(.85); cursor: not-allowed; box
 .scroll-body input[type=range] { touch-action: pan-x; }
 .ledger { padding: 10px; border: 1px solid #926d3957; background: #fff9e855; box-shadow: inset 0 0 10px #a2783a12; }
 .gilt-bar { border: 1px solid #cba367b3; background: #171b20de; color: #f9e9ca; box-shadow: 0 2px 9px #080a0f55; }
+/* 短横屏压缩卷轴留白，保留所有交互热区，长武器名在格内断行。 */
+@media (orientation: landscape) and (max-height: 430px) {
+  .scroll-panel > header, .scroll-panel > footer { padding: 2px 8px; }
+  .scroll-panel > footer button { padding-inline: 12px; }
+  .scroll-panel > nav { padding-top: 3px; }
+  .scroll-panel > .scroll-body { padding: 4px 8px; overflow-wrap: anywhere; }
+  .scroll-panel .ledger { padding: 6px 8px; }
+}
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }
 }

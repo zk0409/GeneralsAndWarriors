@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import worldConfigJson from '../config/worldChunks.json'
 import townsJson from '../config/towns.json'
@@ -6,12 +6,15 @@ import enemyPartiesJson from '../config/enemyParties.json'
 import itemsJson from '../config/items.json'
 import troopsJson from '../config/troops.json'
 import factionsJson from '../config/factions.json'
-import type { SaveData, TroopStack, WorldFactionId } from '../types/game'
+import type { CapturedLordEntry, SaveData, TroopStack, WorldFactionId } from '../types/game'
 import { NavGrid } from '../overworld/NavGrid'
 import type {
   EncounterAssessment,
   EnemyPartyTemplate,
   ItemConfig,
+  ItemPriceInfo,
+  PlayerCaravan,
+  CustomWeapon,
   TownConfig,
   WorldEnemyEntity,
   WorldMapConfig,
@@ -29,6 +32,12 @@ const enemyTemplates = enemyPartiesJson as EnemyPartyTemplate[]
 const items = itemsJson as ItemConfig[]
 const troops = troopsJson as TroopConfig<number>[]
 const factions = factionsJson as FactionConfig[]
+const cities = towns.filter((town) => town.settlementType === 'town')
+// 城堡附属村的货物也运到同文化主城，物价与工坊共用这份供货关系。
+const suppliers = new Map(cities.map((city) => [city.id, towns.filter((village) => (
+  village.settlementType === 'village' && (village.boundSettlementId === city.id
+    || (village.culture === city.culture && !cities.some((other) => other.id === village.boundSettlementId)))
+))]))
 
 function calculateBounds(config: WorldMapConfig): WorldBounds {
   if (config.chunks.length === 0) return { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }
@@ -57,8 +66,17 @@ function recruitStock(town: TownConfig): Record<string, number> {
   return Object.fromEntries((town.recruitIds ?? []).map((id, index) => [id, town.recruitWeights?.[index] ?? 1]))
 }
 
-function getItem(itemId: string): ItemConfig | undefined {
-  return items.find((item) => item.id === itemId)
+// 每三天依次轮换三组主城；同一届被关闭的赛事不会在次日重开。
+function hostsTournament(town: TownConfig, day: number): boolean {
+  return cities.indexOf(town) % 3 === Math.floor((day - 1) / 3) % 3
+}
+
+// 旧档只存了村民送来的货物，已有的库存（包括零库存）优先保留。
+function initialStock(town: TownConfig): Record<string, number> {
+  return Object.fromEntries((town.shopItemIds ?? []).map((id) => [id,
+    town.production?.itemId === id ? 12 : id === 'food_ration' ? 80
+      : town.produce?.some((entry) => entry.itemId === id) ? 36 : 24,
+  ]))
 }
 
 function createEnemyEntity(template: EnemyPartyTemplate, index: number, zoneId: string): WorldEnemyEntity {
@@ -90,6 +108,17 @@ export const useWorldStore = defineStore('world', () => {
   const playerTownCount = computed(() => Object.values(townStates.value).filter((state) => state.ownerId === 'player').length)
   const worldEnemies = ref<WorldEnemyEntity[]>([])
   const worldLords = ref<WorldLordEntity[]>([])
+  const capturedLords = ref<CapturedLordEntry[]>([])
+  const executedLordIds = ref<string[]>([])
+  const playerCaravans = ref<PlayerCaravan[]>([])
+  const caravanReports = ref<string[]>([])
+  const customWeapons = ref<Record<string, CustomWeapon>>({})
+  // 旧背包和战役入口直接查导入的物品数组。只替换运行期追加的锻造条目，切档时清除上一批。
+  watch(() => Object.values(customWeapons.value), (weapons) => {
+    const start = items.findIndex((item) => item.id.startsWith('custom_wpn_'))
+    if (start >= 0) items.splice(start)
+    items.push(...weapons)
+  }, { immediate: true, flush: 'sync' })
   const encounterLordId = ref<string | null>(null)
   const villagerParties = ref<VillagerParty[]>([])
   const factionWars = ref<Record<string, string[]>>({})
@@ -113,7 +142,8 @@ export const useWorldStore = defineStore('world', () => {
         ownerFactionId: town.ownerFactionId ?? 'empire_kingdom',
         raidedUntilDay: 0,
         lastVillagerDay: 0,
-        marketStock: {},
+        marketStock: initialStock(town),
+        hasTournament: hostsTournament(town, currentDay),
         recruitStock: recruitStock(town),
       }
     }
@@ -135,6 +165,11 @@ export const useWorldStore = defineStore('world', () => {
   // 领主与外交属于世界状态，新游戏重建，读档按 ID 合并。
   function initializeSandbox(): void {
     encounterLordId.value = null
+    capturedLords.value = []
+    executedLordIds.value = []
+    playerCaravans.value = []
+    caravanReports.value = []
+    customWeapons.value = {}
     factionWars.value = Object.fromEntries(factions.map((faction) => [faction.id, [...faction.atWarWith]]))
     factionWars.value.player = []
     playerFactionId.value = null
@@ -197,6 +232,8 @@ export const useWorldStore = defineStore('world', () => {
 
   // 跨日逐日执行生产、运输派遣与外交，长时间等待不会跳过中间日。
   function processSandboxDay(currentDay: number): void {
+    if (currentDay <= worldDay.value) return
+    const rotate = Math.floor((currentDay - 1) / 3) !== Math.floor((worldDay.value - 1) / 3)
     worldDay.value = currentDay
     if (currentDay > lastDiplomacyDay.value) {
       for (let i = 0; i < factions.length; i++) {
@@ -209,6 +246,16 @@ export const useWorldStore = defineStore('world', () => {
       }
       lastDiplomacyDay.value = currentDay
     }
+    for (const town of cities) {
+      const state = townStates.value[town.id]!
+      if (rotate) state.hasTournament = hostsTournament(town, currentDay)
+      // 市民消费积压货物，基础商贩少量补货；村民额外运入的特产仍能形成长期折价。
+      for (const [id, target] of Object.entries(initialStock(town))) {
+        const stock = state.marketStock[id] ?? 0
+        state.marketStock[id] = stock + Math.sign(target - stock) * Math.min(Math.abs(target - stock), id === 'food_ration' ? 12 : 2)
+      }
+    }
+    freeLostDungeons()
     for (const village of towns.filter((town) => town.settlementType === 'village')) {
       const state = townStates.value[village.id]!
       if (state.raidedUntilDay > currentDay || !village.production) continue
@@ -220,7 +267,9 @@ export const useWorldStore = defineStore('world', () => {
         town.culture === village.culture && town.settlementType === 'town'
       ))
       if (!destination || townStates.value[destination.id]?.ownerFactionId !== state.ownerFactionId) continue
-      const quantity = Math.min(24, state.marketStock[product.itemId] ?? 0)
+      // 留下少量乡村零售库存，避免村民出发后玩家永远买不到特产。
+      const quantity = Math.min(24, Math.max(0, (state.marketStock[product.itemId] ?? 0) - 4))
+      if (!quantity) continue
       state.marketStock[product.itemId] = (state.marketStock[product.itemId] ?? 0) - quantity
       state.lastVillagerDay = currentDay
       villagerParties.value.push({
@@ -248,8 +297,18 @@ export const useWorldStore = defineStore('world', () => {
 
   // 战败领主撤回仍属本国的据点休整，保留实体与具名身份。
   function recoverLord(lordId: string): void {
-    const lord = worldLords.value.find((entry) => entry.id === lordId)
-    if (!lord) return
+    if (executedLordIds.value.includes(lordId) || capturedLords.value.some((entry) => entry.lordId === lordId)) return
+    let lord = worldLords.value.find((entry) => entry.id === lordId)
+    // 俘虏在地图上没有实体，获释时只恢复身份，兵员由领主 AI 重新招募。
+    if (!lord) {
+      const faction = factions.find((entry) => entry.lords.some((entry) => entry.id === lordId))
+      const template = faction?.lords.find((entry) => entry.id === lordId)
+      if (!template || !faction) return
+      const origin = getTownConfig(template.initialSettlementId)!
+      lord = { id: lordId, name: template.name, clanName: template.clanName, factionId: faction.id,
+        x: origin.x, z: origin.z, troops: [], action: 'resting', recoveryUntilDay: 0, actionProgress: 0 }
+      worldLords.value.push(lord)
+    }
     const home = towns.find((town) => town.settlementType !== 'village'
       && townStates.value[town.id]?.ownerFactionId === lord.factionId)
     if (home) Object.assign(lord, getSafePosition(home.x, home.z + 3))
@@ -258,6 +317,15 @@ export const useWorldStore = defineStore('world', () => {
     lord.targetId = home?.id
     lord.recoveryUntilDay = worldDay.value + 1
     lord.actionProgress = 0
+  }
+
+  // 易主、跨日及读档都检查地牢归属，脱困不触发主动释放的奖励。
+  function freeLostDungeons(): void {
+    for (const entry of [...capturedLords.value]) {
+      if (entry.status !== 'dungeon' || townStates.value[entry.dungeonTownId ?? '']?.ownerId === 'player') continue
+      capturedLords.value.splice(capturedLords.value.indexOf(entry), 1)
+      recoverLord(entry.lordId)
+    }
   }
 
   // 每个新游戏日累计领地税粮，并应用太守与谋士特质的税收加成。
@@ -302,6 +370,7 @@ export const useWorldStore = defineStore('world', () => {
       state.garrison = []
       state.prosperity = Math.max(45, state.prosperity)
     }
+    if (changed && ownerId !== 'player') freeLostDungeons()
     return true
   }
 
@@ -478,7 +547,8 @@ export const useWorldStore = defineStore('world', () => {
         ownerFactionId: state.ownerId === 'player' ? 'player' : state.ownerFactionId ?? town.ownerFactionId ?? 'empire_kingdom',
         raidedUntilDay: state.raidedUntilDay ?? 0,
         lastVillagerDay: state.lastVillagerDay ?? 0,
-        marketStock: { ...(state.marketStock ?? {}) },
+        marketStock: { ...initialStock(town), ...state.marketStock },
+        hasTournament: town.settlementType === 'town' && (state.hasTournament ?? hostsTournament(town, currentDay)),
         recruitStock: { ...(state.recruitStock ?? recruitStock(town)) },
       }
     }
@@ -496,7 +566,8 @@ export const useWorldStore = defineStore('world', () => {
         ownerFactionId: town.ownerFactionId ?? 'empire_kingdom',
         raidedUntilDay: 0,
         lastVillagerDay: 0,
-        marketStock: {},
+        marketStock: initialStock(town),
+        hasTournament: hostsTournament(town, currentDay),
         recruitStock: recruitStock(town),
       }
     }
@@ -521,7 +592,8 @@ export const useWorldStore = defineStore('world', () => {
   }
 
   // 先创建全部新领主，再覆盖存档已有实体；旧存档自动补齐外交与村民。
-  function hydrateSandbox(data: Pick<SaveData, 'worldLords' | 'villagerParties' | 'factionWars' | 'playerFactionId' | 'lastDiplomacyDay'>): void {
+  function hydrateSandbox(data: Pick<SaveData, 'worldLords' | 'villagerParties' | 'factionWars' | 'playerFactionId'
+    | 'lastDiplomacyDay' | 'capturedLords' | 'executedLordIds' | 'playerCaravans' | 'caravanReports' | 'customWeapons'>): void {
     initializeSandbox()
     playerFactionId.value = data.playerFactionId ?? null
     // 旧版只保存据点敌对标记，将其归并为玩家与对应王国的战争。
@@ -541,10 +613,20 @@ export const useWorldStore = defineStore('world', () => {
       }
     }
     lastDiplomacyDay.value = data.lastDiplomacyDay ?? worldDay.value
-    worldLords.value = worldLords.value.map((lord) => {
+    executedLordIds.value = [...(data.executedLordIds ?? [])]
+    capturedLords.value = (data.capturedLords ?? []).filter((entry) => !executedLordIds.value.includes(entry.lordId))
+      .map((entry) => ({ ...entry }))
+    const absent = new Set([...executedLordIds.value, ...capturedLords.value.map((entry) => entry.lordId)])
+    worldLords.value = worldLords.value.filter((lord) => !absent.has(lord.id)).map((lord) => {
       const saved = data.worldLords?.find((entry) => entry.id === lord.id)
       return saved ? { ...lord, ...saved, ...getSafePosition(saved.x, saved.z), troops: cloneTroops(saved.troops) } : lord
     })
+    freeLostDungeons()
+    playerCaravans.value = (data.playerCaravans ?? []).map((caravan) => ({
+      ...caravan, ...getSafePosition(caravan.x, caravan.z), cargo: caravan.cargo ? { ...caravan.cargo } : null,
+    }))
+    caravanReports.value = [...(data.caravanReports ?? [])]
+    customWeapons.value = { ...data.customWeapons }
     villagerParties.value = (data.villagerParties ?? []).filter((party) => (
       towns.some((town) => town.id === party.villageId) && towns.some((town) => town.id === party.destinationId)
     )).map((party) => ({ ...party, ...getSafePosition(party.x, party.z), cargo: { ...party.cargo } }))
@@ -576,16 +658,60 @@ export const useWorldStore = defineStore('world', () => {
     maintainWorldEnemies()
   }
 
-  function getItemTownPrice(townId: string, itemId: string, mode: 'buy' | 'sell'): number {
-    const town = towns.find((entry) => entry.id === townId)
+  // 商店与装备查询共用本次战役的锻造图鉴。
+  function getItem(itemId: string): ItemConfig | undefined {
+    return itemId.startsWith('custom_wpn_') ? customWeapons.value[itemId] : items.find((item) => item.id === itemId)
+  }
+
+  function isOpenCity(townId: string): boolean {
+    const state = townStates.value[townId]
+    return cities.some((town) => town.id === townId) && !!state && state.ownerId !== 'enemy'
+      && !isFactionHostile(state.ownerFactionId) && state.raidedUntilDay <= worldDay.value
+  }
+
+  // 战时运输受阻，特产村遭劫时相应商品额外短缺。
+  function getMarketConditions(townId: string, itemId: string) {
+    const state = townStates.value[townId]!
+    const villages = suppliers.get(townId) ?? []
+    const available = villages.filter((village) => townStates.value[village.id]!.raidedUntilDay <= worldDay.value
+      && townStates.value[village.id]!.ownerFactionId === state.ownerFactionId)
+    return {
+      war: state.diplomacyStatus === 'war' || !!factionWars.value[state.ownerFactionId]?.length,
+      supplied: available.some((village) => village.production?.itemId === itemId),
+      disrupted: villages.length - available.length,
+    }
+  }
+
+  // 以同一市价计算双向报价，库存变动即时影响下一笔交易。
+  function getItemPriceInfo(townId: string, itemId: string, mode: 'buy' | 'sell', stock?: number): ItemPriceInfo {
+    const town = getTownConfig(townId)
     const item = getItem(itemId)
-    const ownerId = townStates.value[townId]?.ownerId ?? town?.faction
-    if (!town || !item || ownerId === 'enemy' || (town.hasShop === false && ownerId !== 'player')) return 0
-    if (item.category === 'food') return town.foodPrice && town.foodPrice > 0 ? town.foodPrice : item.basePrice
+    const state = townStates.value[townId]
+    const basePrice = item?.basePrice ?? 0
+    if (!town || !state || !item || state.ownerId === 'enemy' || isFactionHostile(state.ownerFactionId)
+      || state.raidedUntilDay > worldDay.value || (town.hasShop === false && state.ownerId !== 'player')) {
+      return { price: 0, basePrice, ratio: 0, trend: 'normal' }
+    }
+    const conditions = getMarketConditions(townId, itemId)
     const produced = town.produce?.find((entry) => entry.itemId === itemId)
     const demanded = town.demand?.find((entry) => entry.itemId === itemId)
-    if (mode === 'buy') return produced?.buyPrice ?? item.basePrice
-    return demanded?.sellPrice ?? Math.floor(item.basePrice * 0.7)
+    const localPrice = itemId === 'food_ration' ? town.foodPrice ?? basePrice
+      : town.production?.itemId === itemId ? basePrice * 0.7
+        : town.settlementType === 'town' ? produced?.buyPrice ?? demanded?.sellPrice ?? basePrice : basePrice
+    const target = itemId === 'food_ration' ? 80 : town.production?.itemId === itemId ? 12 : 24
+    // 买入按出库前、卖出按入库后的同一库存档位报价，反向交易必经相同的价格区间。
+    const quantity = (stock ?? state.marketStock[itemId] ?? target) + (mode === 'sell' ? 1 : 0)
+    const pressure = (1 - quantity / target) * 0.65
+    const scarcity = (conditions.war ? 0.1 : 0) + conditions.disrupted * 0.14 - (conditions.supplied ? 0.06 : 0)
+    const market = Math.min(1.65, Math.max(0.55, localPrice / basePrice + pressure + scarcity))
+    // 贸易品比旧装备的收购折损更小。
+    const ratio = mode === 'buy' ? market : Math.max(0.55, market * (item.category === 'trade' ? 0.85 : 0.7))
+    const price = Math.max(Math.ceil(basePrice * 0.55), Math.min(Math.floor(basePrice * 1.65), Math.round(basePrice * ratio)))
+    return { price, basePrice, ratio, trend: ratio < 0.9 ? 'cheap' : ratio > 1.1 ? 'expensive' : 'normal' }
+  }
+
+  function getItemTownPrice(townId: string, itemId: string, mode: 'buy' | 'sell'): number {
+    return getItemPriceInfo(townId, itemId, mode).price
   }
 
   function getTownConfig(townId: string): TownConfig | undefined {
@@ -637,6 +763,11 @@ export const useWorldStore = defineStore('world', () => {
     playerTownCount,
     worldEnemies,
     worldLords,
+    capturedLords,
+    executedLordIds,
+    playerCaravans,
+    caravanReports,
+    customWeapons,
     encounterLordId,
     villagerParties,
     factionWars,
@@ -668,6 +799,10 @@ export const useWorldStore = defineStore('world', () => {
     markEnemyDefeated,
     hydrateState,
     setWorldConfig,
+    getItem,
+    isOpenCity,
+    getMarketConditions,
+    getItemPriceInfo,
     getItemTownPrice,
     getTownConfig,
     assessEncounter,

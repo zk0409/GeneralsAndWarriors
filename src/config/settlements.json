@@ -42,7 +42,20 @@
       "flax",
       "wine",
       "wool",
-      "olives"
+      "olives",
+      "shield_wood",
+      "shield_steel",
+      "shield_kite",
+      "shield_banner",
+      "charcoal",
+      "pig_iron",
+      "steel",
+      "calradian_steel",
+      "grapes",
+      "ore",
+      "cloth",
+      "silverware",
+      "leather"
     ],
     "tags": [
       "核心城镇",
@@ -60,14 +73,14 @@
     ],
     "produce": [
       {
-        "itemId": "grain",
-        "buyPrice": 20
+        "itemId": "iron",
+        "buyPrice": 47
       }
     ],
     "demand": [
       {
         "itemId": "flax",
-        "sellPrice": 85
+        "sellPrice": 44
       }
     ],
     "recruitWeights": [
@@ -355,7 +368,20 @@
       "flax",
       "wine",
       "wool",
-      "olives"
+      "olives",
+      "shield_wood",
+      "shield_steel",
+      "shield_kite",
+      "shield_banner",
+      "charcoal",
+      "pig_iron",
+      "steel",
+      "calradian_steel",
+      "grapes",
+      "ore",
+      "cloth",
+      "silverware",
+      "leather"
     ],
     "tags": [
       "核心城镇",
@@ -373,14 +399,14 @@
     ],
     "produce": [
       {
-        "itemId": "grain",
-        "buyPrice": 20
+        "itemId": "flax",
+        "buyPrice": 25
       }
     ],
     "demand": [
       {
         "itemId": "fur",
-        "sellPrice": 85
+        "sellPrice": 69
       }
     ],
     "recruitWeights": [
@@ -668,7 +694,20 @@
       "flax",
       "wine",
       "wool",
-      "olives"
+      "olives",
+      "shield_wood",
+      "shield_steel",
+      "shield_kite",
+      "shield_banner",
+      "charcoal",
+      "pig_iron",
+      "steel",
+      "calradian_steel",
+      "grapes",
+      "ore",
+      "cloth",
+      "silverware",
+      "leather"
     ],
     "tags": [
       "核心城镇",
@@ -686,14 +725,14 @@
     ],
     "produce": [
       {
-        "itemId": "grain",
-        "buyPrice": 20
+        "itemId": "fur",
+        "buyPrice": 40
       }
     ],
     "demand": [
       {
-        "itemId": "horse_steppe",
-        "sellPrice": 85
+        "itemId": "wool",
+        "sellPrice": 48
       }
     ],
     "recruitWeights": [
@@ -981,7 +1020,20 @@
       "flax",
       "wine",
       "wool",
-      "olives"
+      "olives",
+      "shield_wood",
+      "shield_steel",
+      "shield_kite",
+      "shield_banner",
+      "charcoal",
+      "pig_iron",
+      "steel",
+      "calradian_steel",
+      "grapes",
+      "ore",
+      "cloth",
+      "silverware",
+      "leather"
     ],
     "tags": [
       "核心城镇",
@@ -999,14 +1051,14 @@
     ],
     "produce": [
       {
-        "itemId": "grain",
-        "buyPrice": 20
+        "itemId": "wool",
+        "buyPrice": 27
       }
     ],
     "demand": [
       {
         "itemId": "salt",
-        "sellPrice": 85
+        "sellPrice": 50
       }
     ],
     "recruitWeights": [
@@ -1294,7 +1346,20 @@
       "flax",
       "wine",
       "wool",
-      "olives"
+      "olives",
+      "shield_wood",
+      "shield_steel",
+      "shield_kite",
+      "shield_banner",
+      "charcoal",
+      "pig_iron",
+      "steel",
+      "calradian_steel",
+      "grapes",
+      "ore",
+      "cloth",
+      "silverware",
+      "leather"
     ],
     "tags": [
       "核心城镇",
@@ -1312,14 +1377,14 @@
     ],
     "produce": [
       {
-        "itemId": "grain",
-        "buyPrice": 20
+        "itemId": "salt",
+        "buyPrice": 29
       }
     ],
     "demand": [
       {
         "itemId": "hardwood",
-        "sellPrice": 85
+        "sellPrice": 53
       }
     ],
     "recruitWeights": [
@@ -1607,7 +1672,20 @@
       "flax",
       "wine",
       "wool",
-      "olives"
+      "olives",
+      "shield_wood",
+      "shield_steel",
+      "shield_kite",
+      "shield_banner",
+      "charcoal",
+      "pig_iron",
+      "steel",
+      "calradian_steel",
+      "grapes",
+      "ore",
+      "cloth",
+      "silverware",
+      "leather"
     ],
     "tags": [
       "核心城镇",
@@ -1625,14 +1703,14 @@
     ],
     "produce": [
       {
-        "itemId": "grain",
-        "buyPrice": 20
+        "itemId": "hardwood",
+        "buyPrice": 30
       }
     ],
     "demand": [
       {
-        "itemId": "grain",
-        "sellPrice": 85
+        "itemId": "iron",
+        "sellPrice": 81
       }
     ],
     "recruitWeights": [

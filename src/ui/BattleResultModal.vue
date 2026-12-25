@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useGameStore } from '../store/useGameStore'
+import { useWorldStore } from '../store/useWorldStore'
 import type { BattleResultSummary, TroopConfig } from '../types/battle'
 import troopsData from '../config/troops.json'
 import items from '../config/items.json'
@@ -7,6 +9,7 @@ import items from '../config/items.json'
 const props = withDefaults(defineProps<{
   modelValue: boolean
   result: BattleResultSummary | null
+  campaign: boolean
   primaryActionLabel?: string
   secondaryActionLabel?: string
 }>(), {
@@ -16,7 +19,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   rematch: []
-  close: []
+  close: [result: BattleResultSummary]
 }>()
 
 const troopNames = new Map((troopsData as TroopConfig[]).map((troop) => [troop.id, troop.name]))
@@ -37,12 +40,45 @@ const enemyLosses = computed(() => Object.entries(props.result?.enemy.casualties
   .filter(([, losses]) => losses.wounded > 0 || losses.killed > 0)
   .map(([id, losses]) => ({ id, name: troopNames.get(id) ?? '未知兵种', ...losses })))
 
+// 结算前只改临时勾选，普通俘虏受容量限制，领主另册登记。
+const game = useGameStore()
+const world = useWorldStore()
+const selected = ref<Record<string, number>>({})
+const takeLord = ref(false)
+const skippedLoot = ref<string[]>([])
+const lord = computed(() => world.worldLords.find(entry => entry.id === props.result?.capturedLordId))
+const captives = computed(() => props.result?.capturedPrisoners ?? enemyLosses.value.filter(row => row.wounded)
+  .map(row => ({ troopId: row.id, count: row.wounded })))
+const occupied = computed(() => game.prisonerCount + Object.values(selected.value).reduce((n, count) => n + count, 0))
+function captureAll(): void {
+  let left = Math.max(0, game.prisonerCapacity - game.prisonerCount)
+  selected.value = {}
+  for (const row of captives.value) {
+    const count = Math.min(left, row.count)
+    selected.value[row.troopId] = count
+    left -= count
+  }
+  takeLord.value = !!lord.value
+}
+watch(() => props.result, () => {
+  skippedLoot.value = []
+  captureAll()
+}, { immediate: true })
+
 function closeModal(): void {
+  if (!props.result) return
   emit('update:modelValue', false)
-  emit('close')
+  // 所有离开入口提交同一份选择，空名单显式表示放行。
+  emit('close', {
+    ...props.result,
+    loot: props.result.loot.filter(item => !skippedLoot.value.includes(item.itemId)),
+    capturedPrisoners: Object.entries(selected.value).filter(([,count]) => count > 0).map(([troopId,count]) => ({ troopId, count })),
+    capturedLordId: takeLord.value ? lord.value?.id : null,
+  })
 }
 
 function rematch(): void {
+  if (props.campaign) return closeModal()
   emit('update:modelValue', false)
   emit('rematch')
 }
@@ -90,24 +126,39 @@ function rematch(): void {
             </article>
           </div>
 
-          <article class="mt-3 border border-[#9C7639]/45 bg-[#EFE7D7] p-3">
-            <h3 class="text-xs font-bold tracking-[0.2em] text-[#76613C]">战果收获</h3>
+          <article v-if="campaign" class="ledger mt-3">
+            <h3 class="font-bold text-[#76613C]">战利品拾取 · 离开时入库</h3>
             <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
               <span>经验 <b class="text-[#9C7639]">+{{ result.experienceGained }}</b></span>
               <span>第纳尔 <b class="text-[#9C7639]">+{{ result.copperGained }}</b></span>
             </div>
             <div class="mt-2 flex flex-wrap gap-2">
-              <span v-for="item in result.loot" :key="item.itemId" class="border border-[#9C7639]/45 bg-[#F5EFE2] px-2 py-1 text-[10px]">
-                {{ lootNames.get(item.itemId) ?? '战利品' }} ×{{ item.quantity }}
-              </span>
+              <button v-for="item in result.loot" :key="item.itemId" class="px-3 text-xs" :aria-pressed="!skippedLoot.includes(item.itemId)"
+                @click="skippedLoot = skippedLoot.includes(item.itemId) ? skippedLoot.filter(id => id !== item.itemId) : [...skippedLoot, item.itemId]">
+                {{ skippedLoot.includes(item.itemId) ? '放弃' : '✓ 拾取' }} · {{ lootNames.get(item.itemId) ?? '战利品' }} ×{{ item.quantity }}
+              </button>
               <span v-if="result.loot.length === 0" class="text-[10px] text-[#76613C]">暂无战利品</span>
             </div>
           </article>
-
+          <article v-if="campaign && victory" class="ledger mt-2 space-y-1">
+            <div class="flex items-center gap-2">
+              <b class="flex-1">俘虏收押 · 随队 {{ game.prisonerCount }} → {{ occupied }}/{{ game.prisonerCapacity }}</b>
+              <button class="px-3" @click="selected = {}; takeLord = false">全部放行</button>
+              <button class="primary px-3" @click="captureAll">全部收押</button>
+            </div>
+            <button v-if="lord" class="w-full" :aria-pressed="takeLord" @click="takeLord = !takeLord">{{ takeLord ? '✓ 收押' : '放行' }}敌将 · {{ lord.name }}（单独关押）</button>
+            <div v-for="row in captives" :key="row.troopId" class="flex items-center gap-2 border-t border-[#96703e55] pt-1">
+              <span class="flex-1">{{ troopNames.get(row.troopId) }}</span>
+              <button :disabled="!selected[row.troopId]" :aria-label="`减少收押${troopNames.get(row.troopId)}`" @click="selected[row.troopId]--">−</button>
+              <b class="w-16 text-center tabular-nums">{{ selected[row.troopId] || 0 }}/{{ row.count }}</b>
+              <button :disabled="occupied >= game.prisonerCapacity || selected[row.troopId] >= row.count" :aria-label="`增加收押${troopNames.get(row.troopId)}`" @click="selected[row.troopId] = (selected[row.troopId] || 0) + 1">＋</button>
+            </div>
+            <p v-if="!captives.length && !lord">没有可收押的战俘</p>
+          </article>
       </div>
       <footer class="shrink-0">
         <button class="primary flex-1" @click="rematch">{{ primaryActionLabel }}</button>
-        <button @click="closeModal">{{ secondaryActionLabel }}</button>
+        <button v-if="!campaign" @click="closeModal">{{ secondaryActionLabel }}</button>
       </footer>
     </section>
   </div>

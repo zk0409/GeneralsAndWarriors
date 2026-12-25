@@ -1,4 +1,6 @@
 import type { JoystickMode } from '../types/game'
+import type { AttackDirection, WeaponSlotIndex } from '../battle/CombatTypes'
+export type { AttackDirection } from '../battle/CombatTypes'
 
 // 所有输入源共用动作边沿；各触点的归属始终由 pointerId 决定。
 export type InputAction = 'light' | 'heavy' | 'block' | 'dodge' | 'rage' | 'weapon' | 'mount' | 'overview'
@@ -14,6 +16,10 @@ export interface InputSnapshot {
   pressed: ActionFlags
   released: ActionFlags
   blockPressedAt: number
+  // 可选字段兼容原有输入回放，方向在本次动作持续期间保留。
+  attackDir?: AttackDirection
+  blockDir?: AttackDirection
+  weaponSlot?: WeaponSlotIndex
 }
 export interface JoystickVisual {
   baseX: number
@@ -41,6 +47,7 @@ export class InputManager {
   private readonly visual: JoystickVisual = { baseX: 112, baseY: 0, offsetX: 0, offsetY: 0, active: false }
   private readonly keys = new Set<string>()
   private readonly pointers = new Map<InputAction, Set<number>>()
+  private readonly starts = new Map<number, { x: number; y: number }>()
   private readonly cleanups: Array<() => void> = []
   private joystickZone: HTMLElement | null = null
   private lastX = 0
@@ -58,6 +65,11 @@ export class InputManager {
     for (const action of INPUT_ACTIONS) this.pointers.set(action, new Set())
     this.listen(window, 'keydown', this.onKeyDown)
     this.listen(window, 'keyup', this.onKeyUp)
+    // HUD 只传 pointerId，捕获阶段先记住按钮按下坐标，支持按住后滑动变招。
+    this.listen(window, 'pointerdown', (event) => {
+      const e = event as PointerEvent
+      if (this.enabled) this.starts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    }, { capture: true })
     this.listen(window, 'pointermove', this.onPointerMove)
     this.listen(window, 'pointerup', this.onPointerUp)
     this.listen(window, 'pointercancel', this.onPointerCancel)
@@ -86,6 +98,11 @@ export class InputManager {
     return this.listen(element, 'pointerdown', this.onCameraDown)
   }
 
+  // 方向盘和数字键共用帧快照，不扩展旧 HUD 穷举的动作集合。
+  setAttackDirection(dir: AttackDirection): void { this.state.attackDir = dir }
+  setBlockDirection(dir: AttackDirection): void { this.state.blockDir = dir }
+  selectWeaponSlot(slotIndex: WeaponSlotIndex): void { if (this.enabled) this.state.weaponSlot = slotIndex }
+
   setButtonPressed(action: InputAction, pressed: boolean, pointerId: number): void {
     if (!this.enabled && pressed) return
     const pointers = this.pointers.get(action)!
@@ -106,6 +123,9 @@ export class InputManager {
   }
 
   endFrame(): void {
+    if (this.state.released.light || this.state.released.heavy) this.state.attackDir = undefined
+    if (this.state.released.block) this.state.blockDir = undefined
+    this.state.weaponSlot = undefined
     for (const action of INPUT_ACTIONS) {
       this.state.pressed[action] = false
       this.state.released[action] = false
@@ -118,6 +138,8 @@ export class InputManager {
   // 暂停、失焦和弹窗统一清空，不产生误射箭的松手边沿。
   readonly resetTransientInputs = (): void => {
     this.keys.clear()
+    this.starts.clear()
+    this.state.weaponSlot = this.state.attackDir = this.state.blockDir = undefined
     for (const action of INPUT_ACTIONS) {
       this.pointers.get(action)!.clear()
       this.state.held[action] = false
@@ -162,6 +184,11 @@ export class InputManager {
   private readonly onKeyDown = (event: Event): void => {
     const e = event as KeyboardEvent
     if (!this.enabled || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable="true"]'))) return
+    if (/^Digit[1-4]$/.test(e.code)) {
+      e.preventDefault()
+      if (!e.repeat) this.selectWeaponSlot((Number(e.code.slice(-1)) - 1) as WeaponSlotIndex)
+      return
+    }
     if (!this.keyActions[e.code] && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) return
     e.preventDefault()
     if (e.repeat) return
@@ -243,6 +270,17 @@ export class InputManager {
   private readonly onPointerMove = (event: Event): void => {
     const e = event as PointerEvent
     if (!this.enabled) return
+    const start = this.starts.get(e.pointerId)
+    if (start) {
+      const dx = e.clientX - start.x
+      const dy = e.clientY - start.y
+      // 小幅抖动不算转向，多指同时移动时只改变所属按钮的方向。
+      if (Math.max(Math.abs(dx), Math.abs(dy)) >= 9) {
+        const dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up'
+        if (this.pointers.get('block')!.has(e.pointerId)) this.setBlockDirection(dir)
+        if (this.pointers.get('light')!.has(e.pointerId) || this.pointers.get('heavy')!.has(e.pointerId)) this.setAttackDirection(dir)
+      }
+    }
     if (e.pointerId === this.joystickPointerId) this.updateStick(e.clientX, e.clientY)
     if (e.pointerId === this.cameraDragPointerId) {
       this.state.lookX += (e.clientX - this.lastX) * this.cameraSensitivity
@@ -253,6 +291,7 @@ export class InputManager {
   }
 
   private releasePointer(e: PointerEvent, cancelled: boolean): void {
+    if (cancelled || e.buttons === 0) this.starts.delete(e.pointerId)
     if (e.pointerId === this.joystickPointerId) {
       this.joystickPointerId = null
       this.visual.active = false

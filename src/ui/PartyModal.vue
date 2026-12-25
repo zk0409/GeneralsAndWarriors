@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import itemsJson from '../config/items.json'
+import towns from '../config/towns.json'
+import { useWorldStore } from '../store/useWorldStore'
 import troopsJson from '../config/troops.json'
 import { assetRegistry, createFallbackPortraitUrl } from '../engine/AssetRegistry'
 import { useGameStore } from '../store/useGameStore'
@@ -23,21 +24,28 @@ const emit = defineEmits<{
 }>()
 
 const game = useGameStore()
-const items = itemsJson as ItemConfig[]
+const world = useWorldStore()
 const troops = new Map((troopsJson as TroopConfig[]).map(t => [t.id,t]))
-const activeTab = ref<'hero' | 'party'>('hero')
+const activeTab = ref<'hero' | 'party' | 'prisoners'>('hero')
+// 领主独立于普通俘虏容量，每名领主管理自己的目标地牢。
+const dungeons = computed(() => towns.filter(t => t.settlementType !== 'village' && world.townStates[t.id]?.ownerId === 'player'))
+const dungeonTargets = ref<Record<string, string>>({})
+const execution = ref('')
+const freeSlots = computed(() => Math.max(0, game.partyCapacity - game.totalPartySize))
 const feedback = ref('')
 const portraitUrl = ref(createFallbackPortraitUrl(game.hero.originId))
 
 const slotDefinitions: Array<{ key: EquipmentSlot; label: string }> = [
-  { key: 'mainWeaponId', label: '主手武器' },
-  { key: 'rangedWeaponId', label: '远程武器' },
+  { key: 'mainWeaponId', label: '1 · 主手' },
+  { key: 'offhandShieldId', label: '2 · 盾牌' },
+  { key: 'polearmWeaponId', label: '3 · 长杆' },
+  { key: 'rangedWeaponId', label: '4 · 弓弩' },
   { key: 'armorId', label: '护甲' },
   { key: 'horseId', label: '战马' },
 ]
 
 const equipmentItems = computed(() => game.inventory
-  .map((entry) => ({ entry, config: items.find((item) => item.id === entry.itemId) }))
+  .map((entry) => ({ entry, config: game.getItem(entry.itemId) }))
   .filter((item): item is { entry: { itemId: string; quantity: number }; config: ItemConfig } => {
     const config = item.config
     if (!config) return false
@@ -67,6 +75,8 @@ const partyForDisplay = computed(() => {
 })
 
 function close(): void {
+  execution.value = ''
+  dungeonTargets.value = {}
   emit('update:modelValue', false)
 }
 
@@ -78,11 +88,12 @@ function notify(message: string): void {
 }
 
 function itemById(itemId: string | null): ItemConfig | undefined {
-  return itemId ? items.find((item) => item.id === itemId) : undefined
+  return itemId ? game.getItem(itemId) : undefined
 }
 
 function itemBonus(item: ItemConfig | undefined): string {
   if (!item) return '未装备'
+  if (item.isShield) return `耐久 ${120 + (item.armor ?? 0) * 8}`
   const bonuses: string[] = []
   if (item.atk) bonuses.push(`攻击 +${item.atk}`)
   if (item.armor) bonuses.push(`护甲 +${item.armor}`)
@@ -140,8 +151,9 @@ watch(() => game.hero.originId, (originId) => {
       <header class="shrink-0">
         <h2>部队管理</h2>
         <nav class="flex gap-1 text-xs">
-          <button class="px-3" :aria-pressed="activeTab === 'hero'" @click="activeTab = 'hero'">将领与换装</button>
-          <button class="px-3" :aria-pressed="activeTab === 'party'" @click="activeTab = 'party'">兵团与晋升</button>
+          <button class="px-3" :aria-pressed="activeTab === 'hero'" @click="activeTab = 'hero'; execution = ''">将领与四槽装备</button>
+          <button class="px-3" :aria-pressed="activeTab === 'party'" @click="activeTab = 'party'; execution = ''">兵团编组与晋升</button>
+          <button class="px-3" :aria-pressed="activeTab === 'prisoners'" @click="activeTab = 'prisoners'">俘虏（战俘 / 敌将）</button>
         </nav>
         <span>{{ game.gold }} 第纳尔</span>
         <button aria-label="关闭部队管理" @click="close">×</button>
@@ -178,8 +190,8 @@ watch(() => game.hero.originId, (originId) => {
 
           <section class="border border-[#9C7639]/35 bg-white/35 p-3">
             <h3 class="font-bold tracking-[.1em]">装备槽</h3>
-            <div class="mt-3 grid gap-2 sm:grid-cols-2">
-              <article v-for="slot in slotDefinitions" :key="slot.key" class="border border-[#9C7639]/25 bg-[#FFF7E8]/50 p-3">
+            <div class="mt-3 grid gap-2 sm:grid-cols-3">
+              <article v-for="slot in slotDefinitions" :key="slot.key" class="min-w-0 break-all border border-[#9C7639]/25 bg-[#FFF7E8]/50 p-2">
                 <p class="text-xs text-[#76613C]">{{ slot.label }}</p>
                 <p class="mt-1 font-bold">{{ itemById(game.hero.equipment[slot.key])?.name ?? '空置' }}</p>
                 <p class="mt-1 text-xs text-[#76613C]">{{ itemBonus(itemById(game.hero.equipment[slot.key])) }}</p>
@@ -205,7 +217,7 @@ watch(() => game.hero.originId, (originId) => {
         </div>
       </div>
 
-      <div v-else>
+      <div v-else-if="activeTab === 'party'">
         <p class="mb-2 text-center text-xs">健康 {{ game.totalHealthyTroops }}　伤兵 {{ game.totalWoundedTroops }}　上限 {{ game.partyCapacity }}　每日粮草 {{ game.dailyFoodCost }}　日饷 {{ game.dailyWageCost }} 第纳尔</p>
         <div class="grid items-start gap-2 sm:grid-cols-2">
           <article v-for="{stack,troop,targets} in partyForDisplay" :key="troop.id" class="ledger space-y-2">
@@ -219,6 +231,41 @@ watch(() => game.hero.originId, (originId) => {
           </article>
           <p v-if="!partyForDisplay.length">尚无随从，前往据点招募新兵。</p>
         </div>
+      </div>
+      <!-- 招降按兵力余量整批处理，放行和招降都不涉及敌将。 -->
+      <div v-else class="space-y-2 text-xs">
+        <p>战俘 {{ game.prisonerCount }}/{{ game.prisonerCapacity }} · 每日提升顺从度，达 100% 可招降 · 可入伍 {{ freeSlots }} 人</p>
+        <article v-for="stack in game.prisoners" :key="stack.troopId" class="ledger flex items-center gap-2">
+          <div class="min-w-0 flex-1">
+            <b>{{ troops.get(stack.troopId)?.name }} ×{{ stack.count }}</b> · 顺从度 {{ stack.conformity }}%
+            <div class="mt-1 h-2 bg-[#9C7639]/20"><div class="h-full bg-[#305748]" :style="{ width: `${stack.conformity}%` }" /></div>
+          </div>
+          <button class="primary px-2" :disabled="stack.conformity < 100 || !freeSlots" @click="notify(game.recruitPrisoner(stack.troopId,Math.min(freeSlots, stack.count)) ? '俘虏已招降入伍' : '无法招降')">招降入伍 ×{{ Math.min(freeSlots, stack.count) }}</button>
+          <button class="px-2" @click="game.releasePrisoner(stack.troopId,1)">释放 1</button>
+          <button class="px-2" @click="game.releasePrisoner(stack.troopId,stack.count)">整组释放</button>
+        </article>
+        <p v-if="!game.prisoners.length" class="ledger">没有普通战俘</p>
+        <h3 class="font-bold">敌国领主 {{ game.capturedLords.length }} 人 · 荣誉 {{ game.honor }} · 魅力历练 {{ game.charmXp }}</h3>
+        <article v-for="lord in game.capturedLords" :key="lord.lordId" class="ledger space-y-2">
+          <p><b>{{ lord.name }} · {{ world.factions.find(f => f.id === lord.factionId)?.name }} · {{ lord.clanName }}</b>　关系 {{ game.lordRelations[lord.lordId] ?? 0 }} · {{ lord.status === 'dungeon' ? `${world.getTownConfig(lord.dungeonTownId!)?.name}地牢` : '随队关押' }}</p>
+          <div class="flex flex-wrap items-center gap-1">
+            <select v-model="dungeonTargets[lord.lordId]" aria-label="选择己方城池或城堡" :disabled="!dungeons.length">
+              <option :value="undefined">{{ dungeons.length ? '选择己方城池' : '暂无己方城池' }}</option>
+              <option v-for="town in dungeons" :key="town.id" :value="town.id">{{ town.name }}</option>
+            </select>
+            <button class="px-2" :disabled="!dungeonTargets[lord.lordId] || dungeonTargets[lord.lordId] === lord.dungeonTownId" @click="game.disposeCapturedLord(lord.lordId,'dungeon',dungeonTargets[lord.lordId]); execution = ''">关入地牢</button>
+            <button class="px-2" @click="game.disposeCapturedLord(lord.lordId,'ransom'); notify(`赎金 +${lord.ransomValue} 第纳尔`)">接受赎金放人 · {{ lord.ransomValue }}</button>
+            <button class="px-2" @click="game.disposeCapturedLord(lord.lordId,'release'); notify('关系提升 · 荣誉 +10 · 魅力历练 +10 · 声望 +5')">当场释放</button>
+            <button class="primary px-2" @click="execution = lord.lordId">⚠ 处决</button>
+          </div>
+          <!-- 永久处置须在当前领主行内再次确认，切换页签时撤销待确认状态。 -->
+          <div v-if="execution === lord.lordId" class="flex flex-wrap items-center gap-2 border-l-4 border-[#8d3026] bg-red-100 p-2 text-[#8d3026]" role="alert">
+            <b class="flex-1">永久除名{{ lord.name }}，荣誉 −40，所属国关系 −35，其他王国 −10。无法撤销！</b>
+            <button class="px-2" @click="execution = ''">取消</button>
+            <button class="primary px-2" @click="game.disposeCapturedLord(lord.lordId,'execute'); execution = ''; notify('已处决，荣誉与各国关系下降')">确认处决</button>
+          </div>
+        </article>
+        <p v-if="!game.capturedLords.length" class="ledger">没有被俘敌将</p>
       </div>
       </div>
       <footer class="shrink-0">

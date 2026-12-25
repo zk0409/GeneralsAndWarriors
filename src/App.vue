@@ -5,7 +5,7 @@ import townsJson from './config/towns.json'
 import { bgmManager } from './audio/BgmManager'
 import { BattleScene } from './battle/BattleScene'
 import { buildBattleConfig } from './battle/CampaignBattleConfig'
-import { createSkirmish50v50Config, type BattleLaunchConfig } from './battle/CombatEngine'
+import { createSkirmish50v50Config, createTournamentConfig, simulateSendTroops, type BattleLaunchConfig } from './battle/CombatEngine'
 import { audioSynth } from './engine/AudioSynth'
 import KingdomModal from './ui/KingdomModal.vue'
 import { InputManager } from './engine/InputManager'
@@ -76,6 +76,10 @@ let activeBattleMode: 'field' | 'siege_attack' | 'siege_defense' = 'field'
 let activeSiegeTownId: string | null = null
 let partyCountsBeforeBattle: Record<string, number> = {}
 let activeBattleIsSkirmish = false
+// 比武独立结算，保留入场时的战役血量和返城提示。
+let activeBattleIsTournament = false
+let campaignHpBeforeTournament = 0
+const arenaNotice = ref('')
 
 const overworldScene = computed(() => scene.value instanceof OverworldScene ? scene.value : null)
 const battleScene = computed(() => scene.value instanceof BattleScene ? scene.value : null)
@@ -94,7 +98,7 @@ const enemyName = computed(() => {
   }
   return baseName
 })
-const modalOpen = computed(() => showTown.value || showParty.value || showEncounter.value || showSettings.value || showKingdom.value)
+const modalOpen = computed(() => showTown.value || showParty.value || showEncounter.value || showSettings.value || showKingdom.value || showBattleResult.value)
 
 function notify(message: string): void {
   toast.value = message
@@ -104,6 +108,7 @@ function notify(message: string): void {
 
 function setupOverworld(sceneInstance: OverworldScene): void {
   sceneInstance.onEnterTown = (id) => {
+    arenaNotice.value = ''
     townId.value = id
     showTown.value = true
     inputs?.resetTransientInputs()
@@ -281,6 +286,7 @@ function switchToBattle(config: BattleLaunchConfig, isSkirmish = false): void {
     || activeEnemyTemplateId === 'heifeng_boss'
   bgmManager.setScene(isSiegeTrack ? 'siege_boss' : 'battle')
   activeBattleIsSkirmish = isSkirmish
+  activeBattleIsTournament = config.battleType === 'tournament'
   inputs = new InputManager(canvas.value)
   inputs.cameraSensitivity = settings.cameraSensitivity
   inputs.joystickMode = settings.joystickMode
@@ -288,45 +294,60 @@ function switchToBattle(config: BattleLaunchConfig, isSkirmish = false): void {
   showPause.value = false
 }
 
-function engageEncounter(): void {
+// 对阵和押金由城镇保存，竞技场只按本轮指定武器装载临时名册。
+function enterTournament(): void {
+  const match = game.tournamentState
+  if (!showTown.value || match?.status !== 'active' || match.townId !== townId.value) return
+  const round = match.rounds[match.round - 1]
+  if (!round || !world.isOpenCity(match.townId)) return
+  campaignHpBeforeTournament = game.hero.hp
+  activeEnemyTemplateId = null
+  showTown.value = false
+  saveStore.autoSave()
+  switchToBattle(createTournamentConfig(match.round as 1 | 2 | 3, world.getItem(round.weaponId)?.weaponType))
+}
+
+// 两种出战方式共用宣战、驻军、敌将与战前人数快照。
+function engageEncounter(sendTroops = false): void {
+  const assessment = encounterAssessment.value
+  if (!assessment || appState.value !== 'OVERWORLD') return
   activeBattleMode = encounterMode.value
   activeSiegeTownId = siegeTownId.value
-  partyCountsBeforeBattle = Object.fromEntries(game.party.map((stack) => [stack.troopId, stack.count]))
-  if (encounterMode.value === 'siege_attack' && siegeTownId.value) {
-    activeEnemyTemplateId = siegeTownId.value === 'heifeng' ? 'heifeng_boss' : 'elite_large'
-    const defenderStacks = world.getTownDefenseTroops(siegeTownId.value)
-    showEncounter.value = false
-    switchToBattle(buildBattleConfig(game, undefined, {
-      battleType: 'siege_attack',
-      enemyStacks: defenderStacks,
-    }))
-    return
+  partyCountsBeforeBattle = {}
+  for (const stack of game.party) {
+    partyCountsBeforeBattle[stack.troopId] = (partyCountsBeforeBattle[stack.troopId] ?? 0) + stack.count
   }
-  if (encounterMode.value === 'siege_defense' && siegeTownId.value && encounterEnemyId.value) {
-    const attacker = world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)
-    activeEnemyTemplateId = attacker?.templateId ?? 'rebel_medium'
-    const garrisonStacks: TroopStack[] = [
-      ...(world.townStates[siegeTownId.value]?.garrison ?? []).map((stack) => ({ ...stack })),
-      ...(game.hasWardenGovernor(siegeTownId.value) ? [{ troopId: 'shieldman', count: 4, wounded: 0, xpPool: 0 }] : []),
-    ]
-    showEncounter.value = false
-    switchToBattle(buildBattleConfig(game, attacker, {
-      battleType: 'siege_defense',
-      allyGarrisonStacks: garrisonStacks,
-    }))
-    return
+  const garrison: TroopStack[] = []
+  if (activeBattleMode === 'siege_defense' && activeSiegeTownId) {
+    garrison.push(...(world.townStates[activeSiegeTownId]?.garrison ?? []))
+    if (game.hasWardenGovernor(activeSiegeTownId)) garrison.push({ troopId: 'shieldman', count: 4, wounded: 0, xpPool: 0 })
   }
-  if (!encounterEnemyId.value) return
-  // 对话本身不改变外交；仅在选择开战后宣战，按本次遭遇的真实编制入场。
-  const assessment = encounterAssessment.value
+  const enemyLordId = world.worldLords.find(entry => entry.id === encounterEnemyId.value)?.id ?? null
   const enemy = world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)
-  if (assessment?.encounterType === 'lord' && assessment.factionId && !assessment.hostile) {
+  if (assessment.encounterType === 'lord' && assessment.factionId && !assessment.hostile) {
     world.setFactionWar(world.playerFactionId ?? 'player', assessment.factionId, true)
   }
-  activeEnemyTemplateId = enemy?.templateId ?? encounterEnemyId.value
+  activeEnemyTemplateId = activeBattleMode === 'siege_attack'
+    ? activeSiegeTownId === 'heifeng' ? 'heifeng_boss' : 'elite_large'
+    : enemy?.templateId ?? enemyLordId ?? 'rebel_medium'
   world.encounterLordId = null
   showEncounter.value = false
-  switchToBattle(buildBattleConfig(game, enemy, { enemyStacks: assessment?.enemyTroops }))
+  if (sendTroops) {
+    // 保留地图并暂停推进，待玩家确认缴获与收押后统一写回战役。
+    activeBattleIsSkirmish = activeBattleIsTournament = false
+    battleResult.value = simulateSendTroops({
+      playerParty: [...game.party, ...garrison], enemyParty: assessment.enemyTroops ?? enemy?.troops ?? [], mode: activeBattleMode,
+      tacticsLevel: game.hero.stats.leadership + (game.kingdom?.generals.some(g => g.appointment === 'companion' && g.trait === 'strategist') ? 3 : 0),
+      heroPowerBonus: (game.hero.stats.might + game.companionMightBonus) * 12 + game.hero.stats.vitality * 5 + game.hero.level * 20, enemyLordId,
+    })
+    appState.value = 'BATTLE_RESULT'
+    showBattleResult.value = true
+    return
+  }
+  const config = buildBattleConfig(game, enemy, {
+    battleType: activeBattleMode, enemyStacks: assessment.enemyTroops, allyGarrisonStacks: garrison,
+  })
+  switchToBattle({ ...config, enemyLordId })
 }
 
 function retreatEncounter(): void {
@@ -357,13 +378,11 @@ function retreatEncounter(): void {
   notify('撤退成功（3 秒遇敌保护）')
 }
 
-function finishBattleResult(): void {
+function finishBattleResult(selection?: BattleResultSummary): void {
   // 只结算一次；战役结果回写世界后立即自动存档。
-  const result = battleResult.value
-  if (!result) {
-    showBattleResult.value = false
-    return
-  }
+  if (!battleResult.value) return
+  const result = selection ?? battleResult.value
+  showBattleResult.value = false
   let postBattleNotice = ''
   if (!activeBattleIsSkirmish) {
     const goldBefore = game.gold
@@ -432,6 +451,22 @@ function showBattleResultIfNeeded(): void {
   const current = battleScene.value
   const state = current?.getBattleHudState()
   if (!state?.battleEnded || !state.result || state.result === presentedResult) return
+  // 比武结束立即返城，跳过战损、战利品和战役胜场结算，撤离亦按淘汰处理。
+  if (activeBattleIsTournament) {
+    activeBattleIsTournament = false
+    const match = game.tournamentState!
+    const round = match.round
+    game.resolveTournamentRound(!!state.result.victory)
+    game.hero.hp = campaignHpBeforeTournament
+    townId.value = match.townId
+    arenaNotice.value = match.status === 'champion'
+      ? `夺冠喜报！${world.getItem(match.prizeItemId)?.name} 已入库 · 奖金 ${match.prizeGold} · 彩金 ${match.pendingPayout} · 声望 +20`
+      : match.status === 'eliminated' ? `第 ${round} 轮惜败，本届比武已结束。` : `第 ${round} 轮获胜，晋级第 ${match.round} 轮！`
+    saveStore.autoSave()
+    openOverworld()
+    showTown.value = true
+    return
+  }
   presentedResult = state.result
   battleResult.value = state.result
   appState.value = 'BATTLE_RESULT'
@@ -575,12 +610,12 @@ watch(() => [game.hero.originId, game.hero.equipment.horseId], () => {
   // 出身主题或战马槽变化时即时刷新大地图主角棋子。
   overworldScene.value?.party.refreshHeroVisual()
 })
-watch([showTown, showParty, showEncounter, showSettings, showKingdom], ([townOpen, partyOpen, encounterOpen, settingsOpen, kingdomOpen], [wasTownOpen, wasPartyOpen, wasEncounterOpen, wasSettingsOpen, wasKingdomOpen]) => {
+watch([showTown, showParty, showEncounter, showSettings, showKingdom, showBattleResult], ([townOpen, partyOpen, encounterOpen, settingsOpen, kingdomOpen], [wasTownOpen, wasPartyOpen, wasEncounterOpen, wasSettingsOpen, wasKingdomOpen]) => {
   // 模态打开时暂停世界并清空地图触点，城镇或军帐关闭后自动存档。
   if (townOpen || partyOpen || encounterOpen || settingsOpen) inputs?.resetTransientInputs()
   const current = overworldScene.value
   if (current) {
-    current.modalOpen = townOpen || partyOpen || encounterOpen || settingsOpen || kingdomOpen
+    current.modalOpen = modalOpen.value
     current.camera.enabled = !current.modalOpen
   }
   if (appState.value === 'OVERWORLD' && (
@@ -681,16 +716,17 @@ onBeforeUnmount(() => {
     <Transition name="notice">
       <div v-if="toast && !showPause && !modalOpen && !showBattleResult" role="status" class="pointer-events-none absolute bottom-[max(1.5rem,var(--safe-area-bottom))] left-1/2 z-20 max-w-[34vw] -translate-x-1/2 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/85 px-3 py-2 text-center text-xs text-[#F5EFE2] shadow-xl">{{ toast }}</div>
     </Transition>
-    <TownModal v-model="showTown" :town-id="townId" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter"
+    <TownModal v-model="showTown" :town-id="townId" :arena-notice="arenaNotice" @tournament="enterTournament" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter"
       @wait="overworldScene?.setMoveSpeedScale(2); overworldScene?.setWaiting(true)"
       @visit-lord="overworldScene?.approachLord($event)" />
     <KingdomModal v-model="showKingdom" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter" />
     <PartyModal v-model="showParty" />
-    <EncounterModal v-model="showEncounter" :assessment="encounterAssessment" :enemy-name="enemyName" :mode="encounterMode" @engage="engageEncounter" @retreat="retreatEncounter" />
+    <EncounterModal v-model="showEncounter" :assessment="encounterAssessment" :enemy-name="enemyName" :mode="encounterMode" @engage="engageEncounter()" @send-troops="engageEncounter(true)" @retreat="retreatEncounter" />
     <SettingsModal v-model="showSettings" :notice="toast" @toggle-fullscreen="toggleFullscreen" />
     <BattleResultModal
       v-model="showBattleResult"
       :result="battleResult"
+      :campaign="!activeBattleIsSkirmish"
       :primary-action-label="activeBattleIsSkirmish ? '再来一战（50v50）' : '返回大地图'"
       :secondary-action-label="activeBattleIsSkirmish ? '返回主菜单' : '关闭结算'"
       @rematch="rematchBattle"

@@ -2,19 +2,26 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useGameStore } from './useGameStore'
 import { useWorldStore } from './useWorldStore'
-import type { LordAction, VillagerParty, WorldLordEntity } from '../types/overworld'
+import type { CustomWeapon, LordAction, PlayerCaravan, VillagerParty, WorldLordEntity } from '../types/overworld'
 import factionsJson from '../config/factions.json'
 import settlementsJson from '../config/settlements.json'
 import troopsJson from '../config/troops.json'
+import itemsJson from '../config/items.json'
+import workshops from '../config/workshops.json'
+import smithing from '../config/smithingParts.json'
 import type {
   ClanBanner,
   CultureId,
+  EquippedHeroState,
   HeroOriginId,
   HeroState,
   KingdomFlagColor,
   KingdomState,
   QuestProgress,
   SaveData,
+  SmithingOrder,
+  SmithingTemplate,
+  TournamentState,
   TroopStack,
   WorldFactionId,
 } from '../types/game'
@@ -30,6 +37,8 @@ const legacyTowns: Record<string, string> = {
 }
 const troopIds = new Set(troopsJson.map((troop) => troop.id))
 const factionIds = new Set([...factionsJson.map((faction) => faction.id), 'player'])
+const cityIds = new Set(settlementsJson.filter((town) => town.settlementType === 'town').map((town) => town.id))
+const saveVersion = '2.2.0'
 
 export type SaveSlotId = 'auto' | 'slot_1' | 'slot_2' | 'slot_3'
 
@@ -128,6 +137,8 @@ function normalizeHero(value: unknown): HeroState | null {
     equipment: {
       mainWeaponId: equipmentId('mainWeaponId'),
       rangedWeaponId: equipmentId('rangedWeaponId'),
+      offhandShieldId: equipmentId('offhandShieldId'),
+      polearmWeaponId: equipmentId('polearmWeaponId'),
       armorId: equipmentId('armorId'),
       horseId: equipmentId('horseId'),
     },
@@ -196,6 +207,121 @@ function normalizeKingdom(value: unknown): KingdomState | null {
   }
 }
 
+// 只接受完整的三轮对阵，赔率和累计彩金均由已结束轮次重建。
+function normalizeTournament(value: unknown): TournamentState | null {
+  if (!isRecord(value) || typeof value.townId !== 'string' || !cityIds.has(value.townId)
+    || !Array.isArray(value.rounds) || value.rounds.length !== 3 || typeof value.prizeItemId !== 'string'
+    || !itemsJson.some((item) => item.id === value.prizeItemId)) return null
+  const rounds: TournamentState['rounds'] = []
+  for (const [index, entry] of value.rounds.entries()) {
+    if (!isRecord(entry) || !Array.isArray(entry.opponents) || typeof entry.weaponId !== 'string') return null
+    rounds.push({
+      format: (['melee', '2v2', '1v1'] as const)[index]!, odds: [2.2, 1.8, 1.5][index]!,
+      opponents: entry.opponents.filter((name): name is string => typeof name === 'string'),
+      ally: typeof entry.ally === 'string' ? entry.ally : null, weaponId: entry.weaponId,
+      bet: Math.min(200, Math.max(0, Math.floor(finiteNumber(entry.bet, 0)))),
+    })
+  }
+  const round = Math.min(3, Math.max(1, Math.floor(finiteNumber(value.round, 1))))
+  const status = value.status === 'champion' || value.status === 'eliminated' ? value.status : 'active'
+  const settled = status === 'champion' ? 3 : status === 'eliminated' ? 0 : round - 1
+  return {
+    townId: value.townId, round, rounds, status, prizeItemId: value.prizeItemId,
+    prizeGold: Math.max(0, Math.floor(finiteNumber(value.prizeGold, 500))),
+    pendingPayout: rounds.slice(0, settled).reduce((sum, row) => sum + Math.round(row.bet * row.odds), 0),
+  }
+}
+
+// 新增记录逐条校验，单条损坏不影响旧存档的其余战役状态。
+function normalizeCampaignSystems(value: JsonRecord) {
+  const records = (list: unknown): JsonRecord[] => Array.isArray(list) ? list.filter(isRecord) : []
+  const count = (amount: unknown, fallback = 0) => Math.max(0, Math.floor(finiteNumber(amount, fallback)))
+  const validTemplate = (type: unknown): type is SmithingTemplate => type === 'one_handed' || type === 'two_handed' || type === 'polearm'
+  const prisoners: NonNullable<SaveData['prisoners']> = []
+  for (const entry of records(value.prisoners)) {
+    if (typeof entry.troopId !== 'string' || !count(entry.count)) continue
+    const troopId = legacyTroops[entry.troopId] ?? entry.troopId
+    if (troopIds.has(troopId)) prisoners.push({ troopId, count: count(entry.count), conformity: Math.min(100, count(entry.conformity)) })
+  }
+  // 保留处决的时间顺序，依据领主配置剔除无效或重复 ID。
+  const executedLordIds = Array.isArray(value.executedLordIds) ? [...new Set(value.executedLordIds
+    .filter((id): id is string => factionsJson.some((faction) => faction.lords.some((lord) => lord.id === id))))] : []
+  const capturedLords: NonNullable<SaveData['capturedLords']> = []
+  for (const entry of records(value.capturedLords)) {
+    const faction = factionsJson.find((faction) => faction.lords.some((lord) => lord.id === entry.lordId))
+    const lord = faction?.lords.find((lord) => lord.id === entry.lordId)
+    if (!faction || !lord || executedLordIds.includes(lord.id) || capturedLords.some((other) => other.lordId === lord.id)) continue
+    const dungeon = settlementsJson.find((town) => town.id === entry.dungeonTownId && town.settlementType !== 'village')
+    capturedLords.push({
+      lordId: lord.id, name: lord.name, factionId: faction.id as WorldFactionId, clanName: lord.clanName,
+      status: entry.status === 'dungeon' ? 'dungeon' : 'party', dungeonTownId: dungeon?.id ?? null,
+      capturedDay: Math.max(1, count(entry.capturedDay)), ransomValue: Math.max(800, Math.min(2500, count(entry.ransomValue))),
+    })
+  }
+  const lordRelations = Object.fromEntries(Object.entries(isRecord(value.lordRelations) ? value.lordRelations : {})
+    .map(([id, score]) => [id, Math.min(100, Math.max(-100, finiteNumber(score, 0)))]))
+  const tournamentLeaderboard = records(value.tournamentLeaderboard).flatMap((entry) =>
+    typeof entry.id === 'string' && typeof entry.name === 'string' ? [{ id: entry.id, name: entry.name, wins: count(entry.wins) }] : [])
+
+  const ownedWorkshops: NonNullable<SaveData['ownedWorkshops']> = []
+  for (const entry of records(value.ownedWorkshops)) {
+    if (typeof entry.id !== 'string' || typeof entry.townId !== 'string' || !cityIds.has(entry.townId)
+      || typeof entry.type !== 'string' || !workshops.some((config) => config.id === entry.type)) continue
+    ownedWorkshops.push({ id: entry.id, townId: entry.townId, type: entry.type, lastDailyProfit: count(entry.lastDailyProfit) })
+  }
+  const playerCaravans: PlayerCaravan[] = []
+  for (const caravan of records(value.playerCaravans)) {
+    const origin = settlementsJson.find((town) => town.id === caravan.originId && town.settlementType === 'town')
+    if (!origin || typeof caravan.id !== 'string' || typeof caravan.leaderName !== 'string' || !count(caravan.guards)
+      || typeof caravan.destinationId !== 'string' || !cityIds.has(caravan.destinationId)) continue
+    const cargo = caravan.cargo
+    playerCaravans.push({
+      id: caravan.id, name: `${caravan.leaderName}的商队`, leaderName: caravan.leaderName, guards: count(caravan.guards),
+      x: finiteNumber(caravan.x, origin.x), z: finiteNumber(caravan.z, origin.z), originId: origin.id, destinationId: caravan.destinationId,
+      cargo: isRecord(cargo) && typeof cargo.itemId === 'string' && count(cargo.quantity)
+        && itemsJson.some((item) => item.id === cargo.itemId && item.category === 'trade')
+        ? { itemId: cargo.itemId, quantity: count(cargo.quantity), unitCost: count(cargo.unitCost) } : null,
+      lastDailyProfit: count(caravan.lastDailyProfit), totalProfit: count(caravan.totalProfit),
+      pendingProfit: finiteNumber(caravan.pendingProfit, 0), lastTravelDay: count(caravan.lastTravelDay), lastAttackDay: count(caravan.lastAttackDay),
+    })
+  }
+  const caravanReports = Array.isArray(value.caravanReports)
+    ? value.caravanReports.filter((text): text is string => typeof text === 'string').slice(0, 20) : []
+
+  const customWeapons: Record<string, CustomWeapon> = {}
+  for (const [id, weapon] of Object.entries(isRecord(value.customWeapons) ? value.customWeapons : {})) {
+    if (!/^custom_wpn_\d+$/.test(id) || !isRecord(weapon) || typeof weapon.name !== 'string' || !validTemplate(weapon.templateType)) continue
+    const { bladeId, guardId, gripId, pommelId } = weapon
+    if (typeof bladeId !== 'string' || typeof guardId !== 'string' || typeof gripId !== 'string' || typeof pommelId !== 'string') continue
+    customWeapons[id] = {
+      id, name: weapon.name, customName: weapon.name, templateType: weapon.templateType, category: 'weapon',
+      weaponType: weapon.templateType === 'polearm' ? 'spear' : 'dao', atk: count(weapon.atk), basePrice: count(weapon.basePrice),
+      description: typeof weapon.description === 'string' ? weapon.description : '',
+      bladeId, guardId, gripId, pommelId, sizeScale: finiteNumber(weapon.sizeScale, 1),
+    }
+  }
+  const unlockedSmithingParts = Array.isArray(value.unlockedSmithingParts)
+    ? value.unlockedSmithingParts.filter((id): id is string => smithing.parts.some((part) => part.id === id)) : []
+  const smithingOrders: Record<string, SmithingOrder[]> = {}
+  for (const [townId, orders] of Object.entries(isRecord(value.smithingOrders) ? value.smithingOrders : {})) {
+    if (!cityIds.has(townId)) continue
+    smithingOrders[townId] = []
+    for (const order of records(orders)) {
+      if (typeof order.id !== 'string' || !validTemplate(order.templateType)) continue
+      smithingOrders[townId].push({ id: order.id, templateType: order.templateType, completed: order.completed === true,
+        minAttack: count(order.minAttack), rewardGold: count(order.rewardGold), rewardRenown: count(order.rewardRenown), expiresDay: count(order.expiresDay) })
+    }
+  }
+  return {
+    prisoners, capturedLords, executedLordIds, honor: finiteNumber(value.honor, 0), lordRelations,
+    // 旧档尚未记录释放领主得到的魅力历练。
+    charmXp: count(value.charmXp),
+    tournamentState: normalizeTournament(value.tournamentState), tournamentLeaderboard,
+    ownedWorkshops, playerCaravans, caravanReports, customWeapons, smithingOrders, unlockedSmithingParts,
+    smithingStamina: Math.min(100, Math.max(0, finiteNumber(value.smithingStamina, 100))),
+  }
+}
+
 function normalizeSaveData(value: unknown): SaveData | null {
   if (!isRecord(value)) return null
   const hero = normalizeHero(value.hero)
@@ -234,10 +360,11 @@ function normalizeSaveData(value: unknown): SaveData | null {
           ? state.ownerFactionId as WorldFactionId : town.ownerFactionId as WorldFactionId,
       raidedUntilDay: Math.max(0, Math.floor(finiteNumber(state.raidedUntilDay, 0))),
       lastVillagerDay: Math.max(0, Math.floor(finiteNumber(state.lastVillagerDay, 0))),
+      hasTournament: typeof state.hasTournament === 'boolean' ? state.hasTournament : undefined,
       marketStock: isRecord(state.marketStock)
         ? Object.fromEntries(Object.entries(state.marketStock)
           .filter(([, quantity]) => typeof quantity === 'number' && Number.isFinite(quantity))
-          .map(([itemId, quantity]) => [itemId, quantity as number]))
+          .map(([itemId, quantity]) => [itemId, Math.max(0, Math.floor(quantity as number))]))
         : {},
       recruitStock: isRecord(state.recruitStock)
         ? Object.fromEntries(Object.entries(state.recruitStock).map(([troopId, count]) => [
@@ -315,7 +442,8 @@ function normalizeSaveData(value: unknown): SaveData | null {
   }
 
   return {
-    version: '2.1.0',
+    version: saveVersion,
+    ...normalizeCampaignSystems(value),
     mapVersion: typeof value.mapVersion === 'string' ? value.mapVersion : '',
     timestamp: Math.max(0, Math.floor(finiteNumber(value.timestamp, Date.now()))),
     day: Math.max(1, Math.floor(finiteNumber(value.day, 1))),
@@ -345,13 +473,13 @@ function normalizeSaveData(value: unknown): SaveData | null {
   }
 }
 
-function cloneHero(hero: HeroState): HeroState {
+function cloneHero(hero: HeroState): EquippedHeroState {
   return {
     ...hero,
     banner: { ...hero.banner },
     lifeBackgroundIds: [...(hero.lifeBackgroundIds ?? [])],
     stats: { ...hero.stats },
-    equipment: { ...hero.equipment },
+    equipment: { offhandShieldId: null, polearmWeaponId: null, ...hero.equipment },
   }
 }
 
@@ -367,9 +495,9 @@ export const useSaveStore = defineStore('save', () => {
   const world = useWorldStore()
   const storageVersion = ref(0)
 
-  function collectCurrentSaveData(): SaveData {
+  function collectCurrentSaveData(): SaveData & { charmXp: number } {
     return {
-      version: '2.1.0',
+      version: saveVersion,
       mapVersion: world.worldConfig.mapVersion,
       timestamp: Date.now(),
       day: game.day,
@@ -384,6 +512,25 @@ export const useSaveStore = defineStore('save', () => {
       playerMapPos: { ...game.playerMapPos },
       battlesWon: game.battlesWon,
       renown: game.renown,
+      // 深拷贝嵌套的赛程、订单和商队货物，存档快照不再跟随运行时变化。
+      prisoners: game.prisoners.map((entry) => ({ ...entry })),
+      capturedLords: game.capturedLords.map((entry) => ({ ...entry })),
+      executedLordIds: [...world.executedLordIds],
+      honor: game.honor,
+      charmXp: game.charmXp,
+      lordRelations: { ...game.lordRelations },
+      tournamentState: game.tournamentState ? {
+        ...game.tournamentState,
+        rounds: game.tournamentState.rounds.map((round) => ({ ...round, opponents: [...round.opponents] })),
+      } : null,
+      tournamentLeaderboard: game.tournamentLeaderboard.map((entry) => ({ ...entry })),
+      ownedWorkshops: game.ownedWorkshops.map((entry) => ({ ...entry })),
+      playerCaravans: world.playerCaravans.map((entry) => ({ ...entry, cargo: entry.cargo ? { ...entry.cargo } : null })),
+      caravanReports: [...world.caravanReports],
+      smithingStamina: game.smithingStamina,
+      unlockedSmithingParts: [...game.unlockedSmithingParts],
+      customWeapons: Object.fromEntries(Object.entries(game.customWeapons).map(([id, item]) => [id, { ...item }])),
+      smithingOrders: Object.fromEntries(Object.entries(game.smithingOrders).map(([id, orders]) => [id, orders.map((order) => ({ ...order }))])),
       kingdom: game.kingdom ? {
         ...game.kingdom,
         generals: game.kingdom.generals.map((general) => ({ ...general })),
@@ -404,6 +551,7 @@ export const useSaveStore = defineStore('save', () => {
             raidedUntilDay: state.raidedUntilDay,
             lastVillagerDay: state.lastVillagerDay,
             marketStock: { ...state.marketStock },
+            hasTournament: state.hasTournament,
             recruitStock: { ...state.recruitStock },
           },
         ]),
@@ -481,6 +629,8 @@ export const useSaveStore = defineStore('save', () => {
     game.originSelected = data.hero.originId
     world.hydrateState(data.townStates, data.worldEnemies, data.day)
     world.hydrateSandbox(data)
+    game.restoreProgression(data)
+    game.restoreEconomy(data)
     const heifengState = data.townStates.thorios
     const legacyBossDefeated = world.worldEnemies.some((enemy) => enemy.templateId === 'heifeng_boss' && enemy.defeated)
     if (heifengState?.ownerId === undefined && (data.quests.tutorialStep >= 5 || legacyBossDefeated)) {

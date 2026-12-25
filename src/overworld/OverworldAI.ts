@@ -139,6 +139,7 @@ export class OverworldAI {
     }
     this.updateWorldLords(logicDt)
     this.updateVillagerParties(logicDt)
+    this.updatePlayerCaravans(logicDt)
     this.updateMeshes()
     this.checkEncounters()
   }
@@ -261,20 +262,21 @@ export class OverworldAI {
     }
   }
 
-  // 领主与村民共享轻量棋子，只有邻近且已加载的区块持有模型。
+  // 商队用金色骑乘棋子和家族旗，离开可见范围时只卸载模型。
   private updateSandboxMeshes(): void {
     const current = new Set<string>()
-    for (const entity of [...this.worldStore.worldLords, ...this.worldStore.villagerParties]) {
+    for (const entity of [...this.worldStore.worldLords, ...this.worldStore.villagerParties, ...this.worldStore.playerCaravans]) {
       if (!this.isActive(entity.x, entity.z)) continue
       const isLord = 'troops' in entity
-      const color = factionColors.get(entity.factionId) ?? '#D9A441'
+      const isCaravan = 'guards' in entity
+      const color = isCaravan ? this.gameStore.hero.banner.bgColor : factionColors.get(entity.factionId) ?? '#D9A441'
       current.add(entity.id)
       let mesh = this.sandboxMeshes.get(entity.id)
       if (!mesh) {
         mesh = new THREE.Group()
         mesh.name = entity.id
-        const token = new THREE.Mesh(getLod2Geometry(isLord), getToonMaterial(isLord ? color : '#B69D73'))
-        token.scale.setScalar(isLord ? 1.7 : 1.15)
+        const token = new THREE.Mesh(getLod2Geometry(isLord || isCaravan), getToonMaterial(isCaravan ? '#E8AC35' : isLord ? color : '#B69D73'))
+        token.scale.setScalar(isLord ? 1.7 : isCaravan ? 1.5 : 1.15)
         token.position.y = 0.18
         const pole = new THREE.Mesh(this.poleGeometry, getToonMaterial('#62472E'))
         pole.position.set(0.55, 1.3, 0)
@@ -514,6 +516,46 @@ export class OverworldAI {
         this.worldStore.villagerParties.splice(index, 1)
       }
       this.routes.delete(party.id)
+    }
+  }
+
+  // 商队沿道路寻路，交战后每天最多受袭一次，避免同一伙强盗按帧重复扣人。
+  private updatePlayerCaravans(dt: number): void {
+    const world = this.worldStore
+    const day = world.worldDay
+    for (let index = world.playerCaravans.length - 1; index >= 0; index--) {
+      const caravan = world.playerCaravans[index]!
+      if (!world.isOpenCity(caravan.destinationId) || caravan.destinationId === caravan.originId) {
+        this.routes.delete(caravan.id)
+        if (!this.gameStore.planCaravanRoute(caravan)) continue
+      }
+      const target = world.getTownConfig(caravan.destinationId)!
+      const distance = (entity: { x: number; z: number }) => Math.hypot(entity.x - caravan.x, entity.z - caravan.z)
+      if (caravan.lastAttackDay < day) {
+        const threat = world.worldEnemies.find((enemy) => !enemy.defeated && distance(enemy) < 4.5)
+          ?? world.worldLords.find((lord) => lord.action !== 'resting' && world.isFactionHostile(lord.factionId) && distance(lord) < 4.5)
+        if (threat) {
+          caravan.lastAttackDay = day
+          const power = partyPower(threat.troops)
+          const defense = caravan.guards * (40 + Math.random() * 20)
+          const losses = Math.min(caravan.guards, Math.max(0, Math.ceil((power - defense) / 110)))
+          caravan.guards -= losses
+          const attacker = 'templateId' in threat ? enemyTemplates.find((entry) => entry.id === threat.templateId)?.name ?? '强盗' : threat.name
+          const message = !caravan.guards ? `遭${attacker}重创，商队解散` : losses ? `遭${attacker}袭击，损失${losses}名护卫` : `击退了${attacker}`
+          world.caravanReports.unshift(`第${day}天，${caravan.name}${message}。`)
+          world.caravanReports.splice(20)
+          if (!caravan.guards) {
+            world.playerCaravans.splice(index, 1)
+            this.routes.delete(caravan.id)
+            continue
+          }
+        }
+      }
+      caravan.lastTravelDay = day
+      this.moveEntity(caravan, target.x, target.z, dt * 0.9)
+      if (distance(target) > 3.5) continue
+      this.gameStore.tradeCaravan(caravan)
+      this.routes.delete(caravan.id)
     }
   }
 

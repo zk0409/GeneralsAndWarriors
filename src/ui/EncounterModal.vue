@@ -15,6 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   engage: []
+  sendTroops: []
   retreat: []
 }>()
 
@@ -84,6 +85,8 @@ function retreat(): void {
       </div>
       <footer class="shrink-0">
         <button class="flex-1" @click="retreat">{{ friendly ? '礼貌告辞' : retreatLabel }}</button>
+        <!-- 坐镇同样会宣战，明确提示拜访中立领主的后果。 -->
+        <button class="flex-1" @click="emit('sendTroops')">坐镇指挥{{ friendly ? '（宣战）' : '' }}</button>
         <button class="primary flex-1" @click="engage">{{ friendly ? '强行开战（宣战）' : engageLabel }}</button>
       </footer>
     </section>

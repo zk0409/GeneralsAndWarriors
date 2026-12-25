@@ -160,6 +160,9 @@ export interface BattleKillFeedItem {
 // 双方伤亡、经验奖励、战利品和战斗用时的结算明细。
 export interface BattleResultSummary {
   victory?: boolean
+  // 结算界面可从敌方伤兵中选择收押；显式空数组或空领主表示放弃。
+  capturedPrisoners?: Array<{ troopId: string; count: number }>
+  capturedLordId?: string | null
   player: {
     wounded: number
     killed: number

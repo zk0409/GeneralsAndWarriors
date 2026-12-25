@@ -9,7 +9,7 @@ import type { CultureConfig, LifeBackgroundOption, OriginConfig } from '../types
 import type {
   CharacterCreationPayload,
   HeroOriginId,
-  HeroState,
+  EquippedHeroState,
   KingdomFlagColor,
   KingdomState,
   QuestProgress,
@@ -17,6 +17,7 @@ import type {
 } from '../types/game'
 import { createGameEconomy, type InventoryEntry } from './gameEconomy'
 import { createGameProgression } from './gameProgression'
+import { useWorldStore } from './useWorldStore'
 
 interface TroopConfig {
   id: string
@@ -53,7 +54,7 @@ function getTroop(troopId: string): TroopConfig | undefined {
 }
 
 export const useGameStore = defineStore('game', () => {
-  const hero = ref<HeroState>({
+  const hero = ref<EquippedHeroState>({
     name: '无名将领',
     cultureId: 'empire',
     clanName: '无名家族',
@@ -68,6 +69,8 @@ export const useGameStore = defineStore('game', () => {
     equipment: {
       mainWeaponId: null,
       rangedWeaponId: null,
+      offhandShieldId: null,
+      polearmWeaponId: null,
       armorId: null,
       horseId: null,
     },
@@ -146,53 +149,52 @@ export const useGameStore = defineStore('game', () => {
       stack.wounded -= healed
       stack.count += healed
     }
+    // 俘虏按栈提升顺从度，士气和统御加成在扣粮后计算。
+    const bonus = (morale.value >= 80 ? 4 : 0) + Math.min(10, Math.floor(hero.value.stats.leadership / 2))
+    for (const stack of progression.prisoners.value) {
+      stack.conformity = Math.min(100, stack.conformity + 18 + Math.floor(Math.random() * 11) + bonus)
+    }
+    const world = useWorldStore()
+    const governors = kingdom.value?.generals.filter((general) => general.appointment === 'governor' && general.townId) ?? []
+    world.processDailyKingdomEconomy(governors.map((general) => general.townId!),
+      governors.filter((general) => general.trait === 'strategist').map((general) => general.townId!))
+    world.processSandboxDay(day.value)
+    processDailyBusiness()
+    world.maintainWorldEnemies(day.value)
+    // 驻军军饷从据点金库扣除，帝国文化降低维护负担。
+    for (const state of Object.values(world.townStates)) {
+      if (state.ownerId !== 'player') continue
+      const wage = state.garrison.reduce((sum, stack) => (
+        sum + (getTroop(stack.troopId)?.dailyWage ?? 1) * (stack.count + stack.wounded)
+      ), 0)
+      state.treasury = Math.max(0, state.treasury - Math.ceil(wage * (1 - (culturePassives.value.garrisonWageDiscount ?? 0))))
+    }
   }
 
-  // 跨日后同步城镇兵池与普通敌军刷新，世界商店不反向依赖游戏商店。
+  // 逐日完成一次完整结算，使长时间等待与分日行军结果一致。
   function advanceTime(deltaHours: number): void {
     if (!Number.isFinite(deltaHours) || deltaHours <= 0) return
-    const previousDay = day.value
+    if (economy.smithingStamina.value < 100 && economy.currentTownId.value
+      && useWorldStore().isOpenCity(economy.currentTownId.value)) {
+      economy.smithingStamina.value = Math.min(100, economy.smithingStamina.value + deltaHours * 10)
+    }
     timeOfDay.value += deltaHours
     while (timeOfDay.value >= 24) {
       timeOfDay.value -= 24
       processNewDay()
     }
-    if (day.value !== previousDay) {
-      try {
-        const worldStore = useWorldStore()
-        const governors = kingdom.value?.generals
-          .filter((general) => general.appointment === 'governor' && general.townId) ?? []
-        const governorTownIds = governors.map((general) => general.townId!)
-        const strategistTownIds = governors
-          .filter((general) => general.trait === 'strategist')
-          .map((general) => general.townId!)
-        for (let elapsedDay = previousDay; elapsedDay < day.value; elapsedDay += 1) {
-          worldStore.processDailyKingdomEconomy(governorTownIds, strategistTownIds)
-          worldStore.processSandboxDay(elapsedDay + 1)
-          // 驻军军饷从据点金库扣除，帝国文化降低维护负担。
-          for (const state of Object.values(worldStore.townStates)) {
-            if (state.ownerId !== 'player') continue
-            const wage = state.garrison.reduce((sum, stack) => (
-              sum + (getTroop(stack.troopId)?.dailyWage ?? 1) * (stack.count + stack.wounded)
-            ), 0)
-            state.treasury = Math.max(0, state.treasury - Math.ceil(wage * (1 - (culturePassives.value.garrisonWageDiscount ?? 0))))
-          }
-        }
-        worldStore.refreshTownStates(day.value)
-        worldStore.maintainWorldEnemies(day.value)
-      } catch {
-        // 无 Pinia 容器时仍允许纯逻辑测试推进时间。
-      }
-    }
   }
 
-  const economy = createGameEconomy({
+  const { processDailyBusiness, ...economy } = createGameEconomy({
     hero,
     gold,
     food,
     morale,
     party,
     inventory,
+    playerMapPos,
+    day,
+    renown,
     dailyFoodCost: () => dailyFoodCost.value,
   }, advanceTime, (townId) => useWorldStore().townStates[townId]?.ownerId)
   const progression = createGameProgression({
@@ -205,6 +207,9 @@ export const useGameStore = defineStore('game', () => {
     battlesWon,
     renown,
     lastBountyReward,
+    day,
+    partyCapacity,
+    totalPartySize,
   }, economy.addInventory, () => totalHealthyTroops.value, (enemyTemplateId) => {
     // 惰性查询世界击败记录，避免商店初始化时产生循环依赖。
     return useWorldStore().worldEnemies.some((enemy) => enemy.templateId === enemyTemplateId && enemy.defeated)
@@ -231,6 +236,8 @@ export const useGameStore = defineStore('game', () => {
       equipment: {
         mainWeaponId: origin.equipment.mainWeaponId,
         rangedWeaponId: origin.equipment.rangedWeaponId ?? null,
+        offhandShieldId: null,
+        polearmWeaponId: null,
         armorId: origin.equipment.armorId,
         horseId: origin.equipment.horseId ?? null,
       },
@@ -240,6 +247,10 @@ export const useGameStore = defineStore('game', () => {
     morale.value = 100
     day.value = 1
     timeOfDay.value = 8
+    // 直接选出身与自建角色都重置地图、战俘、产业和锻造档案。
+    useWorldStore().setWorldConfig(useWorldStore().worldConfig)
+    economy.restoreEconomy()
+    progression.restoreProgression()
     party.value = origin.startingParty.map(cloneStack)
     inventory.value = []
     for (const itemId of Object.values(origin.equipment)) {
@@ -264,7 +275,6 @@ export const useGameStore = defineStore('game', () => {
     )) as LifeBackgroundOption[]
     const cleanName = payload.heroName.trim().slice(0, 24) || '无名旅人'
     initFromOrigin('commander', cleanName)
-    useWorldStore().setWorldConfig(useWorldStore().worldConfig)
     const fallbackBanner = {
       bgColor: selectedCulture.primaryColor, sigilColor: selectedCulture.secondaryColor,
       iconId: selectedCulture.bannerIconId,
@@ -280,7 +290,7 @@ export const useGameStore = defineStore('game', () => {
     }
     hero.value.lifeBackgroundIds = selected.map((option) => option.id)
     hero.value.stats = { might: 4, leadership: 4, vitality: 4 }
-    hero.value.equipment = { ...selectedCulture.startingEquipment }
+    hero.value.equipment = { offhandShieldId: null, polearmWeaponId: null, ...selectedCulture.startingEquipment }
     gold.value = selectedCulture.startingGold
     food.value = selectedCulture.startingFood
     party.value = selectedCulture.startingParty.map(cloneStack)
@@ -487,6 +497,7 @@ export const useGameStore = defineStore('game', () => {
     hasUnifiedKingdom,
     initFromOrigin,
     initFromCharacterCreation,
+    processNewDay,
     advanceTime,
     ...economy,
     ...progression,
@@ -502,5 +513,3 @@ export const useGameStore = defineStore('game', () => {
     holdCoronation,
   }
 })
-
-import { useWorldStore } from './useWorldStore'

@@ -4,6 +4,9 @@ import townsJson from '../config/towns.json'
 import itemsJson from '../config/items.json'
 import questsJson from '../config/quests.json'
 import troopsJson from '../config/troops.json'
+import workshops from '../config/workshops.json'
+import smithing from '../config/smithingParts.json'
+import type { ForgeParams, SmithingTemplate } from '../types/game'
 import { audioSynth } from '../engine/AudioSynth'
 import type { BountyTemplate, ItemConfig, TownConfig } from '../types/overworld'
 import { useGameStore } from '../store/useGameStore'
@@ -14,10 +17,12 @@ import type { TroopConfig } from '../types/battle'
 const props = defineProps<{
   modelValue: boolean
   townId: string | null
+  arenaNotice: string
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   wait: []
+  tournament: []
   visitLord: [lordId: string]
   siegeAttack: [townId: string]
   siegeDefense: [townId: string, enemyId: string]
@@ -53,10 +58,11 @@ const tabs = computed(() => {
   if (kind.value === 'village') return isHostile.value || recovery.value ? ['村庄概况'] : ['村庄概况','招募文化新兵','购买乡村特产']
   if (isHostile.value) return ['围城']
   if (kind.value === 'castle') return ['城堡驻军与贵族募兵','领主大厅','城内等待']
-  return ['募兵','集市','酒馆','竞技场','铁匠铺','领主大厅','城内等待','管理']
+  return ['募兵','集市','酒馆','竞技场','铁匠铺','产业','领主大厅','城内等待','管理']
 })
+// 战后优先返回竞技场，重新进城则回到设施首页。
 watch([() => props.modelValue, () => props.townId], () => {
-  activeTab.value = tabs.value[0]!
+  activeTab.value = props.modelValue && props.arenaNotice && tabs.value.includes('竞技场') ? '竞技场' : tabs.value[0]!
   feedback.value = ''
 }, { immediate: true })
 // 劫掠或外交变化时只切走失效页签，保留结算提示。
@@ -65,21 +71,65 @@ watch(tabs, available => {
 })
 const groups = { infantry: '步兵', archer: '远程', cavalry: '骑兵' }
 const troopNames = new Map(troops.map(t => [t.id,t.name]))
+const ransomQuote = computed(() => game.prisoners.reduce((sum, row) => sum + game.prisonerPrice(row.troopId) * row.count, 0))
+// 本城工坊只占两块地，家族总额度与商队额度随声望增长。
+const businessTab = ref('工坊')
+const workshopIndex = new Map(workshops.map(w => [w.id, w]))
+const convertTo = ref<Record<string, string>>({})
+const localWorkshops = computed(() => game.ownedWorkshops.filter(w => w.townId === props.townId).map(w => {
+  const current = workshopIndex.get(w.type)!
+  const conversion = workshopIndex.get(convertTo.value[w.id])
+  return { ...w, current, cost: conversion ? 250 + Math.max(0, conversion.price - current.price) : 0 }
+}))
+const suppliers = computed(() => towns.filter(village => village.boundSettlementId === props.townId && village.production))
+const leader = ref('')
+const guards = ref(15)
+const caravanCost = computed(() => 1500 + (guards.value - 15) * 50)
+// 不填姓名时由商店分配默认领队，护卫费计入首笔启动资金。
+function dispatchCaravan(): void {
+  if (!props.townId || !game.startCaravan(props.townId, leader.value.trim() || undefined, guards.value)) {
+    notify('组建失败，请确认商队名额、资金和可通商城镇')
+    return
+  }
+  leader.value = ''
+  notify('商队已启程，将按各城市价自动选路')
+}
+const tournament = computed(() => game.tournamentState?.townId === props.townId ? game.tournamentState : null)
+const round = computed(() => tournament.value?.status === 'active' ? tournament.value.rounds[tournament.value.round - 1] : null)
+const formats = { melee: '4 人混战', '2v2': '2v2 团队战', '1v1': '1v1 决赛' }
+// 初次查看时生成本届签表；返回本轮或读档后沿用原奖品、对手和押金。
+watch([activeTab, () => props.modelValue, () => townState.value?.hasTournament], () => {
+  if (props.modelValue && activeTab.value === '竞技场' && props.townId && townState.value?.hasTournament
+    && game.tournamentState?.status !== 'active') game.startTournament(props.townId)
+})
 const recruits = computed(() => troops.filter(t => townState.value?.availableRecruits.includes(t.id)
   && (kind.value !== 'village' || (!t.isNoble && t.tier === 1)))
   .map(t => ({ ...t, price: Math.ceil(t.recruitCost * (1 - (t.squadType === 'infantry' ? game.culturePassives.recruitCostDiscount ?? 0 : 0))) }))
   .sort((a,b) => Number(b.isNoble) - Number(a.isNoble)))
-// 村庄的马匹与谷物也是特产；城镇将装备和普通商品分到不同商铺。
+// 村庄只售特产，主城集市同时支持常规货物和军需装备。
+const marketTab = ref<'货物' | '装备'>('货物')
 const goods = computed(() => {
+  const townId = props.townId
+  if (!townId || !townState.value || !['集市','购买乡村特产'].includes(activeTab.value)) return []
   const discount = (game.culturePassives.tradePenaltyReduction ?? 0) * .3
   return items.filter(item => {
     if (!town.value?.shopItemIds?.includes(item.id)) return false
     if (kind.value === 'village') return item.id === product.value?.id || item.id === 'food_ration'
-    return (activeTab.value === '铁匠铺') === ['weapon','armor','horse'].includes(item.category)
-  }).map(item => ({ ...item,
-    buy: Math.round(world.getItemTownPrice(props.townId!, item.id, 'buy') * (1 - discount)),
-    sell: Math.round(world.getItemTownPrice(props.townId!, item.id, 'sell') * (1 + discount)),
-  }))
+    return (marketTab.value === '装备') === ['weapon','armor','horse'].includes(item.category)
+  }).map(item => {
+    const stock = townState.value!.marketStock[item.id] ?? 0
+    const buyInfo = world.getItemPriceInfo(townId, item.id, 'buy')
+    const sellInfo = world.getItemPriceInfo(townId, item.id, 'sell')
+    // 文化折扣与回收价上限沿用商店结算口径，批量交易逐件沿库存曲线变价。
+    const floor = Math.ceil(buyInfo.basePrice * .55)
+    const buy = buyInfo.price && Math.max(floor, Math.round(buyInfo.price * (1 - discount)))
+    const sell = discount ? Math.min(Math.round(sellInfo.price * (1 + discount)), Math.max(floor,
+      Math.round(world.getItemPriceInfo(townId, item.id, 'buy', stock + 1).price * (1 - discount)))) : sellInfo.price
+    return { ...item, stock, buy, sell,
+      buyDelta: Math.round((buy / buyInfo.basePrice - 1) * 100),
+      sellDelta: Math.round((sell / sellInfo.basePrice - 1) * 100),
+    }
+  })
 })
 const activeBounty = computed(() => game.quests.activeBounty)
 const bountyTargetTownName = computed(() => {
@@ -115,24 +165,72 @@ function inventoryCount(itemId: string): number {
   return game.inventory.find((entry) => entry.itemId === itemId)?.quantity ?? 0
 }
 
+// 切换武器类型时按槽位重置为已解锁部件，保留尺寸与铭文。
+const smithTab = ref('精炼')
+const templates: Record<SmithingTemplate, string> = { one_handed: '单手剑', two_handed: '双手刃斧', polearm: '长杆骑枪' }
+const partSlots = [
+  { key: 'bladeId', slot: 'blade', name: '刃' }, { key: 'guardId', slot: 'guard', name: '护手' },
+  { key: 'gripId', slot: 'grip', name: '柄' }, { key: 'pommelId', slot: 'pommel', name: '配重' },
+] as const
+const forge = ref<ForgeParams>({ templateType: 'one_handed', bladeId: '', guardId: '', gripId: '', pommelId: '', sizeScale: 1, customName: '' })
+const availableParts = computed(() => smithing.parts.filter(part => part.templateType === forge.value.templateType && game.unlockedSmithingParts.includes(part.id)))
+watch(availableParts, parts => {
+  for (const { key, slot } of partSlots) {
+    if (!parts.some(part => part.id === forge.value[key])) forge.value[key] = parts.find(part => part.slot === slot)?.id ?? ''
+  }
+}, { immediate: true })
+const preview = computed(() => game.previewCustomWeapon(forge.value))
+// 仅显示背包持有的武器，最后一件在用武器须先卸下。
+const weapons = computed(() => game.inventory.flatMap(entry => {
+  const item = game.getItem(entry.itemId)
+  if (item?.category !== 'weapon') return []
+  const available = entry.quantity - Number(Object.values(game.hero.equipment).includes(item.id))
+  return [{ ...item, available, templateType: game.customWeapons[item.id]?.templateType }]
+}))
+const deliveries = ref<Record<string, string>>({})
+const orders = computed(() => (game.smithingOrders[props.townId ?? ''] ?? []).map(order => ({
+  ...order, eligible: weapons.value.filter(w => w.available > 0 && w.templateType === order.templateType && (w.atk ?? 0) >= order.minAttack),
+})))
+// 熔炼和开炉均有机会解锁部件，比较操作前后数量显示真实解锁结果。
+function workForge(itemId?: string): void {
+  const count = game.unlockedSmithingParts.length
+  const result = itemId ? game.smeltWeapon(itemId) : game.forgeCustomWeapon(forge.value)
+  if (!result) return notify('材料或锻造体力不足')
+  const unlocked = smithing.parts.find(part => part.id === game.unlockedSmithingParts[count])
+  const message = typeof result === 'string' ? `${game.getItem(result)?.name} 已入库` : '熔炼完成，金属已回收'
+  notify(unlocked ? `${message} · 解锁 ${unlocked.name}` : message)
+  if (!itemId) forge.value.customName = ''
+}
+
+// 城镇切换与存档加载后清理旧订单的武器选择和领队草稿。
+watch(() => props.modelValue, open => {
+  if (!open) return
+  deliveries.value = {}
+  convertTo.value = {}
+  leader.value = ''
+  forge.value.customName = ''
+})
+
 function buyTrade(item: ItemConfig, quantity: number): void {
   // 城镇价格由世界商店统一计算，界面只负责传递数量。
   if (!props.townId) return
   const price = world.getItemTownPrice(props.townId, item.id, 'buy')
-  const bought = game.buyItem(item.id, price, quantity)
+  const before = game.gold
+  const bought = game.buyItem(item.id, price, quantity, props.townId)
   audioSynth.playButton()
   if (bought > 0) audioSynth.playCoin()
-  notify(bought > 0 ? `买入${item.name} ×${bought}` : '第纳尔不足')
+  notify(bought > 0 ? `买入${item.name} ×${bought} · 支付 ${before - game.gold} 第纳尔` : '库存或第纳尔不足')
 }
 
 function sellTrade(item: ItemConfig, quantity: number): void {
   // 交易货物可按单件或背包持有量批量出售。
   if (!props.townId) return
   const price = world.getItemTownPrice(props.townId, item.id, 'sell')
-  const sold = game.sellItem(item.id, price, quantity)
+  const before = game.gold
+  const sold = game.sellItem(item.id, price, quantity, props.townId)
   audioSynth.playButton()
   if (sold > 0) audioSynth.playCoin()
-  notify(sold > 0 ? `卖出${item.name} ×${sold}` : '背包中没有可卖货物')
+  notify(sold > 0 ? `卖出${item.name} ×${sold} · 收入 ${game.gold - before} 第纳尔` : '背包中没有可卖货物')
 }
 
 function sellAllLoot(): void {
@@ -225,11 +323,21 @@ function raid(): void {
         <span class="truncate text-xs">{{ game.gold }} 第纳尔　粮草 {{ game.food }}　部队 {{ game.totalPartySize }}/{{ game.partyCapacity }}</span>
         <button aria-label="离开据点" @click="close">×</button>
       </header>
-      <!-- 横屏下八座设施排成一行，切换页签时仅重置正文卷轴。 -->
+      <!-- 主设施与锻造工具栏固定，切换页签只重置正文卷轴。 -->
       <nav v-if="tabs.length > 1" class="flex shrink-0 gap-1 px-2 pt-2">
         <button v-for="tab in tabs" :key="tab" class="flex-1 text-[13px]" :aria-pressed="activeTab === tab" @click="activeTab = tab">{{ tab }}</button>
       </nav>
-      <div :key="activeTab" class="scroll-body min-h-0 flex-1 space-y-2 overflow-y-auto">
+      <div v-if="activeTab === '铁匠铺'" class="shrink-0 px-2 pt-1 text-xs">
+        <div class="flex items-center justify-between gap-1 bg-[#49331d12] px-2 py-1 tabular-nums">
+          <b>锻造体力 {{ Math.floor(game.smithingStamina) }}/100</b>
+          <div class="h-2 max-w-32 flex-1 bg-[#96703e44]"><div class="h-full bg-[#305748]" :style="{ width: `${game.smithingStamina}%` }" /></div>
+          <span v-for="id in ['hardwood','charcoal','iron','pig_iron','steel','calradian_steel']" :key="id">{{ id === 'calradian_steel' ? '优质钢' : game.getItem(id)?.name }} {{ inventoryCount(id) }}</span>
+        </div>
+        <nav class="flex gap-1 pt-1">
+          <button v-for="tab in ['精炼','熔炼','自由锻造','锻造订单']" :key="tab" class="flex-1" :aria-pressed="smithTab === tab" @click="smithTab = tab">{{ tab }}</button>
+        </nav>
+      </div>
+      <div :key="activeTab + smithTab" class="scroll-body min-h-0 flex-1 space-y-2 overflow-y-auto">
         <article v-if="activeTab === '围城'" class="ledger space-y-2">
           <h3 class="text-lg font-bold text-[#8f3024]">围城 · {{ town.name }}</h3>
           <p>{{ ownerName }} 的守军已关闭城门。城防兵力约 {{ hostileDefenderCount }} 人，攻克后可接管据点。</p>
@@ -257,32 +365,151 @@ function raid(): void {
             <p v-if="!recruits.length">本地兵源已尽，稍后再访。</p>
           </div>
         </template>
-        <template v-else-if="['集市','购买乡村特产','铁匠铺'].includes(activeTab)">
-          <div v-if="activeTab === '集市'" class="grid grid-cols-2 gap-2">
+        <template v-else-if="['集市','购买乡村特产'].includes(activeTab)">
+          <div v-if="activeTab === '集市'" class="grid grid-cols-4 gap-1 text-xs">
+            <button v-for="tab in ['货物','装备'] as const" :key="tab" :aria-pressed="marketTab === tab" @click="marketTab = tab">{{ tab }}</button>
             <button @click="sellAllLoot">出售全部战利品</button><button @click="refillFood">补足 7 日粮草</button>
           </div>
-          <p v-if="activeTab === '铁匠铺'" class="text-xs">武器 · 甲胄 · 军马　购入后可在部队中穿戴。锻造炉尚未开放，铁匠正在筹备粗铁与硬木。</p>
+          <p class="text-xs">相对大陆均价 · 绿色有利，红色不利 · 批量交易按库存逐件计价</p>
           <div class="grid gap-2 sm:grid-cols-2">
             <article v-for="item in goods" :key="item.id" class="ledger space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <b>{{ item.name }}{{ item.id === product?.id ? ' · 本村特产' : '' }}</b>
                   <p class="text-xs">{{ item.description }}</p>
-                  <small v-if="item.category === 'trade'">持有 {{ inventoryCount(item.id) }} · 售价 {{ item.sell }} 第纳尔</small>
+                  <small>库存 {{ item.stock }} · 持有 {{ item.category === 'food' ? game.food : inventoryCount(item.id) }} · 均价 {{ item.basePrice }}</small>
                 </div>
-                <button class="primary shrink-0 px-2 text-xs" :disabled="!item.buy || game.gold < item.buy" @click="buyTrade(item,1)">买入 1<br />{{ item.buy }} 第纳尔</button>
+                <button class="primary shrink-0 px-2 text-xs" :disabled="!item.stock || !item.buy || game.gold < item.buy" @click="buyTrade(item,1)">买入 1<br />{{ item.buy }} 第纳尔</button>
+              </div>
+              <div class="flex flex-wrap gap-2 text-xs font-bold tabular-nums">
+                <span :class="item.buyDelta < 0 ? 'text-[#156044]' : item.buyDelta > 0 ? 'text-[#a02a1c]' : ''">买 {{ item.buy }} · {{ item.buyDelta < 0 ? '折 ' : item.buyDelta > 0 ? '溢 +' : '平价' }}{{ item.buyDelta ? `${item.buyDelta}%` : '' }}</span>
+                <span v-if="item.category !== 'food'" :class="item.sellDelta > 0 ? 'text-[#156044]' : item.sellDelta < 0 ? 'text-[#a02a1c]' : ''">卖 {{ item.sell }} · {{ item.sellDelta > 0 ? '高价 +' : item.sellDelta < 0 ? '低价 ' : '平价' }}{{ item.sellDelta ? `${item.sellDelta}%` : '' }}</span>
               </div>
               <div v-if="item.category === 'trade' || item.category === 'food'" class="flex gap-1 text-xs">
-                <button class="flex-1" :disabled="game.gold < item.buy * 5" @click="buyTrade(item,5)">买入 5</button>
+                <button class="flex-1" :disabled="!item.stock || game.gold < item.buy" @click="buyTrade(item,5)">买入至多 5</button>
                 <template v-if="item.category === 'trade'">
                   <button class="flex-1" :disabled="!inventoryCount(item.id)" @click="sellTrade(item,1)">卖出 1</button>
                   <button class="flex-1" :disabled="!inventoryCount(item.id)" @click="sellTrade(item,inventoryCount(item.id))">卖全部</button>
                 </template>
               </div>
+              <button v-else-if="inventoryCount(item.id)" class="w-full text-xs" :disabled="inventoryCount(item.id) === 1 && Object.values(game.hero.equipment).includes(item.id)" @click="sellTrade(item,1)">卖出 1 件闲置装备</button>
             </article>
           </div>
         </template>
+        <!-- 炉台只提交配方与所选部件，实际消耗和成品由商店统一计算。 -->
+        <template v-else-if="activeTab === '铁匠铺'">
+          <div v-if="smithTab === '精炼'" class="grid gap-2 text-xs sm:grid-cols-2">
+            <article v-for="recipe in smithing.recipes" :key="recipe.id" class="ledger flex items-center justify-between gap-1">
+              <div>
+                <b>{{ recipe.inputs.map(i => `${game.getItem(i.itemId)?.name} ×${i.quantity}`).join(' + ') }}</b>
+                <p>→ {{ game.getItem(recipe.output.itemId)?.name }} ×{{ recipe.output.quantity }} · 体力 {{ recipe.stamina }}</p>
+              </div>
+              <button class="px-2" :disabled="game.smithingStamina < recipe.stamina || recipe.inputs.some(i => inventoryCount(i.itemId) < i.quantity)"
+                @click="notify(game.refineMaterial(recipe.id) ? `精炼完成 · ${game.getItem(recipe.output.itemId)?.name}` : '材料或体力不足')">精炼</button>
+            </article>
+          </div>
+          <div v-else-if="smithTab === '熔炼'" class="grid gap-2 text-xs sm:grid-cols-2">
+            <article v-for="weapon in weapons" :key="weapon.id" class="ledger flex items-center justify-between gap-2">
+              <div class="min-w-0 break-all">
+                <b>{{ weapon.name }} · {{ weapon.available ? `可熔 ${weapon.available}` : '请先卸下' }}</b>
+                <p>木炭 ×1 · 体力 15 → {{ (weapon.atk ?? 0) >= 40 ? '优质钢' : (weapon.atk ?? 0) >= 26 ? '精钢' : (weapon.atk ?? 0) >= 18 ? '生铁' : '粗铁' }} ×1</p>
+              </div>
+              <button class="shrink-0 px-2" :disabled="!weapon.available || game.smithingStamina < 15 || !inventoryCount('charcoal')" @click="workForge(weapon.id)">熔炼</button>
+            </article>
+            <p v-if="!weapons.length">背包中没有可熔炼的武器。</p>
+          </div>
+          <div v-else-if="smithTab === '自由锻造'" class="space-y-1 text-xs">
+            <div class="grid grid-cols-3 gap-1">
+              <label class="flex items-center gap-1">类型
+                <select v-model="forge.templateType" class="min-w-0 flex-1"><option v-for="(name,id) in templates" :key="id" :value="id">{{ name }}</option></select>
+              </label>
+              <label v-for="part in partSlots" :key="part.slot" class="flex items-center gap-1">{{ part.name }}
+                <select v-model="forge[part.key]" class="min-w-0 flex-1">
+                  <option v-for="piece in availableParts.filter(p => p.slot === part.slot)" :key="piece.id" :value="piece.id">{{ piece.name }} · 攻 +{{ piece.attack }}</option>
+                </select>
+              </label>
+              <label class="flex items-center gap-1">尺寸 {{ Math.round(forge.sizeScale * 100) }}%
+                <input v-model.number="forge.sizeScale" class="min-w-0 flex-1" type="range" min="0.8" max="1.2" step="0.01" />
+              </label>
+            </div>
+            <div v-if="preview" class="flex flex-wrap items-center gap-2">
+              <input v-model="forge.customName" maxlength="24" placeholder="为武器命名（可选）" aria-label="自定义武器名称" class="w-40" />
+              <b>攻击 +{{ preview.atk }} · 体力 {{ preview.stamina }}</b>
+              <span v-for="i in preview.inputs" :key="i.itemId" :class="{ 'text-[#a12119]': inventoryCount(i.itemId) < i.quantity }">{{ game.getItem(i.itemId)?.name }} ×{{ i.quantity }}</span>
+              <button class="primary ml-auto px-3" :disabled="game.smithingStamina < preview.stamina || preview.inputs.some(i => inventoryCount(i.itemId) < i.quantity)" @click="workForge()">开炉锻造</button>
+            </div>
+          </div>
+          <!-- 订单只接收本家族打造、类型与攻击达标的闲置兵器。 -->
+          <div v-else class="space-y-2 text-xs">
+            <article v-for="order in orders" :key="order.id" class="ledger flex flex-wrap items-center gap-2">
+              <div class="flex-1">
+                <b>自铸{{ templates[order.templateType] }} · 攻击 ≥ {{ order.minAttack }}</b>
+                <p>赏金 {{ order.rewardGold }} · 声望 +{{ order.rewardRenown }} · 第 {{ order.expiresDay }} 日截止</p>
+              </div>
+              <b v-if="order.completed" class="text-[#305748]">✓ 已交付</b>
+              <template v-else>
+                <select v-model="deliveries[order.id]" class="w-56" aria-label="选择交付武器" :disabled="!order.eligible.length">
+                  <option :value="undefined">{{ order.eligible.length ? '选择背包武器' : '没有达标的闲置自铸武器' }}</option>
+                  <option v-for="w in order.eligible" :key="w.id" :value="w.id">{{ w.name }} · 攻击 {{ w.atk }}</option>
+                </select>
+                <button class="primary px-3" :disabled="!order.eligible.some(w => w.id === deliveries[order.id])" @click="notify(game.fulfillSmithingOrder(town.id,order.id,deliveries[order.id]) ? `已交付 · 第纳尔 +${order.rewardGold} · 声望 +${order.rewardRenown}` : '交付未完成，请核对武器与期限')">交付订单</button>
+              </template>
+            </article>
+            <p v-if="!orders.length">今日没有待接委托</p>
+          </div>
+        </template>
+        <!-- 原料库存来自城镇市场，村庄供给状态与每日工坊结算共用判定。 -->
+        <template v-else-if="activeTab === '产业'">
+          <div class="flex items-center gap-2 text-xs">
+            <button class="flex-1" :aria-pressed="businessTab === '工坊'" @click="businessTab = '工坊'">家族工坊 {{ game.ownedWorkshops.length }}/{{ game.maxWorkshops }}</button>
+            <button class="flex-1" :aria-pressed="businessTab === '商队'" @click="businessTab = '商队'">自动商队 {{ game.playerCaravans.length }}/{{ game.maxCaravans }}</button>
+            <span>家族声望 {{ game.renown }}</span>
+          </div>
+          <template v-if="businessTab === '工坊'">
+            <div class="ledger flex flex-wrap gap-2 text-xs">
+              <b>本城地块 {{ localWorkshops.length }}/2 · 每 50 声望增加一座上限，最多四座</b>
+              <span v-for="village in suppliers" :key="village.id">{{ village.name }} · {{ game.getItem(village.production!.itemId)?.name }} · {{ world.townStates[village.id]?.raidedUntilDay > game.day ? '遭劫' : world.townStates[village.id]?.ownerFactionId !== townState.ownerFactionId ? '断供' : '正常供货' }}</span>
+            </div>
+            <article v-for="lot in localWorkshops" :key="lot.id" class="ledger flex flex-wrap items-center gap-2 text-xs">
+              <b class="flex-1">{{ lot.current.name }} · 昨日净利 +{{ lot.lastDailyProfit }}</b>
+              <select v-model="convertTo[lot.id]" aria-label="改建工坊类型">
+                <option :value="undefined">选择改建类型</option>
+                <option v-for="w in workshops.filter(w => w.id !== lot.type)" :key="w.id" :value="w.id">{{ w.name }}</option>
+              </select>
+              <button class="px-2" :disabled="!lot.cost || game.gold < lot.cost" @click="notify(game.convertWorkshop(lot.id,convertTo[lot.id]) ? '改建完成' : '无法改建'); delete convertTo[lot.id]">改建 {{ lot.cost || '—' }}</button>
+              <button class="px-2" @click="notify(game.sellWorkshop(lot.id) ? '工坊已出售' : '无法出售'); delete convertTo[lot.id]">出售 +{{ Math.floor(lot.current.price * .7) }}</button>
+            </article>
+            <div class="grid gap-2 text-xs sm:grid-cols-2">
+              <article v-for="w in workshops" :key="w.id" class="ledger flex items-center gap-2">
+                <div class="flex-1">
+                  <b>{{ w.name }} → {{ game.getItem(w.output)?.name }}</b>
+                  <p v-for="material in w.inputs" :key="material">{{ game.getItem(material)?.name }} · 库存 {{ townState.marketStock[material] ?? 0 }} · {{ world.getMarketConditions(town.id, material).supplied ? '村庄直供' : '市场采购' }}</p>
+                </div>
+                <button class="primary px-2" :disabled="game.gold < w.price || localWorkshops.length >= 2 || game.ownedWorkshops.length >= game.maxWorkshops" @click="notify(game.buyWorkshop(town.id,w.id) ? `已购入${w.name}` : '无法购买工坊')">购买 {{ w.price }}</button>
+              </article>
+            </div>
+            <p v-for="lot in game.ownedWorkshops.filter(w => w.townId !== townId)" :key="lot.id" class="text-xs">{{ world.getTownConfig(lot.townId)?.name }} · {{ workshopIndex.get(lot.type)?.name }} · 昨日净利 +{{ lot.lastDailyProfit }}</p>
+          </template>
+          <template v-else>
+            <div class="ledger flex flex-wrap items-center gap-2 text-xs">
+              <label>领队 <input v-model="leader" class="w-36" placeholder="自动指派" maxlength="18" /></label>
+              <label>护卫 <select v-model="guards"><option v-for="n in [15,20,25,30]" :key="n" :value="n">{{ n }} 人</option></select></label>
+              <button class="primary flex-1 px-2" :disabled="game.gold < caravanCost || game.playerCaravans.length >= game.maxCaravans" @click="dispatchCaravan">组建自动商队 · {{ caravanCost }} 第纳尔</button>
+              <p class="w-full">每 75 声望增加一支名额，最多三支。每日净利润自动汇入家族金库。</p>
+            </div>
+            <article v-for="team in game.playerCaravans" :key="team.id" class="ledger text-xs">
+              <b>{{ team.name }} · {{ world.getTownConfig(team.originId)?.name }} → {{ world.getTownConfig(team.destinationId)?.name }} · 护卫 {{ team.guards }} 人</b>
+              <p>{{ team.cargo ? `${game.getItem(team.cargo.itemId)?.name} ×${team.cargo.quantity} · 进价 ${team.cargo.unitCost}` : '空车调度' }}　昨日汇入 +{{ team.lastDailyProfit }} · 累计 +{{ team.totalProfit }} 第纳尔</p>
+            </article>
+            <p v-for="(report,i) in game.caravanReports" :key="i" class="text-xs text-[#8d3026]">{{ report }}</p>
+          </template>
+        </template>
         <template v-else-if="activeTab === '酒馆'">
+          <!-- 经纪人不收购领主，敌将单独在军帐处置。 -->
+          <article class="ledger flex items-center justify-between gap-2">
+            <div><b>赎金经纪人</b><p class="text-xs">随队战俘 {{ game.prisonerCount }} 人 · 总报价 {{ ransomQuote }} 第纳尔</p></div>
+            <button class="primary px-3 text-xs" :disabled="!game.prisonerCount" @click="notify(`已出售全部战俘，获得 ${game.ransomAllPrisoners(town.id)} 第纳尔`)">出售全部战俘</button>
+          </article>
           <article class="ledger flex items-center justify-between gap-2">
             <div><b>酒馆休整</b><p class="text-xs">气血 {{ game.hero.hp }}/{{ game.hero.maxHp }} · 伤兵 {{ game.totalWoundedTroops }} · 休整后恢复气血、伤兵与士气</p></div>
             <button class="px-3 text-xs" :disabled="game.gold < 20" @click="rest">休整 {{ town.innHealHours || 8 }} 小时 · 20 第纳尔</button>
@@ -302,11 +529,40 @@ function raid(): void {
             </article>
           </div>
         </template>
-        <article v-else-if="activeTab === '竞技场'" class="ledger space-y-2">
-          <h3 class="font-bold">竞技场 · 演武历练</h3>
-          <p>跟随教官训练四小时，获得 25 经验和 12 第纳尔。当前等级 {{ game.hero.level }} · 经验 {{ game.hero.xp }}</p>
-          <p class="text-xs">比武预告 · 六国骑士将齐聚城中，正式比武尚未开放报名。</p>
-        </article>
+        <template v-else-if="activeTab === '竞技场'">
+          <!-- 赛果来自战役商店，返城时直接显示下一轮赔率或最终奖金。 -->
+          <p v-if="arenaNotice" role="status" class="gilt-bar p-2 text-center font-bold">{{ arenaNotice }}</p>
+          <div class="grid items-start gap-2 text-xs sm:grid-cols-[minmax(0,1fr)_13rem]">
+            <div class="space-y-2">
+              <article v-if="tournament && round" class="ledger space-y-2">
+                <h3 class="font-bold text-[#8d3026]">🏆 比武大会正在举行 · 冠军奖品 {{ game.getItem(tournament.prizeItemId)?.name }} + {{ tournament.prizeGold }} 第纳尔</h3>
+                <ol class="grid grid-cols-3 gap-1">
+                  <li v-for="(match,i) in tournament.rounds" :key="match.format" class="border border-[#96703e66] p-1.5" :class="i+1 === tournament.round ? 'bg-[#305748] text-[#fff6de]' : 'bg-[#fff8e380]'">
+                    <b>{{ i < tournament.round-1 ? '✓' : `第 ${i+1} 轮` }} · {{ formats[match.format] }}</b>
+                    <p v-if="match.ally">队友：{{ match.ally }}</p>
+                    <p>{{ match.opponents.join('、') }}</p>
+                  </li>
+                </ol>
+                <p>本轮 {{ game.getItem(round.weaponId)?.name }} · 赔率 ×{{ round.odds }} · 已押 {{ round.bet }}/200 · 夺冠兑现累计彩金 {{ tournament.pendingPayout }}</p>
+                <div class="flex items-center gap-1"><b class="mr-1">押注自己获胜</b>
+                  <button v-for="bet in [10,50,100,200]" :key="bet" class="flex-1" :disabled="game.gold < bet || round.bet + bet > 200" @click="game.placeTournamentBet(bet)">+{{ bet }}</button>
+                </div>
+              </article>
+              <article v-else-if="game.tournamentState?.status === 'active'" class="ledger space-y-2">
+                <p>正在参加{{ world.getTownConfig(game.tournamentState.townId)?.name }}的比武，请回该城继续。弃赛会失去押金与累计彩金。</p>
+                <button class="px-3" @click="game.resolveTournamentRound(false); activeTab = '募兵'">放弃该届比武</button>
+              </article>
+              <p v-else class="ledger">本城暂无比武大会，可在舆图上寻找标有奖杯的城镇。</p>
+              <p>日常演武 · 训练四小时，获得 25 经验和 12 第纳尔。</p>
+            </div>
+            <aside class="ledger">
+              <h3 class="mb-1 font-bold text-[#8d3026]">全大陆竞技场冠军榜</h3>
+              <p v-for="(rank,i) in game.tournamentLeaderboard" :key="rank.id" class="flex gap-1 leading-5" :class="{ 'font-bold text-[#8d3026]': rank.id === 'player' }">
+                <span>{{ i+1 }}.</span><span class="min-w-0 flex-1 truncate">{{ rank.id === 'player' ? `你 · ${game.hero.name}` : rank.name }}</span><b>{{ rank.wins }} 冠</b>
+              </p>
+            </aside>
+          </div>
+        </template>
         <template v-else-if="activeTab === '领主大厅'">
           <h3 class="font-bold">城主 · {{ lordName }}　<span class="text-xs">{{ ownerName }} · 繁荣度 {{ townState.prosperity }}</span></h3>
           <article v-for="lord in visitingLords" :key="lord.id" class="ledger flex items-center justify-between gap-2">
@@ -334,11 +590,14 @@ function raid(): void {
         </article>
       </div>
       <footer class="shrink-0">
-        <span class="min-w-0 flex-1 truncate text-xs" role="status">{{ feedback || (threateningEnemy ? '敌军正逼近据点' : `第 ${game.day} 日 · ${town.name}`) }}</span>
+        <span class="min-w-0 flex-1 text-xs break-all" role="status">{{ feedback || (activeTab === '铁匠铺' ? '城内等待每小时恢复 10 体力，客栈休息回满。熔炼可解锁部件。' : threateningEnemy ? '敌军正逼近据点' : `第 ${game.day} 日 · ${town.name}`) }}</span>
         <button v-if="threateningEnemy && kind !== 'village'" class="primary" @click="launchSiegeDefense">据城迎敌</button>
         <button v-if="activeTab === '围城'" class="primary" @click="launchSiegeAttack">率军攻城</button>
         <button v-else-if="kind === 'village' && isHostile && !recovery" class="primary" @click="raid">劫掠村庄</button>
-        <button v-else-if="activeTab === '竞技场'" class="primary" @click="train">开始演武</button>
+        <template v-else-if="activeTab === '竞技场'">
+          <button @click="train">开始演武</button>
+          <button v-if="round" class="primary" @click="emit('tournament')">登场出战本轮</button>
+        </template>
         <button v-else-if="activeTab === '城内等待'" class="primary" @click="close(); emit('wait')">开始等待 · 2×</button>
         <button v-else-if="isPlayerOwned && game.kingdom && (activeTab === '管理' || (kind === 'castle' && activeTab === tabs[0]))" class="primary" @click="game.collectKingdomTaxes(); notify('已征收王国全部税粮')">征收全境税粮</button>
         <button @click="close">离开据点</button>

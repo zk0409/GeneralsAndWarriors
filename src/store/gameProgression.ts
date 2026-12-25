@@ -1,11 +1,12 @@
-import type { Ref } from 'vue'
+import { computed, ref, toRef, type Ref } from 'vue'
 import questsJson from '../config/quests.json'
 import troopsJson from '../config/troops.json'
 import culturesJson from '../config/cultures.json'
 import settlementsJson from '../config/settlements.json'
 import type { CultureConfig } from '../types/overworld'
 import type { BattleResultSummary } from '../types/battle'
-import type { HeroState, QuestProgress, TroopStack } from '../types/game'
+import type { HeroState, PrisonerStack, QuestProgress, SaveData, TournamentRanking, TournamentState, TroopStack } from '../types/game'
+import { useWorldStore } from './useWorldStore'
 import type { BountyTemplate, QuestTemplate } from '../types/overworld'
 
 interface TroopConfig {
@@ -27,6 +28,9 @@ interface ProgressionState {
   battlesWon: Ref<number>
   renown: Ref<number>
   lastBountyReward: Ref<number>
+  day: Ref<number>
+  partyCapacity: Ref<number>
+  totalPartySize: Ref<number>
 }
 
 type TutorialEvent = string | {
@@ -55,6 +59,205 @@ export function createGameProgression(
   hasDefeatedEnemy: (enemyTemplateId: string) => boolean,
 ) {
   const { hero, gold, morale, party, quests, playerMapPos, battlesWon, renown, lastBountyReward } = state
+  const world = useWorldStore()
+  const prisoners = ref<PrisonerStack[]>([])
+  const capturedLords = toRef(world, 'capturedLords')
+  const honor = ref(0)
+  const charmXp = ref(0)
+  const lordRelations = ref<Record<string, number>>({})
+  const prisonerCapacity = computed(() => 10 + Math.floor(state.partyCapacity.value * 0.4))
+  const prisonerCount = computed(() => prisoners.value.reduce((sum, entry) => sum + entry.count, 0))
+  const tournamentState = ref<TournamentState | null>(null)
+  const tournamentLeaderboard = ref<TournamentRanking[]>([])
+
+  // 开局和读档共用初始榜，主角名称取自当前角色，胜场以存档为准。
+  function restoreProgression(data: Partial<SaveData> & { charmXp?: number } = {}): void {
+    prisoners.value = data.prisoners ?? []
+    honor.value = data.honor ?? 0
+    charmXp.value = data.charmXp ?? 0
+    lordRelations.value = data.lordRelations ?? {}
+    tournamentState.value = data.tournamentState ?? null
+    const wins: Record<string, number> = { battania: 9, sturgia: 7, vlandia: 6, khuzait: 6, empire: 5, aserai: 4 }
+    const saved = new Map(data.tournamentLeaderboard?.map((entry) => [entry.id, entry.wins]))
+    tournamentLeaderboard.value = world.factions.map((faction) => {
+      const king = faction.lords.find((lord) => lord.id === faction.kingId)!
+      return { id: king.id, name: king.name, wins: saved.get(king.id) ?? wins[faction.cultureId]! }
+    }).concat({ id: 'player', name: hero.value.name, wins: saved.get('player') ?? 0 }).sort((a, b) => b.wins - a.wins)
+  }
+  restoreProgression()
+
+  // 只收押玩家选中的人数，名单按选择顺序截断，领主使用独立战俘栏。
+  function capturePrisonersFromBattle(troopCaptures: Array<{ troopId: string; count: number }>, capturedLordId?: string | null): number {
+    let remaining = prisonerCapacity.value - prisonerCount.value
+    let accepted = 0
+    for (const entry of troopCaptures) {
+      const count = Math.min(remaining, safeCount(entry.count))
+      if (count <= 0 || !getTroop(entry.troopId)) continue
+      const stack = prisoners.value.find((stack) => stack.troopId === entry.troopId)
+      if (stack) {
+        stack.conformity = Math.floor(stack.conformity * stack.count / (stack.count + count))
+        stack.count += count
+      } else prisoners.value.push({ troopId: entry.troopId, count, conformity: 0 })
+      remaining -= count
+      accepted += count
+    }
+    const lord = world.worldLords.find((lord) => lord.id === capturedLordId)
+    if (lord && !world.executedLordIds.includes(lord.id) && !capturedLords.value.some((entry) => entry.lordId === lord.id)) {
+      const king = world.factions.some((faction) => faction.kingId === lord.id)
+      capturedLords.value.push({
+        lordId: lord.id, name: lord.name, factionId: lord.factionId, clanName: lord.clanName,
+        capturedDay: state.day.value, status: 'party', dungeonTownId: null,
+        ransomValue: king ? 2500 : 800 + Math.floor(Math.random() * 1201),
+      })
+      world.worldLords.splice(world.worldLords.indexOf(lord), 1)
+      if (world.encounterLordId === lord.id) world.encounterLordId = null
+    }
+    return accepted
+  }
+
+  // 容量包含主角与伤员；整批招降失败时不改变两边人数。
+  function recruitPrisoner(troopId: string, count = 1): boolean {
+    const stack = prisoners.value.find((entry) => entry.troopId === troopId)
+    if (!stack || stack.conformity < 100 || !Number.isInteger(count) || count < 1 || stack.count < count
+      || state.totalPartySize.value + count > state.partyCapacity.value) return false
+    stack.count -= count
+    if (!stack.count) prisoners.value.splice(prisoners.value.indexOf(stack), 1)
+    const troops = party.value.find((entry) => entry.troopId === troopId)
+    if (troops) troops.count += count
+    else party.value.push({ troopId, count, wounded: 0, xpPool: 0 })
+    checkTutorialProgress({ type: 'recruit', amount: totalHealthyTroops() })
+    return true
+  }
+
+  // 放行不触发酒馆交易，余下俘虏保留原顺从度。
+  function releasePrisoner(troopId: string, count: number): boolean {
+    const stack = prisoners.value.find(entry => entry.troopId === troopId)
+    if (!stack || !Number.isInteger(count) || count < 1 || count > stack.count) return false
+    stack.count -= count
+    if (!stack.count) prisoners.value.splice(prisoners.value.indexOf(stack), 1)
+    return true
+  }
+
+  // 酒馆报价与实际成交按同一档兵阶计算。
+  function prisonerPrice(troopId: string): number {
+    return [15, 25, 45, 75, 110, 160][(getTroop(troopId)?.tier ?? 1) - 1] ?? 15
+  }
+
+  // 旧调用不传城镇时，按与进城相同的距离判断酒馆是否可用。
+  function ransomPrisoner(troopId: string, count = 1, townId?: string): number {
+    const city = townId ?? settlementsJson.find((town) => town.settlementType === 'town'
+      && Math.hypot(town.x - playerMapPos.value.x, town.z - playerMapPos.value.z) < 4.2)?.id
+    const stack = prisoners.value.find((entry) => entry.troopId === troopId)
+    if (!city || !world.isOpenCity(city) || !stack || !Number.isInteger(count) || count <= 0) return 0
+    const quantity = Math.min(stack.count, count)
+    const income = quantity * prisonerPrice(troopId)
+    gold.value += income
+    stack.count -= quantity
+    if (!stack.count) prisoners.value.splice(prisoners.value.indexOf(stack), 1)
+    return income
+  }
+
+  function ransomAllPrisoners(townId?: string): number {
+    return [...prisoners.value].reduce((sum, stack) => sum + ransomPrisoner(stack.troopId, stack.count, townId), 0)
+  }
+
+  // 处决永久移除领主，其他离队方式才允许恢复地图实体。
+  function disposeCapturedLord(lordId: string, action: 'dungeon' | 'ransom' | 'release' | 'execute', targetTownId?: string): boolean {
+    const entry = capturedLords.value.find((lord) => lord.lordId === lordId)
+    if (!entry) return false
+    if (action === 'dungeon') {
+      const town = targetTownId && world.getTownConfig(targetTownId)
+      if (!town || town.settlementType === 'village' || world.townStates[town.id]?.ownerId !== 'player') return false
+      entry.status = 'dungeon'
+      entry.dungeonTownId = town.id
+      return true
+    }
+    const relations = lordRelations.value
+    if (action === 'execute') {
+      world.executedLordIds.push(lordId)
+      honor.value -= 40
+      // 君主、各家族和个别领主分别记仇，受害者本族惩罚最重。
+      relations[entry.factionId] = Math.max(-100, (relations[entry.factionId] ?? 0) - 35)
+      // 其他王国同样谴责处决，受害国仍保留原来的重罚。
+      for (const country of world.factions) {
+        if (country.id !== entry.factionId) relations[country.id] = Math.max(-100, (relations[country.id] ?? 0) - 10)
+      }
+      const faction = world.factions.find((faction) => faction.id === entry.factionId)
+      for (const relative of [...(faction?.clans ?? []), ...(faction?.lords ?? [])]) {
+        const penalty = ('clanName' in relative ? relative.clanName : relative.name) === entry.clanName ? 45 : 25
+        relations[relative.id] = Math.max(-100, (relations[relative.id] ?? 0) - penalty)
+      }
+    } else if (action === 'release') {
+      honor.value += 10
+      charmXp.value += 10
+      renown.value += 5
+      relations[lordId] = Math.min(100, (relations[lordId] ?? 0) + 18)
+    } else if (action === 'ransom') gold.value += entry.ransomValue
+    else return false
+    capturedLords.value.splice(capturedLords.value.indexOf(entry), 1)
+    if (action !== 'execute') world.recoverLord(lordId)
+    return true
+  }
+
+  // 演武只生成临时参赛者，决赛优先选本城驻留且不在休养的领主。
+  function startTournament(townId: string): boolean {
+    const town = world.getTownConfig(townId)
+    if (!town || !world.isOpenCity(townId) || !world.townStates[townId]?.hasTournament
+      || tournamentState.value?.status === 'active') return false
+    const resident = world.worldLords.find((lord) => lord.action !== 'resting'
+      && lord.factionId === world.townStates[townId]!.ownerFactionId && Math.hypot(lord.x - town.x, lord.z - town.z) < 8)
+    const elite = troopsJson.find((troop) => troop.culture === town.culture && troop.tier === 6)?.name ?? '精锐勇士'
+    const weapons = ['sword_arming', 'axe_battle', 'lance_knight', 'bow_composite']
+    const prizes = ['armor_plate', 'horse_barded', 'crossbow_medieval', 'lance_knight']
+    const draw = (pool: string[]) => pool[Math.floor(Math.random() * pool.length)]!
+    tournamentState.value = {
+      townId, round: 1, status: 'active', prizeItemId: draw(prizes), prizeGold: 500, pendingPayout: 0,
+      rounds: [
+        { format: 'melee', opponents: ['流浪剑客', '城镇卫兵', '雇佣骑手'], ally: null, odds: 2.2, weaponId: draw(weapons), bet: 0 },
+        { format: '2v2', opponents: ['老练斗士', '重装武士'], ally: '游侠', odds: 1.8, weaponId: draw(weapons), bet: 0 },
+        { format: '1v1', opponents: [resident?.name ?? elite], ally: null, odds: 1.5, weaponId: draw(weapons), bet: 0 },
+      ],
+    }
+    return true
+  }
+
+  // 同轮允许追加，累计押金不超过两百。
+  function placeTournamentBet(amount: number): boolean {
+    const match = tournamentState.value
+    if (match?.status !== 'active' || !Number.isInteger(amount) || amount < 1 || amount > gold.value) return false
+    const round = match.rounds[match.round - 1]!
+    if (round.bet + amount > 200) return false
+    round.bet += amount
+    gold.value -= amount
+    return true
+  }
+
+  // 彩金含本金，三轮全胜才兑现；终局状态会阻止重复领取。
+  function resolveTournamentRound(victory: boolean): boolean {
+    const match = tournamentState.value
+    if (match?.status !== 'active') return false
+    const round = match.rounds[match.round - 1]!
+    if (victory) {
+      match.pendingPayout += Math.round(round.bet * round.odds)
+      if (match.round < 3) {
+        match.round++
+        return true
+      }
+      match.status = 'champion'
+      gold.value += match.prizeGold + match.pendingPayout
+      addInventory(match.prizeItemId, 1)
+      renown.value += 20
+      const player = tournamentLeaderboard.value.find((entry) => entry.id === 'player')!
+      player.wins++
+      player.name = hero.value.name
+      tournamentLeaderboard.value.sort((a, b) => b.wins - a.wins)
+    } else {
+      match.status = 'eliminated'
+      match.pendingPayout = 0
+    }
+    world.townStates[match.townId]!.hasTournament = false
+    return true
+  }
 
   // 主角经验达到等级门槛时同步升级、加点并恢复气血。
   function grantHeroXp(xp: number): number {
@@ -220,6 +423,10 @@ export function createGameProgression(
     gold.value += safeCount(result.copperGained)
     for (const loot of result.loot) addInventory(loot.itemId, loot.quantity)
     if (result.victory) {
+      // 旧战报没有收押栏时按敌方伤兵结算，显式留空时尊重玩家的放行选择。
+      const captures = result.capturedPrisoners ?? Object.entries(result.enemy.casualtiesByTroop)
+        .map(([troopId, casualties]) => ({ troopId, count: casualties.wounded }))
+      capturePrisonersFromBattle(captures, result.capturedLordId === undefined ? enemyTemplateId : result.capturedLordId)
       battlesWon.value += 1
       const passive = (culturesJson.cultures as CultureConfig[]).find((culture) => culture.id === hero.value.cultureId)?.passives
       renown.value += Math.round((enemyTemplateId === 'heifeng_boss' ? 25 : 10) * (1 + (passive?.battleRenownBonus ?? 0)))
@@ -282,6 +489,10 @@ export function createGameProgression(
   }
 
   return {
+    prisoners, prisonerCapacity, prisonerCount, capturedLords, honor, charmXp, lordRelations, prisonerPrice, releasePrisoner,
+    capturePrisonersFromBattle, recruitPrisoner, ransomPrisoner, ransomAllPrisoners, disposeCapturedLord,
+    tournamentState, tournamentLeaderboard, startTournament, placeTournamentBet, resolveTournamentRound,
+    restoreProgression,
     grantHeroXp,
     checkTutorialProgress,
     recruitTroop,

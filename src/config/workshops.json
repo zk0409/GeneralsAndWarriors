@@ -1,0 +1,58 @@
+[
+  {
+    "id": "smithy",
+    "name": "铁匠铺",
+    "price": 1650,
+    "inputs": [
+      "iron"
+    ],
+    "output": "sword_arming"
+  },
+  {
+    "id": "brewery",
+    "name": "酒坊",
+    "price": 1200,
+    "inputs": [
+      "grain",
+      "grapes"
+    ],
+    "output": "wine"
+  },
+  {
+    "id": "weavery",
+    "name": "织布厂",
+    "price": 1350,
+    "inputs": [
+      "flax",
+      "wool"
+    ],
+    "output": "cloth"
+  },
+  {
+    "id": "woodworker",
+    "name": "木工坊",
+    "price": 1450,
+    "inputs": [
+      "hardwood"
+    ],
+    "output": "bow_hunter"
+  },
+  {
+    "id": "silversmith",
+    "name": "银匠铺",
+    "price": 1800,
+    "inputs": [
+      "ore"
+    ],
+    "output": "silverware"
+  },
+  {
+    "id": "tannery",
+    "name": "制革厂",
+    "price": 1500,
+    "inputs": [
+      "fur"
+    ],
+    "output": "leather"
+  }
+]

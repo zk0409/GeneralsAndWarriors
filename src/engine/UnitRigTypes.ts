@@ -9,6 +9,8 @@ export interface UnitVisualSpec {
   hasShield: boolean
   mounted: boolean
   isHero: boolean
+  // 演武武器使用木制钝刃和包头枪尖，独立于战役武器的共享几何。
+  training?: boolean
   tier: number
   accentColor?: string
 }

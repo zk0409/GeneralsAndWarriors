@@ -15,6 +15,8 @@ import type { TownConfig } from '../types/overworld'
 
 export interface OverlayTown {
   id: string
+  // 主城正在举办比武时供铭牌显示。
+  hasTournament?: boolean
   name: string
   faction: string
   label: string
@@ -50,6 +52,7 @@ export interface OverworldOverlaySnapshot {
   enemies: OverlayEnemy[]
   lords: OverlayWorldParty[]
   villagers: OverlayWorldParty[]
+  caravans: OverlayWorldParty[]
   worldBounds: { minX: number; maxX: number; minZ: number; maxZ: number }
   chunks: Array<{ id: string; cx: number; cz: number }>
   roads: Array<{ from: string; to: string }>
@@ -78,6 +81,7 @@ export class OverworldScene {
     enemies: [],
     lords: [],
     villagers: [],
+    caravans: [],
     worldBounds: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
     chunks: [],
     roads: [],
@@ -247,6 +251,7 @@ export class OverworldScene {
       output.id = town.id
       output.name = town.name
       output.faction = this.worldStore.townStates[town.id]?.ownerId ?? town.faction
+      output.hasTournament = this.worldStore.townStates[town.id]?.hasTournament ?? false
       output.label = town.tags?.[0] ?? '据点'
       output.x = this.screenPoint.x
       output.y = this.screenPoint.y
@@ -315,7 +320,19 @@ export class OverworldScene {
           && this.screenPoint.y >= 54 && this.screenPoint.y <= aspectHeight - 48,
       })
     }
-    // 三类队伍独立投影，避免领主和村民重复显示为盗匪。
+    // 商队铭牌独立于村民与敌军，人数只显示当前存活的护卫。
+    this.snapshot.caravans.length = 0
+    for (const caravan of this.worldStore.playerCaravans) {
+      if (!this.ai.isSandboxMeshActive(caravan.id)) continue
+      this.project(caravan.x, getWorldHeight(caravan.x, caravan.z) + 2.3, caravan.z, aspectWidth, aspectHeight)
+      this.snapshot.caravans.push({
+        id: caravan.id, name: caravan.name, troopCount: caravan.guards, factionId: 'player',
+        x: this.screenPoint.x, y: this.screenPoint.y, bannerColor: this.gameStore.hero.banner.bgColor,
+        visible: this.screenPoint.z >= 0 && this.screenPoint.z <= 1
+          && this.screenPoint.x >= 44 && this.screenPoint.x <= aspectWidth - 44
+          && this.screenPoint.y >= 54 && this.screenPoint.y <= aspectHeight - 48,
+      })
+    }
     return this.snapshot
   }
 

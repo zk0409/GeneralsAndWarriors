@@ -16,6 +16,8 @@ const equipmentStates = new WeakMap<Lod0UnitRig, UnitEquipmentState>()
 
 // 剑、骑枪与复合弓分别合为单几何，固定金属木材色不随阵营复制。
 function createWeapon(rig: Lod0UnitRig, weapon: WeaponType): MeshRecord[] {
+  // 演武器械只替换刃部与枪头，仍保留与实战一致的持握点和长度。
+  const training = rig.root.userData.training && weapon !== 'bow'
   const wood = new THREE.Color('#70503A')
   const metal = new THREE.Color('#C8D1D7')
   const gold = new THREE.Color('#B99A59')
@@ -24,13 +26,13 @@ function createWeapon(rig: Lod0UnitRig, weapon: WeaponType): MeshRecord[] {
     parts = [
       { geometry: cylinderGeometry(0.027, 0.027, 0.20, 6), position: new THREE.Vector3(0, -0.08, 0), color: wood },
       { geometry: boxGeometry(0.25, 0.045, 0.06), position: new THREE.Vector3(0, 0.04, 0), color: gold },
-      { geometry: boxGeometry(0.065, 0.73, 0.035), position: new THREE.Vector3(0, 0.42, 0), color: metal },
-      { geometry: coneGeometry(0.044, 0.12, 4), position: new THREE.Vector3(0, 0.84, 0), scale: new THREE.Vector3(1, 1, 0.45), color: metal },
+      { geometry: boxGeometry(0.065, 0.73, 0.035), position: new THREE.Vector3(0, 0.42, 0), color: training ? gold : metal },
+      { geometry: training ? cylinderGeometry(0.048, 0.048, 0.12, 6) : coneGeometry(0.044, 0.12, 4), position: new THREE.Vector3(0, 0.84, 0), scale: new THREE.Vector3(1, 1, 0.45), color: metal },
     ]
   } else if (weapon === 'spear') {
     parts = [
       { geometry: cylinderGeometry(0.025, 0.033, 2.0, 6), position: new THREE.Vector3(0, 0.38, 0), color: wood },
-      { geometry: coneGeometry(0.085, 0.32, 5), position: new THREE.Vector3(0, 1.52, 0), color: metal },
+      { geometry: training ? cylinderGeometry(0.09, 0.065, 0.28, 8) : coneGeometry(0.085, 0.32, 5), position: new THREE.Vector3(0, 1.52, 0), color: training ? wood : metal },
       { geometry: boxGeometry(0.10, 0.065, 0.09), position: new THREE.Vector3(0, 1.34, 0), color: gold },
     ]
   } else {
@@ -40,7 +42,7 @@ function createWeapon(rig: Lod0UnitRig, weapon: WeaponType): MeshRecord[] {
       { geometry: cylinderGeometry(0.009, 0.009, 0.80, 4), position: new THREE.Vector3(0, 0.05, 0.06), rotation: new THREE.Euler(Math.PI / 2, 0, 0), color: metal },
     ]
   }
-  const record = addPart(rig.weaponAnchor, composeGeometry(`equipment:weapon:${weapon}`, parts), 0xffffff, rig.meshes, false)
+  const record = addPart(rig.weaponAnchor, composeGeometry(`equipment:weapon:${weapon}${training ? ':training' : ''}`, parts), 0xffffff, rig.meshes, false)
   record.mesh.userData.noOutline = true
   if (weapon === 'bow') {
     // 箭囊跟随躯干，弓与箭囊分属不同关节，换装时一起回收。
@@ -60,7 +62,7 @@ function createWeapon(rig: Lod0UnitRig, weapon: WeaponType): MeshRecord[] {
 // 圆盾与鸢盾各占一批；白色盾面接收实例色，盾脐与饰边并入顶点色。
 function createShield(rig: Lod0UnitRig, state: UnitEquipmentState, outlined: boolean): MeshRecord[] {
   if (!state.hasShield || state.weapon === 'bow') return []
-  const round = state.weapon === 'dao'
+  const round = state.weapon === 'dao' && !rig.root.userData.isHero
   const surface = round
     ? cylinderGeometry(0.285, 0.285, 0.065, 12)
     : cachedGeometry('shield:kite', () => {
@@ -90,11 +92,20 @@ export function initializeUnitEquipment(rig: Lod0UnitRig, weapon: WeaponType, co
   equipmentStates.set(rig, state)
 }
 
-// 热换装同步移除旧索引，避免命中闪白恢复到已经卸载的材质。
-export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType): void {
+// 破盾和收盾必须移除实例源；只修改节点可见性不会让近景合批跳过盾牌。
+export function setUnitShieldVisible(rig: Lod0UnitRig, visible: boolean): void {
   const state = equipmentStates.get(rig)
-  if (!state || state.weapon === weapon) return
-  for (const record of [...state.weaponRecords, ...state.shieldRecords]) {
+  if (!state || state.hasShield === visible) return
+  setUnitWeapon(rig, state.weapon, visible)
+}
+
+// 热换装同步移除旧索引，避免命中闪白恢复到已经卸载的材质。
+export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType, hasShield?: boolean): void {
+  const state = equipmentStates.get(rig)
+  if (!state) return
+  const changeWeapon = state.weapon !== weapon
+  if (!changeWeapon && (hasShield === undefined || state.hasShield === hasShield)) return
+  for (const record of changeWeapon ? [...state.weaponRecords, ...state.shieldRecords] : state.shieldRecords) {
     record.object.removeFromParent()
     const index = rig.meshes.indexOf(record.mesh)
     if (index < 0) continue
@@ -102,9 +113,14 @@ export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType): void {
     rig.originalMaterials.splice(index, 1)
   }
   state.weapon = weapon
-  state.weaponRecords = createWeapon(rig, weapon)
+  state.hasShield = hasShield ?? state.hasShield
+  rig.shieldAnchor.visible = state.hasShield && weapon !== 'bow'
+  if (changeWeapon) {
+    state.weaponRecords = createWeapon(rig, weapon)
+    for (const record of state.weaponRecords) rig.originalMaterials.push(record.mesh.material as THREE.Material)
+  }
   state.shieldRecords = createShield(rig, state, rig.root.userData.outlinesVisible !== false)
-  rig.originalMaterials.push(...[...state.weaponRecords, ...state.shieldRecords].map((record) => record.mesh.material as THREE.Material))
+  for (const record of state.shieldRecords) rig.originalMaterials.push(record.mesh.material as THREE.Material)
   rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
 }
 

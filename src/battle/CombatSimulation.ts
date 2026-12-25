@@ -1,11 +1,11 @@
 import * as THREE from 'three'
-import { createLod0Unit, setUnitMounted, setUnitWeapon, type UnitVisualSpec } from '../engine/ProceduralModels'
+import { createLod0Unit, type UnitVisualSpec } from '../engine/ProceduralModels'
 import type { InputSnapshot } from '../engine/InputManager'
-import type { BattleResultSummary } from '../types/battle'
-import { troopById } from './CombatConfig'
+import { ARENA_RADIUS, troopById } from './CombatConfig'
 import { CombatActions } from './CombatActions'
 import type { CombatUnit } from './CombatTypes'
-import { settleBattle, type SettlementProjection } from './CombatSettlement'
+import { settleBattle, type BattleOutcome, type SettlementProjection } from './CombatSettlement'
+export { simulateSendTroops } from './CombatSettlement'
 
 // 帧推进只调度动作、移动与结算，不再混合英雄输入细节。
 export class CombatSimulation extends CombatActions {
@@ -18,9 +18,20 @@ export class CombatSimulation extends CombatActions {
     this.camera.zoom(input.zoom)
     if (input.pressed.overview) this.camera.toggleOverview()
     if (this.battleEnded) return
+    // 选槽和按钮边沿在顿帧前接收，避免瞬时输入丢失。
+    if (input.weaponSlot !== undefined) this.selectWeaponSlot(input.weaponSlot)
+    else if (input.pressed.weapon) {
+      // 循环切换时跳过未装备的长杆或弓弩，副手通过快捷栏单独选择。
+      const slots = this.hero.weaponSlots
+      this.selectWeaponSlot(this.hero.weapon === 'dao' && slots[2] ? 2 : this.hero.weapon !== 'bow' && slots[3] ? 3 : 0)
+    }
     if (input.pressed.light) this.lightBuffer = 0.22
     if (input.pressed.heavy) this.heavyBuffer = 0.22
+    if ((input.pressed.light || input.pressed.heavy) && input.attackDir) this.nextAttackDir = input.attackDir
     if (input.pressed.block) this.hero.blockAt = input.blockPressedAt
+    if (input.held.block && input.blockDir) this.hero.blockDir = input.blockDir
+    if (this.hero.hitPending && input.attackDir) this.hero.attackDir = input.attackDir
+    this.hero.blocking = input.held.block && this.hero.stagger <= 0 && this.hero.attackTime <= 0 && this.hero.dodgeTime <= 0 && this.hero.stamina > 1
     if (this.hitstop > 0) { this.hitstop = Math.max(0, this.hitstop - dt); return }
     const simulationDelta = dt * this.timeScale
     this.time += simulationDelta
@@ -37,6 +48,7 @@ export class CombatSimulation extends CombatActions {
       unit.comboWindow = Math.max(0, unit.comboWindow - simulationDelta)
       unit.buffTime = Math.max(0, unit.buffTime - simulationDelta)
       unit.chargeContactCooldown = Math.max(0, unit.chargeContactCooldown - simulationDelta)
+      unit.couchedCooldown = Math.max(0, unit.couchedCooldown - simulationDelta)
       unit.dodgeTime = Math.max(0, unit.dodgeTime - simulationDelta)
       unit.stamina = Math.min(100, unit.stamina + simulationDelta * (unit.blocking ? 3 : 15))
       unit.attackTime = Math.max(0, unit.attackTime - simulationDelta)
@@ -49,12 +61,14 @@ export class CombatSimulation extends CombatActions {
         }
       }
       if (unit.stagger > 0) {
+        unit.couchedLance = unit.charging = false
         unit.hitPending = false
         unit.blocking = false
         unit.attackTime = 0
       }
     }
     this.updateHero(simulationDelta, input)
+    this.unitAI.prepareFormations(this.units)
     for (const unit of this.units) {
       if (unit.isHero || unit.hp <= 0) continue
       this.unitAI.update(
@@ -65,7 +79,7 @@ export class CombatSimulation extends CombatActions {
         this.time,
         unit.team === 'ally' ? this.playerMorale : this.enemyMorale,
       )
-      if (this.unitAI.shouldAttack) this.startAttack(unit, unit.weapon === 'bow' ? 'shot' : unit.id % 4 === 0 ? 'heavy' : 'light')
+      if (this.unitAI.shouldAttack) this.startAttack(unit, this.unitAI.shouldShoot ? 'shot' : unit.id % 4 === 0 ? 'heavy' : 'light')
     }
     this.integrateMovement(simulationDelta)
     this.updateArrows(simulationDelta)
@@ -99,7 +113,7 @@ export class CombatSimulation extends CombatActions {
 
   // 按存活兵力、援军战力和士气即时推演剩余战局并输出完整结算。
 
-  simulateRemainingBattle(): BattleResultSummary {
+  simulateRemainingBattle(): BattleOutcome {
     if (this.result) return this.result
     let playerPower = 0
     let enemyPower = 0
@@ -123,7 +137,7 @@ export class CombatSimulation extends CombatActions {
 
   // 撤离按战败结算，并沿用常规败方伤亡推演。
 
-  retreatBattle(): BattleResultSummary {
+  retreatBattle(): BattleOutcome {
     if (this.result) return this.result
     const summary = this.createResult(false, 'deployed')
     this.result = summary
@@ -141,6 +155,37 @@ export class CombatSimulation extends CombatActions {
       unit.gait += Math.hypot(unit.velocity.x, unit.velocity.z) * dt
     }
     this.refreshSpatialGrid()
+    // 枪尖先于马身接敌，只取正前方最近的对手，一次命中后同时锁住普通冲撞。
+    for (const rider of this.units) {
+      rider.couchedLance = rider.hp > 0 && rider.mounted && rider.weapon === 'spear' && rider.couchedCooldown <= 0
+        && rider.speed >= rider.maxSpeed * 0.72 && !rider.blocking && rider.attackTime <= 0 && rider.dodgeTime <= 0
+        && rider.stagger <= 0 && (rider.isHero || rider.charging)
+      if (!rider.couchedLance) continue
+      const sin = Math.sin(rider.facing), cos = Math.cos(rider.facing)
+      const count = this.grid.queryRadius(rider.position.x, rider.position.z, 3.4, this.candidates)
+      let victim: CombatUnit | undefined
+      let nearest = 3.4
+      for (let i = 0; i < count; i++) {
+        const target = this.units[this.candidates[i]!]!
+        if (target.combatSide === rider.combatSide || target.hp <= 0 || target.invincible > 0) continue
+        const dx = target.position.x - rider.position.x, dz = target.position.z - rider.position.z
+        const forward = dx * sin + dz * cos
+        if (forward <= 0 || forward > nearest || Math.abs(dx * cos - dz * sin) > (target.mounted ? 1.05 : 0.8)) continue
+        nearest = forward
+        victim = target
+      }
+      if (!victim) continue
+      const amount = this.calculateDamage(rider, victim, 1, 1, 3.2 + rider.speed / rider.maxSpeed * 0.85, 0.72)
+      this.damage(rider, victim, amount, true, true)
+      this.knockback(rider, victim, 8)
+      rider.couchedLance = false
+      rider.couchedCooldown = 3.5
+      rider.chargeContactCooldown = 0.65
+      if (rider.isHero || victim.isHero) {
+        this.camera.triggerShake(0.42, 0.28)
+        this.announce('架枪冲刺 · 破甲重创！')
+      }
+    }
     for (let first = 0; first < this.units.length; first++) {
       const a = this.units[first]!
       if (a.hp <= 0) continue
@@ -156,12 +201,12 @@ export class CombatSimulation extends CombatActions {
         const radius = (a.mounted ? 0.8 : 0.4) + (b.mounted ? 0.8 : 0.4)
         if (distance >= radius) continue
         // 冲锋伤害先于分离判定，策马突围时跳过身体阻挡。
-        if (a.team !== b.team) {
-          if (a.charging && !b.mounted && a.chargeContactCooldown <= 0) {
+        if (a.combatSide !== b.combatSide) {
+          if (a.charging && !a.couchedLance && !b.mounted && a.chargeContactCooldown <= 0) {
             this.damage(a, b, this.calculateDamage(a, b, 1, 1, 1.45), true, true)
             a.chargeContactCooldown = 0.32
           }
-          if (b.charging && !a.mounted && b.chargeContactCooldown <= 0) {
+          if (b.charging && !b.couchedLance && !a.mounted && b.chargeContactCooldown <= 0) {
             this.damage(b, a, this.calculateDamage(b, a, 1, 1, 1.45), true, true)
             b.chargeContactCooldown = 0.32
           }
@@ -179,6 +224,11 @@ export class CombatSimulation extends CombatActions {
     const hasSiegeWall = this.battleType === 'siege_attack' || this.battleType === 'siege_defense'
     for (const unit of this.units) {
       if (unit.hp <= 0 || unit.withdrawn) continue
+      // 演武场为圆形，击退、闪避、挤压都不得穿过护栏。
+      if (this.battleType === 'tournament') {
+        const radius = Math.hypot(unit.position.x, unit.position.z)
+        if (radius > ARENA_RADIUS) unit.position.multiplyScalar(ARENA_RADIUS / radius)
+      }
       if (hasSiegeWall && Math.abs(unit.position.x) > 8.2 && Math.abs(unit.position.z) < 2.2) {
         unit.position.z = unit.position.z >= 0 ? 2.2 : -2.2
         if (!unit.isHero) {
@@ -192,7 +242,7 @@ export class CombatSimulation extends CombatActions {
       if (
         unit.command === 'RETREAT'
         && !unit.isHero
-        && (Math.abs(unit.position.x) >= 77 || Math.abs(unit.position.z) >= 77)
+        && (this.battleType === 'tournament' ? unit.position.length() >= ARENA_RADIUS - 0.1 : Math.abs(unit.position.x) >= 77 || Math.abs(unit.position.z) >= 77)
       ) {
         unit.withdrawn = true
         unit.routed = true
@@ -339,15 +389,15 @@ export class CombatSimulation extends CombatActions {
     unit.routed = false
     unit.withdrawn = false
     unit.aiState = 'ADVANCE'
-    unit.command = 'FOLLOW'
     unit.offscreenAccum = 0
     unit.inFrustum = false
     unit.lod = 2
     unit.flashTime = 0
     unit.isHero = unit.isGeneral = false
     unit.rig.root.visible = false
-    setUnitWeapon(unit.rig, unit.weapon)
-    setUnitMounted(unit.rig, unit.mounted)
+    this.resetLoadout(unit)
+    unit.command = unit.team === 'ally' ? this.unitAI.getGroupMoveOrder(unit.groupId) : 'CHARGE'
+    this.unitAI.prepareFormations(this.units)
     if (unit.team === 'ally') {
       this.playerDeployedByTroop[troop.id] = (this.playerDeployedByTroop[troop.id] ?? 0) + 1
     }
@@ -375,8 +425,10 @@ export class CombatSimulation extends CombatActions {
   }
 
   // 只传入结算所需快照，避免结算逻辑反向修改战斗运行体。
-  private createResult(victory: boolean, projection: SettlementProjection): BattleResultSummary {
+  private createResult(victory: boolean, projection: SettlementProjection): BattleOutcome {
     return settleBattle({
+      tournament: this.battleType === 'tournament',
+      enemyLordId: this.enemyLordId,
       units: this.units,
       playerReserve: this.playerReserve,
       enemyReserve: this.enemyReserve,
@@ -408,6 +460,7 @@ export class CombatSimulation extends CombatActions {
     unit.morale = 100
     unit.facing = unit.team === 'ally' ? Math.PI : 0
     unit.blockAt = -Infinity
+    this.resetLoadout(unit)
     unit.routed = unit.withdrawn = false
     unit.blocking = unit.charging = unit.hitPending = false
     unit.command = 'FOLLOW'

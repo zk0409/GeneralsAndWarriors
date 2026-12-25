@@ -283,5 +283,104 @@
     "category": "trade",
     "basePrice": 32,
     "description": "橄榄，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "shield_wood",
+    "name": "木圆盾",
+    "category": "armor",
+    "isShield": true,
+    "basePrice": 75,
+    "armor": 5,
+    "description": "木圆盾，装备于副手盾牌槽。"
+  },
+  {
+    "id": "shield_steel",
+    "name": "精钢圆盾",
+    "category": "armor",
+    "isShield": true,
+    "basePrice": 270,
+    "armor": 15,
+    "description": "精钢圆盾，装备于副手盾牌槽。"
+  },
+  {
+    "id": "shield_kite",
+    "name": "骑士鸢盾",
+    "category": "armor",
+    "isShield": true,
+    "basePrice": 380,
+    "armor": 20,
+    "description": "骑士鸢盾，装备于副手盾牌槽。"
+  },
+  {
+    "id": "shield_banner",
+    "name": "重装方旗盾",
+    "category": "armor",
+    "isShield": true,
+    "basePrice": 560,
+    "armor": 26,
+    "description": "重装方旗盾，装备于副手盾牌槽。"
+  },
+  {
+    "id": "charcoal",
+    "name": "木炭",
+    "category": "trade",
+    "basePrice": 26,
+    "description": "精炼、熔炼及锻造的燃料。"
+  },
+  {
+    "id": "pig_iron",
+    "name": "生铁",
+    "category": "trade",
+    "basePrice": 100,
+    "description": "由粗铁精炼，可锻造基础兵刃。"
+  },
+  {
+    "id": "steel",
+    "name": "精钢",
+    "category": "trade",
+    "basePrice": 220,
+    "description": "精炼生铁所得的高级锻材。"
+  },
+  {
+    "id": "calradian_steel",
+    "name": "优质卡拉迪亚钢",
+    "category": "trade",
+    "basePrice": 480,
+    "description": "最高阶兵刃所用的稀有锻材。"
+  },
+  {
+    "id": "grapes",
+    "name": "葡萄",
+    "category": "trade",
+    "basePrice": 25,
+    "description": "酒坊酿造葡萄酒的原料。"
+  },
+  {
+    "id": "ore",
+    "name": "银矿石",
+    "category": "trade",
+    "basePrice": 68,
+    "description": "银匠铺提炼银饰的矿石。"
+  },
+  {
+    "id": "cloth",
+    "name": "布匹",
+    "category": "trade",
+    "basePrice": 82,
+    "description": "织布厂出产的亚麻布与毛料。"
+  },
+  {
+    "id": "silverware",
+    "name": "银饰",
+    "category": "trade",
+    "basePrice": 165,
+    "description": "银匠铺出产的奢侈品。"
+  },
+  {
+    "id": "leather",
+    "name": "皮革",
+    "category": "trade",
+    "basePrice": 105,
+    "description": "制革厂鞣制的皮料。"
   }
 ]

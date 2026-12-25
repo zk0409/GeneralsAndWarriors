@@ -1,19 +1,17 @@
 import * as THREE from 'three'
 import { disposeAll, getBiomePalette, getProceduralGroundTexture, getProceduralStoneWallTexture, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
 import { createLod0Unit, createPineTreeGeometry, createRockGeometry, disposeProceduralGeometries, type Lod0UnitRig, type UnitVisualSpec } from '../engine/ProceduralModels'
+import { boxGeometry, cachedGeometry, composeGeometry, cylinderGeometry, type GeometryPart } from '../engine/ProceduralGeometry'
 import type { RendererManager } from '../engine/RendererManager'
 import type { QualityLevel } from '../types/game'
-import type { BattleResultSummary, TroopConfig } from '../types/battle'
-import type { BattleLaunchConfig } from './CombatEngine'
-import { CombatEngine, createSkirmish50v50Config } from './CombatEngine'
+import type { BattleLaunchConfig, BattleOutcome } from './CombatEngine'
+import { CombatEngine, createSkirmish50v50Config, createTournamentConfig } from './CombatEngine'
+import { ARENA_RADIUS, troopById } from './CombatConfig'
 import { BattleCamera } from './BattleCamera'
 import { BattleVFX } from './BattleVFX'
 import { LODManager } from './LODManager'
-import type { CombatUnit } from './CombatTypes'
-import troopsData from '../config/troops.json'
-
-const troops = troopsData as TroopConfig[]
-const troopById = new Map(troops.map((troop) => [troop.id, troop]))
+import type { AttackDirection, BattleGroupId, CombatUnit, FireOrder, FormationOrder, MoveOrder, OrderPosition, WeaponSlotIndex } from './CombatTypes'
+import kingdoms from '../config/factions.json'
 
 export class BattleScene {
   readonly scene = new THREE.Scene()
@@ -22,6 +20,8 @@ export class BattleScene {
   readonly combat: CombatEngine
   lod: LODManager
   private readonly world = new THREE.Group()
+  private readonly arena = new THREE.Group()
+  private flagCloth?: THREE.PlaneGeometry
   private readonly siegeGroup = new THREE.Group()
   private readonly keyLight = new THREE.DirectionalLight('#FFE0A3', 3)
   private readonly sceneGeometries: THREE.BufferGeometry[] = []
@@ -45,7 +45,7 @@ export class BattleScene {
     this.scene.fog = new THREE.FogExp2('#C3B39C', 0.0052)
     this.camera = new BattleCamera(width / Math.max(1, height))
     this.buildSkyDome()
-    this.scene.add(this.world)
+    this.scene.add(this.world, this.arena)
     this.scene.add(new THREE.HemisphereLight('#F5EFE2', '#355748', 2.25))
     // 单个主光源仅投射近景刚体阴影，静态地面只接收阴影。
     this.keyLight.position.set(-34, 65, 26)
@@ -221,6 +221,76 @@ export class BattleScene {
     }
   }
 
+  // 竞技场只在首次入场时创建。沙地、石廊、护栏、旗帜和观众各提交一批。
+  private buildArena(): void {
+    this.arena.name = '卡拉迪亚竞技场'
+    const segments = 30
+    const sandGeo = new THREE.CircleGeometry(33, 60).rotateX(-Math.PI / 2)
+    const sand = new THREE.InstancedMesh(sandGeo, getToonMaterial('#F3CC84', { map: getProceduralGroundTexture() }), 1)
+    sand.receiveShadow = true
+    sand.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -0.035, 0))
+    const sandstone = new THREE.Color('#CE975A'), trim = new THREE.Color('#F2CF92')
+    // 每段台阶向外抬高，贯通拱券与两侧石柱合为一个带顶点色的模块。
+    const parts: GeometryPart[] = []
+    for (let row = 0; row < 6; row++) {
+      const h = 1.5 + row * 0.67
+      parts.push({ geometry: boxGeometry(5.6 + row * 0.18, h, 1.1), position: new THREE.Vector3(0, h / 2 - 0.1, row * 0.95), color: row % 2 ? sandstone : trim })
+    }
+    const arch = cachedGeometry('arena:arch', () => {
+      const shape = new THREE.Shape()
+      shape.moveTo(-3.33, 0)
+      shape.lineTo(-2.32, 0)
+      shape.absarc(0, 0, 2.32, Math.PI, 0, true)
+      shape.lineTo(3.33, 0)
+      shape.lineTo(3.33, 2.95)
+      shape.lineTo(-3.33, 2.95)
+      shape.closePath()
+      return new THREE.ExtrudeGeometry(shape, { bevelEnabled: false, depth: 1.1, curveSegments: 8 })
+    })
+    parts.push(
+      { geometry: arch, position: new THREE.Vector3(0, 7.55, 4.25), color: sandstone },
+      { geometry: boxGeometry(6.75, 0.42, 1.65), position: new THREE.Vector3(0, 10.6, 4.8), color: trim },
+      { geometry: boxGeometry(0.55, 0.78, 1.36), position: new THREE.Vector3(0, 10, 4.8), color: trim },
+      { geometry: cylinderGeometry(0.62, 0.78, 3.1, 10), position: new THREE.Vector3(-3.2, 6.05, 4.6), color: sandstone },
+      { geometry: boxGeometry(1.62, 0.4, 1.7), position: new THREE.Vector3(-3.2, 7.38, 4.6), color: trim },
+    )
+    const stands = new THREE.InstancedMesh(composeGeometry('arena:stands', parts), getToonMaterial(0xffffff, { vertexColors: true }), segments)
+    const rails = new THREE.InstancedMesh(composeGeometry('arena:wood', [
+      { geometry: boxGeometry(5.25, 0.16, 0.16), position: new THREE.Vector3(0, 0.46, 0) },
+      { geometry: boxGeometry(5.25, 0.16, 0.16), position: new THREE.Vector3(0, 1.04, 0) },
+      { geometry: boxGeometry(0.2, 1.45, 0.2), position: new THREE.Vector3(-2.58, 0.65, 0) },
+      { geometry: boxGeometry(0.2, 1.45, 0.2), position: new THREE.Vector3(0, 0.65, 0) },
+      { geometry: cylinderGeometry(0.058, 0.1, 4.6, 6), position: new THREE.Vector3(0, 11.9, 5.85) },
+    ]), getToonMaterial('#71472D'), segments)
+    // 布面从旗杆向右延伸，所有实例共享一份动态顶点缓冲。
+    this.flagCloth = new THREE.PlaneGeometry(3.25, 1.8, 12, 2).translate(1.625, 0, 0)
+    const flags = new THREE.InstancedMesh(this.flagCloth, getToonMaterial(0xffffff, { side: THREE.DoubleSide }), segments)
+    const crowd = new THREE.InstancedMesh(composeGeometry('arena:crowd', [
+      { geometry: cylinderGeometry(0.26, 0.18, 0.68, 6), color: new THREE.Color(0xffffff) },
+      { geometry: cylinderGeometry(0.16, 0.18, 0.33, 6), position: new THREE.Vector3(0, 0.48, 0), color: new THREE.Color('#F9CC95') },
+    ]), getToonMaterial(0xffffff, { vertexColors: true }), segments * 15)
+    const colors = kingdoms.map(kingdom => new THREE.Color(kingdom.primaryColor))
+    const matrix = new THREE.Matrix4()
+    for (let i = 0; i < segments; i++) {
+      const angle = i * Math.PI * 2 / segments
+      const sin = Math.sin(angle), cos = Math.cos(angle)
+      matrix.makeRotationY(angle)
+      stands.setMatrixAt(i, matrix.setPosition(sin * 26, 0, cos * 26))
+      rails.setMatrixAt(i, matrix.setPosition(sin * 24.9, 0, cos * 24.9))
+      flags.setMatrixAt(i, matrix.setPosition(sin * 30.75, 13.1, cos * 30.75))
+      flags.setColorAt(i, colors[i % colors.length]!)
+      for (let j = 0; j < 15; j++) {
+        const row = Math.floor(j / 5)
+        const x = j % 5 - 2 + 0.14 * Math.sin(i + j)
+        const r = 26.95 + row * 0.95
+        crowd.setMatrixAt(i * 15 + j, matrix.setPosition(r * sin + x * cos, 2.45 + row * 0.67, r * cos - x * sin))
+        crowd.setColorAt(i * 15 + j, colors[(i + j * 5) % colors.length]!)
+      }
+    }
+    this.sceneGeometries.push(sandGeo, this.flagCloth)
+    this.arena.add(sand, stands, rails, flags, crowd)
+  }
+
   // 攻城与守城共用三批实例化城垣与门楼，中央留出宽阔瓮城通道供骑步兵冲杀。
   private syncSiegeFortifications(battleType: BattleLaunchConfig['battleType']): void {
     this.siegeGroup.traverse((object) => {
@@ -284,6 +354,12 @@ export class BattleScene {
   // 初次建立百人模型槽位，后续启动只重置战斗数据与单位位置。
   startBattle(config: BattleLaunchConfig = createSkirmish50v50Config()): void {
     if (this.lod) this.lod.dispose()
+    // 按轮次重建演武名册，忽略战役后备兵和主角生命值。
+    const tournament = config.battleType === 'tournament'
+    if (tournament) config = createTournamentConfig(config.tournamentRound, config.tournamentLoadout)
+    this.world.visible = !tournament
+    this.arena.visible = tournament
+    if (tournament && !this.flagCloth) this.buildArena()
     this.syncSiegeFortifications(config.battleType)
     const isDefense = config.battleType === 'siege_defense'
     const isSiege = config.battleType === 'siege_attack' || isDefense
@@ -306,86 +382,58 @@ export class BattleScene {
       for (const unit of this.combat.units) unit.rig.root.removeFromParent()
       this.combat.units.length = 0
       this.hudState.unitPositions.length = 0
-      for (let index = 0; index < requiredSlots; index++) {
-        const enemy = index >= playerSlots
-        const rosterIndex = enemy ? index - playerSlots : index
-        const heroSlot = !enemy && rosterIndex === 0
-        const troopId = heroSlot ? 'heavy_cav' : (enemy ? config.enemyTroops[rosterIndex] : config.playerTroops[rosterIndex - 1]) ?? 'militia'
-        const troop = troopById.get(troopId) ?? troopById.get('militia')!
-        const heroProfile = heroSlot ? config.heroProfile : undefined
-        const row = Math.floor(rosterIndex / 10)
-        const column = rosterIndex % 10
-        const x = heroSlot ? 0 : (column - 4.5) * (isSiege ? 1.45 : 1.7)
-        const z = computeSpawnZ(enemy, heroSlot, rosterIndex, row)
-        const spec: UnitVisualSpec = {
-          faction: enemy ? 'enemy' : 'player',
-          squadType: troop.squadType,
-          weapon: heroProfile?.weapon ?? troop.weapon,
-          hasShield: heroProfile ? false : troop.hasShield,
-          mounted: heroProfile ? heroProfile.hasHorse : troop.mounted,
-          isHero: heroSlot,
-          tier: troop.tier,
-          ...(heroSlot && heroProfile?.accentColor ? { accentColor: heroProfile.accentColor } : {}),
-          ...(enemy ? { accentColor: '#71809A' } : {}),
-        }
-        const rig = createLod0Unit(spec, this.outlineEnabled)
-        this.world.add(rig.root)
-        this.combat.addUnit(rig, spec, x, z, troop.id)
+    }
+    // 相同人数切换兵种或轮次时只替换外观不匹配的骨架。
+    for (let index = 0; index < requiredSlots; index++) {
+      const enemy = index >= playerSlots
+      const rosterIndex = enemy ? index - playerSlots : index
+      const heroSlot = index === 0
+      const troopId = heroSlot ? tournament ? config.enemyTroops[0]! : 'heavy_cav'
+        : (enemy ? config.enemyTroops[rosterIndex] : config.playerTroops[rosterIndex - 1]) ?? 'militia'
+      const troop = troopById.get(troopId) ?? troopById.get('militia')!
+      const profile = heroSlot ? config.heroProfile : undefined
+      const row = Math.floor(rosterIndex / 10)
+      let x = heroSlot ? 0 : (rosterIndex % 10 - 4.5) * (isSiege ? 1.45 : 1.7)
+      let z = computeSpawnZ(enemy, heroSlot, rosterIndex, row)
+      if (tournament) {
+        // 首轮四角朝内，组队赛并肩对阵，决赛沿中轴线起步。
+        const freeForAll = config.tournamentRound === 1
+        x = freeForAll ? Math.sin(index * Math.PI / 2) * 10 : config.tournamentRound === 2 ? (rosterIndex - 0.5) * 5 : 0
+        z = freeForAll ? Math.cos(index * Math.PI / 2) * 10 : enemy ? -8 : 8
       }
-    } else {
-      for (let index = 0; index < this.combat.units.length; index++) {
-        const unit = this.combat.units[index]!
-        const enemy = index >= playerSlots
-        const rosterIndex = enemy ? index - playerSlots : index
-        const heroSlot = !enemy && rosterIndex === 0
-        const troopId = heroSlot ? 'heavy_cav' : (enemy ? config.enemyTroops[rosterIndex] : config.playerTroops[rosterIndex - 1]) ?? 'militia'
-        const troop = troopById.get(troopId) ?? troopById.get('militia')!
-        const heroProfile = heroSlot ? config.heroProfile : undefined
-        const weapon = heroProfile?.weapon ?? troop.weapon
-        const mounted = heroProfile ? heroProfile.hasHorse : troop.mounted
-        const accentColor = enemy ? '#71809A' : heroProfile?.accentColor
-        const row = Math.floor(rosterIndex / 10)
-        const column = rosterIndex % 10
-        const x = heroSlot ? 0 : (column - 4.5) * (isSiege ? 1.45 : 1.7)
-        const z = computeSpawnZ(enemy, heroSlot, rosterIndex, row)
-        const needsHorse = mounted || troop.squadType === 'cavalry'
-        if (
-          unit.faction === (enemy ? 'enemy' : 'player')
-          && unit.isHero === heroSlot
-          && unit.troopId === troop.id
-          && unit.squadType === troop.squadType
-          && unit.tier === troop.tier
-          && unit.weapon === weapon
-          && unit.hasShield === (heroProfile ? false : troop.hasShield)
-          && unit.mounted === mounted
-          && unit.accentColor === accentColor
-          && Boolean(unit.rig.horse) === needsHorse
-        ) {
-          unit.spawn.set(x, 0, z)
-          continue
-        }
-        const spec: UnitVisualSpec = {
-          faction: enemy ? 'enemy' : 'player',
-          squadType: troop.squadType,
-          weapon,
-          hasShield: heroProfile ? false : troop.hasShield,
-          mounted,
-          isHero: heroSlot,
-          tier: troop.tier,
-          ...(accentColor ? { accentColor } : {}),
-        }
+      const weapon = profile?.weapon ?? troop.weapon
+      const mounted = profile?.hasHorse ?? troop.mounted
+      const hasShield = heroSlot ? weapon === 'dao' : troop.hasShield
+      const accentColor = enemy ? '#71809A' : profile?.accentColor
+      const unit = this.combat.units[index]
+      if (unit && unit.faction === (enemy ? 'enemy' : 'player') && unit.troopId === troop.id
+        && unit.rig.root.userData.training === tournament
+        && unit.tier === troop.tier && unit.mounted === mounted && unit.accentColor === accentColor
+        && Boolean(unit.rig.horse) === (mounted || troop.squadType === 'cavalry')) {
+        unit.spawn.set(x, 0, z)
+        continue
+      }
+      const spec: UnitVisualSpec = {
+        faction: enemy ? 'enemy' : 'player', squadType: troop.squadType, weapon, hasShield, mounted,
+        isHero: heroSlot, training: tournament, tier: troop.tier, ...(accentColor ? { accentColor } : {}),
+      }
+      const rig = createLod0Unit(spec, this.outlineEnabled)
+      if (unit) {
         unit.rig.root.removeFromParent()
-        const rig = createLod0Unit(spec, this.outlineEnabled)
-        this.world.add(rig.root)
         unit.rig = rig
         unit.position = rig.root.position
         unit.spawn.set(x, 0, z)
-      }
+      } else this.combat.addUnit(rig, spec, x, z, troop.id)
     }
     for (const unit of this.combat.units) {
       unit.updateLod0 ??= (rig, deltaSeconds) => this.animateUnit(unit, rig, deltaSeconds)
     }
     this.combat.startBattle(config)
+    if (tournament) {
+      this.camera.yaw = 0
+      for (const unit of this.combat.units) unit.facing = Math.atan2(-unit.position.x, -unit.position.z)
+      this.combat.announce(config.tournamentRound === 1 ? '首轮 · 四人混战' : config.tournamentRound === 2 ? '次轮 · 双人对抗' : '决赛 · 一对一')
+    }
     if (config.battleType === 'siege_attack') this.combat.announce('攻城破门 · 夺取据点')
     else if (config.battleType === 'siege_defense') this.combat.announce('据城死守 · 击退来犯敌军')
     this.frameTime = 0
@@ -403,6 +451,7 @@ export class BattleScene {
     }
     this.hudState.killFeed = this.combat.killFeed
     if (this.lod) {
+      this.camera.update(1, this.heroPosition, this.mounted)
       this.lod = new LODManager(this.scene, this.combat.units, this.quality)
       this.lod.setOutlineEnabled(this.outlineEnabled)
       this.lod.update(this.camera.camera, this.heroPosition, 1 / 60)
@@ -410,10 +459,20 @@ export class BattleScene {
   }
 
   startSkirmish50v50(): void { this.startBattle(createSkirmish50v50Config()) }
-  retreatBattle(): BattleResultSummary { return this.combat.retreatBattle() }
+  // HUD 可直接发送方向、槽位和兵组命令，无需持有战斗内核内部对象。
+  selectWeaponSlot(index: WeaponSlotIndex): void { this.combat.selectWeaponSlot(index) }
+  couchLance(): void { this.combat.couchLance() }
+  setAttackDirection(dir: AttackDirection): void { this.combat.setAttackDirection(dir) }
+  setBlockDirection(dir: AttackDirection): void { this.combat.setBlockDirection(dir) }
+  issueGroupMoveOrder(id: BattleGroupId, order: MoveOrder, target?: OrderPosition): void { this.combat.issueGroupMoveOrder(id, order, target) }
+  setGroupHoldPosition(id: BattleGroupId, x: number, z: number, facing: number): void { this.combat.setGroupHoldPosition(id, x, z, facing) }
+  issueGroupFormationOrder(id: BattleGroupId, formation: FormationOrder): void { this.combat.issueGroupFormationOrder(id, formation) }
+  issueGroupFireOrder(id: BattleGroupId, order: FireOrder): void { this.combat.issueGroupFireOrder(id, order) }
+  getTacticalGroupsSnapshot() { return this.combat.getTacticalGroupsSnapshot() }
+  retreatBattle(): BattleOutcome { return this.combat.retreatBattle() }
   runCrowdStressTest(): void { this.combat.gatherAllUnitsAroundHero(12) }
   setTimeScale(scale: 1 | 3): void { this.combat.timeScale = scale }
-  simulateToResult(): BattleResultSummary { return this.combat.simulateRemainingBattle() }
+  simulateToResult(): BattleOutcome { return this.combat.simulateRemainingBattle() }
   setQuality(quality: QualityLevel): void {
     this.quality = quality
     this.manager.setShadowQuality(quality)
@@ -451,7 +510,7 @@ export class BattleScene {
     heroStreak: number
     heroDown: boolean
     battleEnded: boolean
-    result: BattleResultSummary | null
+    result: BattleOutcome | null
     unitPositions: readonly { x: number; z: number; team: 'ally' | 'enemy'; hp: number }[]
   } {
     const state = this.hudState
@@ -480,7 +539,7 @@ export class BattleScene {
     heroStreak: number
     heroDown: boolean
     battleEnded: boolean
-    result: BattleResultSummary | null
+    result: BattleOutcome | null
     unitPositions: { x: number; z: number; team: 'ally' | 'enemy'; hp: number }[]
   } = {
     playerAlive: 50,
@@ -503,6 +562,24 @@ export class BattleScene {
     if (this.combat.heroDown && !this.heroDownObserved) this.camera.setOverview(true)
     this.heroDownObserved = this.combat.heroDown
     this.camera.update(dt, this.heroPosition, this.mounted)
+    if (this.arena.visible && this.flagCloth) {
+      // 跟随镜头贴近栏杆时从上方俯看，避免石墙遮挡主角。
+      const camera = this.camera.camera
+      const r = Math.hypot(camera.position.x, camera.position.z)
+      if (!this.camera.isOverview && r > ARENA_RADIUS + 0.5) {
+        const ratio = (ARENA_RADIUS + 0.5) / r
+        camera.position.x *= ratio
+        camera.position.z *= ratio
+        camera.lookAt(this.camera.getLookTarget())
+      }
+      const vertices = this.flagCloth.getAttribute('position')
+      for (let i = 0; i < vertices.count; i++) {
+        const x = vertices.getX(i)
+        vertices.setZ(i, x * 0.105 * Math.sin(x * 2.8 - this.frameTime * 5 + vertices.getY(i) * 0.6))
+      }
+      vertices.needsUpdate = true
+      this.flagCloth.computeVertexNormals()
+    }
     // 阴影相机随英雄移动，近景保持固定阴影分辨率。
     this.keyLight.target.position.copy(this.heroPosition)
     this.keyLight.position.set(this.heroPosition.x - 34, 65, this.heroPosition.z + 26)
@@ -534,26 +611,38 @@ export class BattleScene {
     const phase = Math.sin(attack * Math.PI)
     const windup = phase * (1 - THREE.MathUtils.smoothstep(attack, 0.24, 0.52))
     const strike = phase * THREE.MathUtils.smoothstep(attack, 0.24, 0.56)
-    const slash = unit.weapon === 'dao' ? (strike - windup) * (unit.attackKind === 'heavy' ? 1.45 : 1) : 0
-    const thrust = unit.weapon === 'spear' ? strike : 0
+    // 横斩从两侧反向转腰，上劈抬臂过顶，突刺前送右肩。
+    const melee = unit.attackKind !== 'shot' && unit.weapon !== 'bow'
+    const side = unit.attackDir === 'left' ? 1 : unit.attackDir === 'right' ? -1 : 0
+    const slash = melee ? side * (strike - windup) * (unit.attackKind === 'heavy' ? 1.35 : 1) : 0
+    const overhead = melee && unit.attackDir === 'up' ? 1 : 0
+    const thrust = melee && unit.attackDir === 'down' ? strike : 0
+    const couch = unit.couchedLance ? 1 : 0
     const recoil = Math.min(1, Math.max(unit.stagger * 3, unit.flashTime * 10))
     const stagger = Math.sin(this.frameTime * 39 + unit.id) * recoil
     const guard = unit.blocking ? 1 : 0
+    const highGuard = unit.blockDir === 'up' ? guard : unit.blockDir === 'down' ? -guard : 0
+    const sideGuard = unit.blockDir === 'left' ? guard : unit.blockDir === 'right' ? -guard : 0
+    const parry = unit.hasShield ? 0 : guard
     const draw = unit.weapon === 'bow' ? (unit.isHero && this.combat.aiming ? 1 : phase) : 0
     // 斩击先蓄力再转体；枪刺前送右肩，受击时反向后仰。
-    rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, -recoil * 0.29 + speed * 0.10 + windup * 0.12 + strike * 0.20, 14, dt)
-    rig.bodyPivot.rotation.y = THREE.MathUtils.damp(rig.bodyPivot.rotation.y, slash * 0.82 - thrust * 0.42 + draw * 0.35, 15, dt)
+    rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, -recoil * 0.29 + speed * 0.10 + couch * 0.24 + overhead * (strike * 0.36 - windup * 0.3) + strike * 0.15 - highGuard * 0.12, 14, dt)
+    rig.bodyPivot.rotation.y = THREE.MathUtils.damp(rig.bodyPivot.rotation.y, slash * 0.82 - thrust * 0.42 + draw * 0.35 + sideGuard * 0.48, 15, dt)
     rig.bodyPivot.rotation.z = THREE.MathUtils.damp(rig.bodyPivot.rotation.z, stagger * 0.14 - slash * 0.13, 14, dt)
     rig.leftLeg.rotation.x = Math.sin(gait) * speed * (unit.mounted ? 0.22 : 0.78)
     rig.rightLeg.rotation.x = Math.sin(gait + Math.PI) * speed * (unit.mounted ? 0.22 : 0.78)
-    rig.leftArm.rotation.x = Math.sin(gait + Math.PI) * speed * 0.45 - guard * 1.22 - draw * 1.05
-    rig.rightArm.rotation.x = -Math.sin(gait) * speed * 0.45 - draw * 1.48 - thrust * 1.42 - Math.abs(slash) * 0.85
-    rig.rightArm.rotation.z = -draw * 0.31 - slash * 1.20
-    rig.rightArm.position.z = thrust * 0.35 - windup * 0.10
-    rig.leftArm.rotation.z = guard * 0.62 + draw * 0.42
-    rig.shieldAnchor.rotation.x = guard * 1.10
-    rig.shieldAnchor.rotation.y = guard * 0.32
-    rig.weaponAnchor.rotation.x = unit.weapon === 'spear' ? 0.44 + thrust * 2.35 : unit.weapon === 'bow' ? draw * 1.48 : 0.44 + strike * 1.65
+    rig.leftArm.rotation.x = Math.sin(gait + Math.PI) * speed * 0.45 * (1 - guard) - guard * 1.22 - highGuard * 0.66 - draw * 1.05
+    rig.rightArm.rotation.x = couch ? -1.22 : -Math.sin(gait) * speed * 0.38 - draw * 1.48 - thrust * 1.42 - Math.abs(slash) * 0.85
+      - overhead * (windup * 3.6 + strike * 1.38) - parry * (1.16 + highGuard * 0.96)
+    rig.rightArm.rotation.z = -draw * 0.31 - slash * 1.2 - parry * sideGuard * 0.84
+    rig.rightArm.position.z = thrust * 0.35 - windup * 0.10 + couch * 0.26
+    rig.leftArm.rotation.z = guard * 0.52 + sideGuard * 0.55 + draw * 0.42
+    rig.shieldAnchor.rotation.x = guard * 1.10 + highGuard * 0.46
+    rig.shieldAnchor.rotation.y = guard * 0.32 - sideGuard * 0.68
+    // 武器沿局部 Y 轴建模，架枪时抵消躯干俯角和肩关节，枪身水平前压。
+    rig.weaponAnchor.rotation.x = couch ? Math.PI / 2 - rig.rightArm.rotation.x - rig.bodyPivot.rotation.x
+      : unit.weapon === 'bow' ? draw * 1.48 : 0.44 + thrust * 2.36 + overhead * (windup * 1.56 + strike * 2.42) + Math.abs(slash) * 1.5 + parry * 0.98
+    rig.weaponAnchor.rotation.z = parry * (sideGuard * 0.35 + highGuard * 1.4) + slash * 0.84
     rig.head.rotation.z = -stagger * 0.1
     if (rig.cape) {
       rig.cape.rotation.x = 0.13 + speed * 0.52 + Math.sin(this.frameTime * 7 + unit.id) * speed * 0.07
@@ -587,6 +676,10 @@ export class BattleScene {
     this.world.traverse((object) => {
       if (object instanceof THREE.InstancedMesh) object.dispose()
     })
+    this.arena.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh) object.dispose()
+    })
+    this.arena.clear()
     for (const geometry of this.sceneGeometries) geometry.dispose()
     this.sceneGeometries.length = 0
     for (const material of this.sceneMaterials) material.dispose()

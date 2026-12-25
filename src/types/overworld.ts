@@ -1,4 +1,4 @@
-import type { BiomeType, ClanBanner, CultureId, HeroOriginId, TroopStack, WorldFactionId } from './game'
+import type { BiomeType, ClanBanner, CultureId, ForgeParams, HeroOriginId, TroopStack, WorldFactionId } from './game'
 
 // 文化被动集中声明，经济、晋升与行军读取同一份配置。
 export interface CultureConfig {
@@ -92,6 +92,31 @@ export interface VillagerParty {
   cargo: { itemId: string; quantity: number }
 }
 
+// 商队携带真实货物，装货价和路线一起存档，避免读档重买或重复分红。
+export interface PlayerCaravan {
+  id: string
+  name: string
+  leaderName: string
+  guards: number
+  x: number
+  z: number
+  originId: string
+  destinationId: string
+  cargo: { itemId: string; quantity: number; unitCost: number } | null
+  lastDailyProfit: number
+  totalProfit: number
+  pendingProfit: number
+  lastTravelDay: number
+  lastAttackDay: number
+}
+
+export interface ItemPriceInfo {
+  price: number
+  basePrice: number
+  ratio: number
+  trend: 'cheap' | 'expensive' | 'normal'
+}
+
 export interface TownState {
   lastRefreshDay: number
   availableRecruits: string[]
@@ -105,6 +130,7 @@ export interface TownState {
   raidedUntilDay: number
   lastVillagerDay: number
   marketStock: Record<string, number>
+  hasTournament: boolean
   recruitStock: Record<string, number>
 }
 
@@ -221,11 +247,19 @@ export interface ItemConfig {
   name: string
   category: 'weapon' | 'armor' | 'horse' | 'food' | 'trade' | 'loot'
   weaponType?: 'dao' | 'spear' | 'bow'
+  // 盾牌在旧铁匠铺仍属护甲，装备时进入独立副手槽。
+  isShield?: boolean
   basePrice: number
   atk?: number
   armor?: number
   speedBonus?: number
   description: string
+}
+
+export interface CustomWeapon extends ItemConfig, ForgeParams {
+  category: 'weapon'
+  weaponType: 'dao' | 'spear'
+  atk: number
 }
 
 export interface OriginConfig {
