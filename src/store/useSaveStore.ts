@@ -36,6 +36,8 @@ import type {
   TroopStack,
   WorldFactionId,
 } from '../types/game'
+import { PHASE5_SAVE_VERSION, normalizePoliticsSaveState, validateFullSaveRoundtrip } from './savePoliticsCodec'
+import type { PoliticsSnapshot } from './gamePolitics'
 
 // 旧兵种和四座旧据点在归一化时迁移，玩家、驻军、野怪及任务共用映射。
 const legacyTroops: Record<string, string> = {
@@ -48,9 +50,101 @@ const legacyTowns: Record<string, string> = {
 }
 const troopIds = new Set(troopsJson.map((troop) => troop.id))
 const factionIds = new Set([...factionsJson.map((faction) => faction.id), 'player'])
+const isFactionId = (value: unknown): value is string =>
+  typeof value === 'string' && (factionIds.has(value) || value.startsWith('rebel_'))
 const cityIds = new Set(settlementsJson.filter((town) => town.settlementType === 'town').map((town) => town.id))
 const siegeTownIds = new Set(settlementsJson.filter((town) => town.settlementType !== 'village').map((town) => town.id))
-const saveVersion = '2.4.0'
+const saveVersion = PHASE5_SAVE_VERSION
+
+// 将旧存档字段映射为政治模块可直接恢复的默认快照。
+function createLegacyPoliticsSnapshot(data: SaveData): PoliticsSnapshot {
+  const politicalRank = data.kingdom ? 'ruler' : data.politicalRank ?? 'independent'
+  const factionId = data.playerFactionId && data.playerFactionId !== 'player' ? data.playerFactionId : null
+  const normalized = normalizePoliticsSaveState({
+    politicalRank,
+    vassalFactionId: politicalRank === 'vassal' ? factionId : null,
+    mercenaryFactionId: politicalRank === 'mercenary' ? factionId : null,
+  })
+  const battlesWon = data.battlesWon ?? 0
+  return {
+    politicalRank: normalized.politicalRank,
+    mercenaryFactionId: normalized.mercenaryFactionId,
+    mercenaryRatePerInfluence: 80,
+    vassalFactionId: normalized.vassalFactionId,
+    influence: normalized.influence,
+    enactedPolicies: [],
+    kingdomCultureId: data.kingdom ? data.hero.cultureId : null,
+    diplomacy: { wars: [], tributes: [] },
+    warLedgers: {},
+    activeArmy: null,
+    fiefGovernance: {},
+    pendingFiefElection: null,
+    activePersuasion: null,
+    spouse: null,
+    marriedCandidateIds: [],
+    recruitedClanIds: [],
+    rebellionsSuppressed: 0,
+    rebellionAlerts: [],
+    victoryAcknowledged: false,
+    campaignTotals: {
+      battlesFought: battlesWon,
+      battlesWon,
+      siegesWon: 0,
+      troopsLost: 0,
+      enemiesDefeated: 0,
+      goldEarned: 0,
+    },
+    kingdomFoundedDay: data.kingdom?.foundedDay ?? null,
+  }
+}
+
+// 把运行时政治快照转换为完整存档校验器使用的序列化结构。
+function toCodecPoliticsSnapshot(snapshot: PoliticsSnapshot) {
+  return {
+    politicalRank: snapshot.politicalRank,
+    mercenaryFactionId: snapshot.mercenaryFactionId,
+    mercenaryRatePerInfluence: snapshot.mercenaryRatePerInfluence,
+    vassalFactionId: snapshot.vassalFactionId,
+    influence: snapshot.influence,
+    enactedPolicies: snapshot.enactedPolicies,
+    kingdomCultureId: snapshot.kingdomCultureId,
+    diplomacyTributes: snapshot.diplomacy.tributes,
+    warLedgers: snapshot.warLedgers,
+    activeArmy: snapshot.activeArmy ? {
+      leaderId: snapshot.activeArmy.leaderId,
+      joinedLordIds: snapshot.activeArmy.joinedLords.map(lord => lord.id),
+      cohesion: snapshot.activeArmy.cohesion,
+      daysAssembled: snapshot.activeArmy.daysAssembled,
+    } : null,
+    fiefGovernance: Object.fromEntries(Object.entries(snapshot.fiefGovernance).map(([townId, fief]) => [townId, {
+      buildings: fief.buildings,
+      dailyProject: fief.dailyProject,
+      constructionQueue: fief.constructionQueue,
+      loyalty: fief.loyalty,
+      security: fief.security,
+      militia: fief.militia,
+      rebellionActive: fief.rebellionActive,
+    }])),
+    pendingFiefElection: snapshot.pendingFiefElection,
+    spouse: snapshot.spouse ? {
+      id: snapshot.spouse.id,
+      name: snapshot.spouse.name,
+      birthClanId: snapshot.spouse.birthClanId,
+      joinedClanId: snapshot.spouse.joinedClanId,
+      cultureId: snapshot.spouse.cultureId,
+      marriedDay: snapshot.spouse.marriedDay,
+      companionId: snapshot.spouse.id,
+    } : null,
+    marriedCandidateIds: snapshot.marriedCandidateIds,
+    recruitedClanIds: snapshot.recruitedClanIds,
+    rebellionsSuppressed: snapshot.rebellionsSuppressed,
+    victoryAcknowledged: snapshot.victoryAcknowledged,
+    totalGoldEarned: snapshot.campaignTotals.goldEarned,
+    totalEnemiesDefeated: snapshot.campaignTotals.enemiesDefeated,
+    totalTroopsLost: snapshot.campaignTotals.troopsLost,
+    siegesWon: snapshot.campaignTotals.siegesWon,
+  }
+}
 
 export type SaveSlotId = 'auto' | 'slot_1' | 'slot_2' | 'slot_3'
 
@@ -536,9 +630,8 @@ function normalizeSaveData(value: unknown): SaveData | null {
       ownerId: state.ownerId === 'player' || state.ownerId === 'enemy' || state.ownerId === 'neutral'
         ? state.ownerId
         : undefined,
-      ownerFactionId: state.ownerId === 'player' ? 'player'
-        : typeof state.ownerFactionId === 'string' && factionIds.has(state.ownerFactionId)
-          ? state.ownerFactionId as WorldFactionId : town.ownerFactionId as WorldFactionId,
+      ownerFactionId: isFactionId(state.ownerFactionId) ? state.ownerFactionId as WorldFactionId
+        : state.ownerId === 'player' ? 'player' : town.ownerFactionId as WorldFactionId,
       raidedUntilDay: Math.max(0, Math.floor(finiteNumber(state.raidedUntilDay, 0))),
       lastVillagerDay: Math.max(0, Math.floor(finiteNumber(state.lastVillagerDay, 0))),
       hasTournament: typeof state.hasTournament === 'boolean' ? state.hasTournament : undefined,
@@ -595,10 +688,13 @@ function normalizeSaveData(value: unknown): SaveData | null {
     const faction = factionsJson.find((entry) => entry.lords.some((config) => config.id === lord.id))
     const config = faction?.lords.find((entry) => entry.id === lord.id)
     const troops = normalizeStacks(lord.troops)
-    if (!faction || !config || !troops) continue
+    if ((!faction || !config) && !isFactionId(lord.factionId)) continue
+    if (!troops) continue
     worldLords.push({
-      id: lord.id, name: config.name, clanName: config.clanName,
-      factionId: faction.id as WorldFactionId, troops,
+      id: lord.id,
+      name: config?.name ?? (typeof lord.name === 'string' ? lord.name : lord.id),
+      clanName: config?.clanName ?? (typeof lord.clanName === 'string' ? lord.clanName : '叛军家族'),
+      factionId: (isFactionId(lord.factionId) ? lord.factionId : faction?.id) as WorldFactionId, troops,
       x: finiteNumber(lord.x, 175), z: finiteNumber(lord.z, 178),
       action: actions.includes(lord.action as LordAction) ? lord.action as LordAction : 'patrol',
       targetId: typeof lord.targetId === 'string' ? lord.targetId : undefined,
@@ -622,8 +718,8 @@ function normalizeSaveData(value: unknown): SaveData | null {
   const factionWars: Record<string, string[]> = {}
   if (isRecord(value.factionWars)) {
     for (const [id, wars] of Object.entries(value.factionWars)) {
-      if (!factionIds.has(id) || !Array.isArray(wars)) continue
-      factionWars[id] = wars.filter((entry): entry is string => typeof entry === 'string' && factionIds.has(entry) && entry !== id)
+      if (!isFactionId(id) || !Array.isArray(wars)) continue
+      factionWars[id] = wars.filter((entry): entry is string => isFactionId(entry) && entry !== id)
     }
   }
 
@@ -652,12 +748,13 @@ function normalizeSaveData(value: unknown): SaveData | null {
     politicalRank: kingdom ? 'ruler' : value.politicalRank === 'vassal' || value.politicalRank === 'mercenary'
       ? value.politicalRank : 'independent',
     kingdom,
+    politics: isRecord(value.politics) ? value.politics as unknown as PoliticsSnapshot : undefined,
     townStates,
     worldEnemies,
     worldLords,
     villagerParties,
     factionWars,
-    playerFactionId: typeof value.playerFactionId === 'string' && factionIds.has(value.playerFactionId)
+    playerFactionId: isFactionId(value.playerFactionId)
       ? value.playerFactionId as WorldFactionId : null,
     lastDiplomacyDay: Math.max(1, Math.floor(finiteNumber(value.lastDiplomacyDay, finiteNumber(value.day, 1)))),
     activeSiegeCamp: normalizeActiveSiegeCamp(value.activeSiegeCamp),
@@ -741,6 +838,7 @@ export const useSaveStore = defineStore('save', () => {
         ...game.kingdom,
         generals: game.kingdom.generals.map((general) => ({ ...general })),
       } : null,
+      politics: game.exportPoliticsSnapshot(),
       townStates: Object.fromEntries(
         Object.entries(world.townStates).map(([townId, state]) => [
           townId,
@@ -852,6 +950,23 @@ export const useSaveStore = defineStore('save', () => {
     game.restoreEconomy(data)
     game.restoreClan(data)
     game.restoreQuests(data)
+    game.hydratePoliticsSnapshot(data.politics ?? createLegacyPoliticsSnapshot(data))
+    world.playerFactionId = game.politicalRank === 'ruler' ? 'player'
+      : game.politicalRank === 'vassal' ? game.vassalFactionId as WorldFactionId | null
+        : game.politicalRank === 'mercenary' ? game.mercenaryFactionId as WorldFactionId | null : null
+    for (const fief of Object.values(game.fiefGovernance)) {
+      const state = world.townStates[fief.townId]
+      if (!state) continue
+      state.ownerFactionId = fief.ownerFactionId as WorldFactionId
+      state.ownerId = fief.ownerClanId === 'player_clan' ? 'player'
+        : world.isFactionHostile(fief.ownerFactionId) ? 'enemy' : 'neutral'
+      state.loyalty = fief.loyalty
+      state.prosperity = fief.prosperity
+      state.foodReserve = fief.foodReserve
+    }
+    if (game.spouse && !game.companions.some(companion => companion.id === game.spouse?.id)) {
+      game.companions.push(game.spouse)
+    }
     const heifengState = data.townStates.thorios
     const legacyBossDefeated = world.worldEnemies.some((enemy) => enemy.templateId === 'heifeng_boss' && enemy.defeated)
     if (heifengState?.ownerId === undefined && (data.quests.tutorialStep >= 5 || legacyBossDefeated)) {
@@ -921,6 +1036,31 @@ export const useSaveStore = defineStore('save', () => {
     return data ? JSON.stringify(data, null, 2) : ''
   }
 
+  // 兼容校验器的精简政治结构，同时保留完整导出 JSON 的其余字段。
+  function validateExportJson(rawJson: string): ReturnType<typeof validateFullSaveRoundtrip> {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(rawJson) as unknown
+    } catch {
+      return validateFullSaveRoundtrip(rawJson)
+    }
+    if (!isRecord(parsed) || !isRecord(parsed.politics)) return validateFullSaveRoundtrip(rawJson)
+    try {
+      const snapshot = parsed.politics as unknown as PoliticsSnapshot
+      return validateFullSaveRoundtrip(JSON.stringify({
+        ...parsed,
+        world: isRecord(parsed.world) ? parsed.world : {
+          worldLords: parsed.worldLords ?? [],
+          worldEnemies: parsed.worldEnemies ?? [],
+        },
+        politics: toCodecPoliticsSnapshot(snapshot),
+      }))
+    } catch {
+      return { ok: false, version: typeof parsed.version === 'string' ? parsed.version : null,
+        errors: ['politics snapshot is invalid'] }
+    }
+  }
+
   function importSaveJson(
     jsonText: string,
     targetSlot?: SaveSlotId,
@@ -960,6 +1100,7 @@ export const useSaveStore = defineStore('save', () => {
     latestSlot,
     deleteSlot,
     exportSlotJson,
+    validateExportJson,
     importSaveJson,
   }
 })

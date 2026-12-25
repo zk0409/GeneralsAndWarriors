@@ -8,6 +8,8 @@ import troopsJson from '../config/troops.json'
 import factionsJson from '../config/factions.json'
 import type { ActiveAiSiege, CapturedLordEntry, SaveData, TroopStack, UrgentDefenseAlert, WorldFactionId } from '../types/game'
 import { NavGrid } from '../overworld/NavGrid'
+import { createRebelSpawnPacket } from '../overworld/OverworldPoliticsHelper'
+import type { GamePoliticsClan } from './gamePolitics'
 import type {
   EncounterAssessment,
   EnemyPartyTemplate,
@@ -321,16 +323,117 @@ export const useWorldStore = defineStore('world', () => {
   // 双向维护战争表，同时更新旧 UI 使用的据点外交字段。
   function areFactionsAtWar(a: string, b: string): boolean {
     if (a === b) return false
+    if ((a === (playerFactionId.value ?? 'player') && b.startsWith('rebel_'))
+      || (b === (playerFactionId.value ?? 'player') && a.startsWith('rebel_'))) return true
     return Boolean(factionWars.value[a]?.includes(b) || factionWars.value[b]?.includes(a))
   }
 
   function isFactionHostile(factionId: string): boolean {
-    return areFactionsAtWar(playerFactionId.value ?? 'player', factionId)
+    return factionId.startsWith('rebel_') || areFactionsAtWar(playerFactionId.value ?? 'player', factionId)
+  }
+
+  // 按领主家族、封地归属和现有兵力构造真实政治家族清单。
+  function getFactionClans(factionId: string): GamePoliticsClan[] {
+    const faction = factions.find(entry => entry.id === factionId)
+    const factionFiefs = Object.entries(townStates.value).filter(([, state]) => state.ownerFactionId === factionId)
+      .map(([townId]) => townId).filter(townId => getTownConfig(townId)?.settlementType !== 'village')
+    const clans: GamePoliticsClan[] = faction ? faction.clans.map((clan, clanIndex) => {
+      const members = worldLords.value.filter(lord => lord.factionId === factionId
+        && factions.find(entry => entry.id === factionId)?.lords.find(config => config.id === lord.id)?.clanId === clan.id)
+      const leader = members.find(lord => lord.id === clan.leaderId) ?? members[0]
+      const fiefIds = factionFiefs.filter((_, index) => index % faction.clans.length === clanIndex)
+      return {
+        id: clan.id,
+        name: clan.name,
+        tier: Math.min(6, 2 + Math.floor((members.length + fiefIds.length) / 3)),
+        influence: 80 + members.length * 35 + fiefIds.length * 20,
+        relation: 0,
+        fiefIds,
+        strength: members.reduce((sum, lord) => sum + lord.troops.reduce((total, stack) => total + stack.count, 0), 0),
+        isRuler: faction.kingId === leader?.id,
+        isPlayer: false,
+        leaderId: leader?.id ?? clan.leaderId,
+        memberIds: members.map(lord => lord.id),
+      }
+    }) : []
+
+    if (factionId.startsWith('rebel_')) {
+      const townId = factionId.slice('rebel_'.length)
+      const lord = worldLords.value.find(entry => entry.factionId === factionId)
+      const fiefIds = Object.entries(townStates.value).filter(([, state]) => state.ownerFactionId === factionId)
+        .map(([id]) => id)
+      clans.push({
+        id: `rebel_clan_${townId}`,
+        name: `${getTownConfig(townId)?.name ?? townId} Rebels`,
+        tier: 2,
+        influence: 50,
+        relation: -100,
+        fiefIds,
+        strength: lord?.troops.reduce((sum, stack) => sum + stack.count, 0) ?? 0,
+        isRuler: true,
+        isPlayer: false,
+        leaderId: lord?.id ?? `rebel_lord_${townId}`,
+        memberIds: lord ? [lord.id] : [],
+      })
+    }
+
+    if (playerFactionId.value === factionId || (factionId === 'player'
+      && Object.values(townStates.value).some(state => state.ownerId === 'player'))) {
+      clans.push({
+        id: 'player_clan',
+        name: 'Player Clan',
+        tier: 1,
+        influence: 0,
+        relation: 0,
+        fiefIds: Object.entries(townStates.value).filter(([id, state]) => state.ownerId === 'player'
+          && getTownConfig(id)?.settlementType !== 'village').map(([id]) => id),
+        strength: 0,
+        isRuler: factionId === 'player',
+        isPlayer: true,
+        leaderId: undefined,
+        memberIds: [],
+      })
+    }
+    return clans
+  }
+
+  // 叛乱时同步城镇归属、民兵驻军和城外叛军领主。
+  function spawnTownRebellion(townId: string, rebelFactionId: string, day: number): boolean {
+    const town = getTownConfig(townId)
+    const state = townStates.value[townId]
+    if (!town || !state || !rebelFactionId.startsWith('rebel_') || state.ownerFactionId === rebelFactionId) return false
+    const formerFactionId = state.ownerFactionId
+    const militiaCount = Math.max(12, state.garrison.reduce((sum, stack) => sum + stack.count, 0))
+    const packet = createRebelSpawnPacket(townId, town.name, town.culture ?? 'empire', day, militiaCount)
+    packet.rebelFactionId = rebelFactionId
+    state.ownerId = 'enemy'
+    state.ownerFactionId = rebelFactionId as WorldFactionId
+    state.diplomacyStatus = 'war'
+    state.garrison = packet.garrison.map(stack => ({ ...stack, xpPool: 0 }))
+    setFactionWar(rebelFactionId, formerFactionId, true)
+    const position = getSafePosition(town.x + 7, town.z + 7)
+    const existing = worldLords.value.find(lord => lord.id === packet.rebelLordId)
+    if (!existing) {
+      worldLords.value.push({
+        id: packet.rebelLordId,
+        factionId: rebelFactionId as WorldFactionId,
+        name: packet.rebelLordName,
+        clanName: packet.rebelFactionName,
+        x: position.x,
+        z: position.z,
+        troops: packet.fieldTroops.map(stack => ({ ...stack, xpPool: 0 })),
+        action: 'patrol',
+        recoveryUntilDay: 0,
+        actionProgress: 0,
+      })
+    }
+    return true
   }
 
   function setFactionWar(a: string, b: string, atWar: boolean): boolean {
-    if (a === b || ![...factions.map((entry) => entry.id), 'player'].includes(a as WorldFactionId)
-      || ![...factions.map((entry) => entry.id), 'player'].includes(b as WorldFactionId)) return false
+    if (a === b || (![...factions.map((entry) => entry.id), 'player'].includes(a as WorldFactionId)
+      && !a.startsWith('rebel_'))) return false
+    if (![...factions.map((entry) => entry.id), 'player'].includes(b as WorldFactionId) && !b.startsWith('rebel_')) return false
     for (const [from, to] of [[a, b], [b, a]]) {
       const current = new Set(factionWars.value[from!] ?? [])
       if (atWar) current.add(to!)
@@ -681,7 +784,7 @@ export const useWorldStore = defineStore('world', () => {
         treasury: Math.max(0, Math.floor(Number.isFinite(state.treasury) ? state.treasury! : 0)),
         foodReserve: Math.max(0, Math.floor(Number.isFinite(state.foodReserve) ? state.foodReserve! : 0)),
         garrison: cloneTroops(Array.isArray(state.garrison) ? state.garrison : []),
-        ownerFactionId: state.ownerId === 'player' ? 'player' : state.ownerFactionId ?? town.ownerFactionId ?? 'empire_kingdom',
+        ownerFactionId: state.ownerFactionId ?? (state.ownerId === 'player' ? 'player' : town.ownerFactionId ?? 'empire_kingdom'),
         raidedUntilDay: state.raidedUntilDay ?? 0,
         lastVillagerDay: state.lastVillagerDay ?? 0,
         marketStock: { ...initialStock(town), ...state.marketStock },
@@ -755,8 +858,13 @@ export const useWorldStore = defineStore('world', () => {
       for (const factionId of enemies) setFactionWar(playerFactionId.value ?? 'player', factionId, true)
     }
     for (const [id, wars] of Object.entries(data.factionWars ?? {})) {
+      if (!(id in factionWars.value) && id.startsWith('rebel_')) factionWars.value[id] = []
       if (!(id in factionWars.value)) continue
-      factionWars.value[id] = wars.filter((target) => target !== id && target in factionWars.value)
+      factionWars.value[id] = wars.filter((target) => target !== id
+        && (target in factionWars.value || target.startsWith('rebel_')))
+      for (const target of factionWars.value[id]!) {
+        if (!(target in factionWars.value)) factionWars.value[target] = []
+      }
     }
     // 规范化双向关系，损坏或单向旧战争表不会导致 AI 判断不一致。
     for (const [id, wars] of Object.entries(factionWars.value)) {
@@ -773,6 +881,10 @@ export const useWorldStore = defineStore('world', () => {
       const saved = data.worldLords?.find((entry) => entry.id === lord.id)
       return saved ? { ...lord, ...saved, ...getSafePosition(saved.x, saved.z), troops: cloneTroops(saved.troops) } : lord
     })
+    for (const saved of data.worldLords ?? []) {
+      if (!saved.factionId.startsWith('rebel_') || worldLords.value.some(lord => lord.id === saved.id)) continue
+      worldLords.value.push({ ...saved, ...getSafePosition(saved.x, saved.z), troops: cloneTroops(saved.troops) })
+    }
     activeAiSieges.value = (data.activeAiSieges ?? []).filter((siege) => (
       towns.some((town) => town.id === siege.townId && town.settlementType !== 'village')
       && worldLords.value.some((lord) => lord.id === siege.attackerLordId)
@@ -956,6 +1068,8 @@ export const useWorldStore = defineStore('world', () => {
     areFactionsAtWar,
     isFactionHostile,
     setFactionWar,
+    getFactionClans,
+    spawnTownRebellion,
     startAiSiege,
     removeAiSiege,
     retreatImmunityRemaining,

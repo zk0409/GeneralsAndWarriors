@@ -10,6 +10,8 @@ import { getLod2Geometry } from '../engine/ProceduralModels'
 import { getToonMaterial } from '../engine/ToonMaterialFactory'
 import { ChunkManager, getWorldHeight } from './ChunkManager'
 import { NavGrid } from './NavGrid'
+import { computeArmyFollowerTargets, stepLordTowardTarget } from './OverworldPoliticsHelper'
+import type { ArmyFollowerPosition } from './OverworldPoliticsHelper'
 import type { EnemyPartyTemplate, FactionConfig, TownConfig, WorldEnemyEntity, WorldLordEntity } from '../types/overworld'
 
 interface TroopConfig {
@@ -387,6 +389,8 @@ export class OverworldAI {
     }
     for (const lord of this.worldStore.worldLords) {
       // 友好领主只接受主动交谈，不会因擦肩而过强制打断玩家行军。
+      if (this.gameStore.activeArmy?.status === 'active'
+        && this.gameStore.activeArmy.joinedLords.some(member => member.id === lord.id)) continue
       if (!this.worldStore.isFactionHostile(lord.factionId) || lord.action === 'resting') continue
       if (Math.hypot(lord.x - playerX, lord.z - playerZ) >= 3.8) continue
       this.onEncounter?.(lord.id)
@@ -484,7 +488,31 @@ export class OverworldAI {
   // 领主定期决策，补给优先于战斗；掠夺者与主力采用不同的战时目标。
   private updateWorldLords(dt: number): void {
     const day = this.worldStore.worldDay
+    const army = this.gameStore.activeArmy
+    const joinedLordIds = army?.status === 'active' ? new Set(army.joinedLords.map(lord => lord.id)) : new Set<string>()
+    const followerTargets = new Map<string, ArmyFollowerPosition>(
+      army?.status === 'active' && joinedLordIds.size > 0
+        ? computeArmyFollowerTargets(this.gameStore.playerMapPos,
+          this.worldStore.worldLords.filter(lord => joinedLordIds.has(lord.id))).map(target => [target.lordId, target])
+        : [],
+    )
     for (const lord of this.worldStore.worldLords) {
+      const followerTarget = followerTargets.get(lord.id)
+      if (followerTarget) {
+        for (const siege of this.worldStore.activeAiSieges.filter(entry => entry.attackerLordId === lord.id)) {
+          this.worldStore.removeAiSiege(siege.id)
+        }
+        const next = stepLordTowardTarget(lord, {
+          x: followerTarget.targetX,
+          z: followerTarget.targetZ,
+        }, this.baseSpeed * 1.2, dt)
+        Object.assign(lord, this.findNearestWalkable(next.x, next.z))
+        lord.action = 'patrol'
+        lord.targetId = undefined
+        lord.actionProgress = 0
+        this.routes.delete(lord.id)
+        continue
+      }
       const template = lordTemplates.get(lord.id)
       if (!template || lord.recoveryUntilDay > day) continue
       const strength = lord.troops.reduce((sum, stack) => sum + stack.count, 0)

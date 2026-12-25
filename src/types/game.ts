@@ -66,6 +66,9 @@ export interface DailyFinanceBreakdown {
   workshopIncome: number
   caravanIncome: number
   fiefTaxIncome: number
+  mercenaryWage?: number
+  fiefMaintenance?: number
+  dailyTributeNet?: number
   netDailyChange: number
 }
 export type SquadType = 'infantry' | 'archer' | 'cavalry'
@@ -77,7 +80,7 @@ export type JoystickMode = 'fixed' | 'floating'
 export type KingdomFlagColor = 'vermilion' | 'jade' | 'ink' | 'gold'
 // 文化与王国使用独立 ID，战场阵营仍沿用 player/enemy。
 export type CultureId = 'empire' | 'vlandia' | 'sturgia' | 'khuzait' | 'aserai' | 'battania'
-export type WorldFactionId = `${CultureId}_kingdom` | 'player'
+export type WorldFactionId = `${CultureId}_kingdom` | 'player' | `rebel_${string}`
 
 // 大地图围城的器械、营地与 AI 围攻状态均写入 v2.4.0 存档。
 export type SiegeEngineType = 'onager' | 'trebuchet' | 'ballista'
@@ -314,6 +317,7 @@ export interface SaveData {
   questCaravans?: import('./overworld').QuestCaravan[]
   tradeCosts?: Record<string, { quantity: number; cost: number }>
   kingdom?: KingdomState | null
+  politics?: import('../store/gamePolitics').PoliticsSnapshot
   // 2.2 新增字段全部可缺省，导入早期存档时按新战役规则补齐。
   prisoners?: PrisonerStack[]
   capturedLords?: CapturedLordEntry[]

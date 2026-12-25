@@ -24,6 +24,8 @@ const emit = defineEmits<{
   wait: []
   tournament: []
   visitLord: [lordId: string]
+  openMarriage: []
+  openFiefManage: [townId: string]
   siegeAttack: [townId: string]
   siegeDefense: [townId: string, enemyId: string]
 }>()
@@ -649,6 +651,11 @@ function raid(): void {
         </template>
         <template v-else-if="activeTab === '领主大厅'">
           <h3 class="font-bold">城主 · {{ lordName }}　<span class="text-xs">{{ ownerName }} · 繁荣度 {{ townState.prosperity }}</span></h3>
+          <!-- 领主大厅集中提供联姻与当前封地治理入口。 -->
+          <div v-if="kind === 'town' || kind === 'castle'" class="flex flex-wrap gap-2">
+            <button class="min-h-11 px-3" @click="emit('openMarriage')">贵族联姻提亲</button>
+            <button v-if="isPlayerOwned" class="primary min-h-11 px-3" @click="emit('openFiefManage', town.id)">封地治理</button>
+          </div>
           <article v-for="q in lordQuests" :key="q.id" class="ledger flex items-center gap-2 text-xs">
             <div class="min-w-0 flex-1 leading-5">
               <b class="text-sm text-[#8d3026]">{{ q.issuer }} · {{ q.name }}{{ q.target }}</b>　好感 {{ game.lordRelations[q.giverId] ?? 0 }}

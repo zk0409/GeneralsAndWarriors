@@ -1,0 +1,93 @@
+{
+  "buildings": [
+    {
+      "id": "walls",
+      "name": "城墙",
+      "description": "每级城防等级增加 1，守城耐久增加 25%。",
+      "maxLevel": 3,
+      "costs": [350, 750, 1400],
+      "buildDays": [3, 5, 8],
+      "perLevelEffects": { "fortificationLevel": 1, "wallDurabilityRate": 0.25 }
+    },
+    {
+      "id": "granary",
+      "name": "粮仓",
+      "description": "每级粮食储备上限增加 100，每日粮食盈余增加 2。",
+      "maxLevel": 3,
+      "costs": [350, 750, 1400],
+      "buildDays": [3, 5, 8],
+      "perLevelEffects": { "foodCapacity": 100, "foodDaily": 2 }
+    },
+    {
+      "id": "marketplace",
+      "name": "市集",
+      "description": "每级每日税收增加 10%，繁荣度增加 0.3。",
+      "maxLevel": 3,
+      "costs": [350, 750, 1400],
+      "buildDays": [3, 5, 8],
+      "perLevelEffects": { "taxRate": 0.1, "prosperityDaily": 0.3 }
+    },
+    {
+      "id": "forum",
+      "name": "广场",
+      "description": "每级每日产出 1 点影响力，治安度增加 0.5。",
+      "maxLevel": 3,
+      "costs": [350, 750, 1400],
+      "buildDays": [3, 5, 8],
+      "perLevelEffects": { "influenceDaily": 1, "securityDaily": 0.5 }
+    },
+    {
+      "id": "arena",
+      "name": "竞技场",
+      "description": "每级每日忠诚度增加 0.8，举办比武时额外增加 0.4 繁荣度。",
+      "maxLevel": 3,
+      "costs": [350, 750, 1400],
+      "buildDays": [3, 5, 8],
+      "perLevelEffects": { "loyaltyDaily": 0.8, "tournamentProsperity": 0.4 }
+    },
+    {
+      "id": "barracks",
+      "name": "驻军营",
+      "description": "每级驻军军饷减少 8%，驻军上限增加 40。",
+      "maxLevel": 3,
+      "costs": [350, 750, 1400],
+      "buildDays": [3, 5, 8],
+      "perLevelEffects": { "garrisonWageRate": -0.08, "garrisonCapacity": 40 }
+    },
+    {
+      "id": "workshop_quarter",
+      "name": "工匠坊",
+      "description": "每级建筑建造速度增加 15%，每日繁荣度增加 0.2。",
+      "maxLevel": 3,
+      "costs": [350, 750, 1400],
+      "buildDays": [3, 5, 8],
+      "perLevelEffects": { "constructionSpeedRate": 0.15, "prosperityDaily": 0.2 }
+    }
+  ],
+  "dailyProjects": [
+    {
+      "id": "festival_games",
+      "name": "集市日",
+      "description": "持续举办集市与游艺，每日忠诚度增加 3；施工期间仍然生效。",
+      "effects": { "loyaltyDaily": 3 }
+    },
+    {
+      "id": "irrigation",
+      "name": "农田灌溉",
+      "description": "每日粮食盈余增加 5，繁荣度增加 0.4。",
+      "effects": { "foodDaily": 5, "prosperityDaily": 0.4 }
+    },
+    {
+      "id": "housing",
+      "name": "扩建民居",
+      "description": "每日繁荣度增加 1。",
+      "effects": { "prosperityDaily": 1 }
+    },
+    {
+      "id": "train_militia",
+      "name": "演练民兵",
+      "description": "每日补充城防民兵 2 人。",
+      "effects": { "militiaDaily": 2 }
+    }
+  ]
+}

@@ -22,6 +22,7 @@ const emit = defineEmits<{
   retreat: []
   siegeReliefField: []
   siegeReliefBreakIn: []
+  startPersuasion: []
 }>()
 
 const troops = troopsJson as TroopConfig[]
@@ -34,6 +35,12 @@ const enemyTroops = computed(() => props.assessment?.enemyTroops ?? [])
 const totalEnemy = computed(() => enemyTroops.value.reduce((sum, stack) => sum + stack.count + stack.wounded, 0))
 // 友军拜访保留兵力预览，告辞不计为撤退。
 const friendly = computed(() => props.assessment?.encounterType === 'lord' && props.assessment.hostile === false)
+const playerFactionId = computed(() => game.kingdom ? 'player' : game.vassalFactionId ?? game.mercenaryFactionId)
+// 敌对与中立领主均可游说，但不允许劝降己方势力领主。
+const canPersuade = computed(() => props.assessment?.encounterType === 'lord'
+  && Boolean(props.assessment.factionId && props.assessment.factionId !== playerFactionId.value)
+  && (game.politicalRank === 'ruler' || game.politicalRank === 'vassal'))
+const armySupport = computed(() => game.activeArmy?.status === 'active' ? game.getArmyBattleReinforcements() : null)
 const faction = computed(() => factions.find(entry => entry.id === props.assessment?.factionId))
 const maxPower = computed(() => Math.max(1, (props.assessment?.playerPower ?? 0) + (props.assessment?.estimatedPower ?? 0)))
 const playerWidth = computed(() => `${Math.min(100, ((props.assessment?.playerPower ?? 0) / maxPower.value) * 100)}%`)
@@ -99,8 +106,12 @@ function chooseReliefBreakIn(): void {
           <p>杀入城内预计伤兵 {{ breakInCost.wounded }} 人、阵亡 {{ breakInCost.killed }} 人。</p>
         </section>
         <p v-if="friendly" class="ledger">{{ enemyName }} 向你举手致意：「愿你一路顺风。{{ faction?.name }} 的商道上，也许我们还会再见。」</p>
-        <p v-else-if="mode === 'siege_attack'" class="text-xs font-bold text-[#305748]">攻城前架设器械约需 {{ (12 / (1 + world.siegeBonus)).toFixed(1) }} 小时 · 工程 {{ game.getActiveRoleSkillLevel('engineerId') }}</p>
-        <p v-else-if="mode === 'siege_defense'" class="font-bold text-[#8d3026]">弃城将损失一半税粮与部分繁荣度。</p>
+        <div v-if="armySupport && armySupport.totalAddedTroops > 0" class="inline-flex min-h-11 items-center rounded border border-emerald-500/50 bg-emerald-900/15 px-3 text-xs font-bold text-emerald-800">
+          大军团协同参战：+{{ armySupport.totalAddedTroops }} 名友军（{{ armySupport.participatingLordIds.length }} 位领主）
+        </div>
+        <button v-if="canPersuade" class="primary min-h-11 w-full" @click="emit('update:modelValue', false); emit('startPersuasion')">四轮游说劝降</button>
+        <p v-if="!friendly && mode === 'siege_attack'" class="text-xs font-bold text-[#305748]">攻城前架设器械约需 {{ (12 / (1 + world.siegeBonus)).toFixed(1) }} 小时 · 工程 {{ game.getActiveRoleSkillLevel('engineerId') }}</p>
+        <p v-if="!friendly && mode === 'siege_defense'" class="font-bold text-[#8d3026]">弃城将损失一半税粮与部分繁荣度。</p>
         <section v-if="mode === 'hideout'" class="ledger space-y-1 text-xs">
           <h3 class="font-bold text-[#305748]">精锐突击队 · {{ raiders.join('、') }}</h3>
           <div class="flex flex-wrap gap-x-4"><span v-for="(stack,i) in assessment.playerTroops" :key="i">{{ troopName(stack) }} ×{{ stack.count }}</span></div>

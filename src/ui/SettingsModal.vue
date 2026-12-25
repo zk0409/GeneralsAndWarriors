@@ -6,6 +6,7 @@ defineProps<{ modelValue: boolean; notice: string }>()
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   toggleFullscreen: []
+  openSaveTransfer: []
 }>()
 const settings = useSettingsStore()
 
@@ -45,6 +46,7 @@ const qualityOptions: Array<{ value: QualityLevel; label: string }> = [
               <button :aria-pressed="settings.muted" @click="settings.muted = !settings.muted">{{ settings.muted ? '取消静音' : '静音' }}</button>
               <button @click="emit('toggleFullscreen')">切换全屏</button>
             </div>
+            <button class="min-h-11 w-full" @click="emit('openSaveTransfer')">存档导入 / 导出 (v2.5.0)</button>
           </div>
           <div class="space-y-1 font-bold tabular-nums">
             <label class="block">背景音乐 <span class="float-right">{{ Math.round(settings.bgmVolume * 100) }}%</span>

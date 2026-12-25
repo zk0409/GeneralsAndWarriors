@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import enemyPartiesJson from './config/enemyParties.json'
+import factionsJson from './config/factions.json'
+import persuasionJson from './config/persuasion.json'
 import townsJson from './config/towns.json'
 import { bgmManager } from './audio/BgmManager'
 import { BattleScene } from './battle/BattleScene'
@@ -20,6 +22,7 @@ import { useWorldStore } from './store/useWorldStore'
 import type { BattleDebugStats, BattleResultSummary } from './types/battle'
 import type { AppSceneState, CharacterCreationPayload, KingdomFlagColor, TroopStack, UrgentDefenseAlert } from './types/game'
 import type { EncounterAssessment, EnemyPartyTemplate, TownConfig } from './types/overworld'
+import type { NobleTrait } from './types/politics'
 import BattleHUD from './ui/BattleHUD.vue'
 import BattleResultModal from './ui/BattleResultModal.vue'
 import SiegeCampPanel, { type SiegeCampPanelProps } from './ui/SiegeCampPanel.vue'
@@ -33,6 +36,12 @@ import PartyModal from './ui/PartyModal.vue'
 import PauseMenu from './ui/PauseMenu.vue'
 import SettingsModal from './ui/SettingsModal.vue'
 import TownModal from './ui/TownModal.vue'
+import ArmyAssemblyModal from './ui/ArmyAssemblyModal.vue'
+import FiefVoteModal from './ui/FiefVoteModal.vue'
+import MarriageModal from './ui/MarriageModal.vue'
+import PersuasionModal from './ui/PersuasionModal.vue'
+import SaveTransferModal from './ui/SaveTransferModal.vue'
+import VictoryScrollModal from './ui/VictoryScrollModal.vue'
 
 const settings = useSettingsStore()
 const game = useGameStore()
@@ -40,6 +49,18 @@ const saveStore = useSaveStore()
 const world = useWorldStore()
 const enemyTemplates = enemyPartiesJson as EnemyPartyTemplate[]
 const towns = townsJson as TownConfig[]
+const factions = factionsJson as Array<{
+  id: string
+  name: string
+  primaryColor: string
+  cultureId: string
+  clans: Array<{ id: string; name: string; leaderId: string }>
+  lords: Array<{ id: string; clanId: string; traits?: NobleTrait[] }>
+}>
+const persuasionConfig = persuasionJson as {
+  rules: { targetSuccesses: number; maxRounds: number; relationScaling: number; landlessBonus: number; traitBonus: number; loyaltyScaling: number; minSuccessRate: number; maxSuccessRate: number; charmCriticalScaling: number; baseBarterCost: number; wealthBarterRate: number; fiefBarterCost: number; landlessCostMultiplier: number; relationCostScaling: number; promisedFiefDiscount: number; maxPromiseDiscount: number }
+  rounds: Array<{ round: number; options: Array<{ id: string; text: string; favoredTraits: NobleTrait[]; opposedTraits: NobleTrait[]; baseSuccessRate: number; charmScaling: number; criticalRate: number }> }>
+}
 const debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1'
 const flagHexByColor: Record<KingdomFlagColor, string> = {
   vermilion: '#B8322A',
@@ -58,6 +79,18 @@ const showTown = ref(false)
 const showParty = ref(false)
 const townId = ref<string | null>(null)
 const showEncounter = ref(false)
+const showArmyAssembly = ref(false)
+const showPersuasion = ref(false)
+const showFiefVote = ref(false)
+const showMarriage = ref(false)
+const showVictoryScroll = ref(false)
+const showSaveTransfer = ref(false)
+const kingdomInitialTab = ref<'overview' | 'fiefs' | 'policies' | 'diplomacy' | 'vassals'>('overview')
+const kingdomInitialTownId = ref<string | null>(null)
+const persuasionLordId = ref<string | null>(null)
+const marriageFeedback = ref('')
+const importStatus = ref<{ ok: boolean; message: string } | null>(null)
+const exportedJson = ref('')
 type EncounterMode = 'field' | 'siege_attack' | 'siege_defense' | 'hideout'
 const encounterMode = ref<EncounterMode>('field')
 const siegeTownId = ref<string | null>(null)
@@ -83,6 +116,9 @@ let activeBattleMode: EncounterMode = 'field'
 let activeSiegeTownId: string | null = null
 let partyCountsBeforeBattle: Record<string, number> = {}
 let activeBattleIsSkirmish = false
+let activeArmyParticipants: string[] = []
+// 战后按全体友军损失率折算集结领主的部队损失。
+let activeBattleFriendlyCount = 0
 // 比武独立结算，保留入场时的战役血量和返城提示。
 let activeBattleIsTournament = false
 let campaignHpBeforeTournament = 0
@@ -176,12 +212,261 @@ const enemyName = computed(() => {
   }
   return baseName
 })
-const modalOpen = computed(() => showTown.value || showParty.value || showClan.value || showEncounter.value || showSettings.value || showKingdom.value || showBattleResult.value)
+
+const kingdomFactionId = computed(() => game.kingdom ? 'player' : game.vassalFactionId ?? game.mercenaryFactionId ?? null)
+const armyAssemblyActive = computed(() => {
+  const army = game.activeArmy
+  if (!army || army.status !== 'active') return null
+  return {
+    id: army.leaderId,
+    cohesion: army.cohesion,
+    maxCohesion: 100,
+    totalTroops: army.joinedLords.reduce((sum, lord) => sum + lord.troops.reduce((total, stack) => total + stack.count, 0), 0),
+    dailyFoodNeed: army.joinedLords.reduce((sum, lord) => sum + lord.troops.reduce((total, stack) => total + stack.count, 0), 0),
+    members: army.joinedLords.map(member => {
+      const lord = world.worldLords.find(entry => entry.id === member.id)
+      const distance = lord ? Math.round(Math.hypot(lord.x - game.playerMapPos.x, lord.z - game.playerMapPos.z)) : 0
+      return { lordId: member.id, name: lord?.name ?? member.id, clanName: lord?.clanName ?? '', troopCount: member.troops.reduce((sum, stack) => sum + stack.count, 0), distance, arrived: distance <= 14 }
+    }),
+  }
+})
+const availableAssemblyLords = computed(() => world.worldLords
+  .filter(lord => lord.factionId === kingdomFactionId.value && !game.activeArmy?.joinedLords.some(member => member.id === lord.id))
+  .map(lord => ({
+    lordId: lord.id,
+    name: lord.name,
+    clanName: lord.clanName,
+    troopCount: lord.troops.reduce((sum, stack) => sum + stack.count, 0),
+    relation: game.lordRelations[lord.id] ?? 0,
+    distance: Math.round(Math.hypot(lord.x - game.playerMapPos.x, lord.z - game.playerMapPos.z)),
+    influenceCost: 10,
+    busyReason: lord.action === 'resting' ? '领主正在休整' : null,
+  })))
+const persuasionLord = computed(() => persuasionLordId.value ? world.worldLords.find(lord => lord.id === persuasionLordId.value) : null)
+const persuasionStage = computed<'persuade' | 'barter' | 'success' | 'failed'>(() => {
+  const status = game.activePersuasion?.status
+  return status === 'barter' ? 'barter' : status === 'joined' ? 'success' : status === 'failed' ? 'failed' : 'persuade'
+})
+const persuasionOptions = computed(() => {
+  const session = game.activePersuasion
+  if (!session || persuasionStage.value !== 'persuade') return []
+  const round = persuasionConfig.rounds.find(entry => entry.round === session.round)
+  return (round?.options ?? []).map(option => {
+    const traitScore = option.favoredTraits.filter(trait => session.target.traits.includes(trait)).length
+      - option.opposedTraits.filter(trait => session.target.traits.includes(trait)).length
+    // 与游说结算引擎使用同一组配置修正，确保界面成功率与实际判定一致。
+    const chance = Math.max(persuasionConfig.rules.minSuccessRate, Math.min(persuasionConfig.rules.maxSuccessRate,
+      option.baseSuccessRate + session.charm * option.charmScaling
+      + session.relation * persuasionConfig.rules.relationScaling
+      + (session.target.isLandless ? persuasionConfig.rules.landlessBonus : 0)
+      + traitScore * persuasionConfig.rules.traitBonus
+      - session.target.loyaltyToLiege * persuasionConfig.rules.loyaltyScaling))
+    const critical = Math.max(0, Math.min(1, option.criticalRate + session.charm * persuasionConfig.rules.charmCriticalScaling))
+    return {
+      id: option.id,
+      label: option.text,
+      traitLabel: option.favoredTraits.join(' / '),
+      chancePct: Math.round(chance * 100),
+      critPct: Math.round(critical * 100),
+      description: option.opposedTraits.length ? `忌惮特质：${option.opposedTraits.join('、')}` : '以诚意和承诺打动领主',
+    }
+  })
+})
+const persuasionBarterRequired = computed(() => {
+  const session = game.activePersuasion
+  if (!session) return 0
+  const fiefCount = session.target.fiefIds.length
+  const base = persuasionConfig.rules.baseBarterCost + session.target.wealth * persuasionConfig.rules.wealthBarterRate
+    + fiefCount * persuasionConfig.rules.fiefBarterCost
+  const relationMultiplier = Math.max(0.4, Math.min(1.6, 1 - session.relation * persuasionConfig.rules.relationCostScaling))
+  return Math.ceil(base * (fiefCount ? 1 : persuasionConfig.rules.landlessCostMultiplier) * relationMultiplier)
+})
+const persuasionLogs = computed(() => (game.activePersuasion?.attempts ?? []).map(attempt => `第 ${attempt.round} 轮：${attempt.outcome}`))
+const marriageCandidates = computed(() => game.getAvailableMarriageCandidates().map(candidate => {
+  const faction = factions.find(item => item.clans.some(clan => clan.id === candidate.clanId))
+  const relation = game.lordRelations[candidate.clanId] ?? 0
+  const chance = Math.max(5, Math.min(95, Math.round((30 + game.hero.skills.charm.level * 0.1 + relation * 0.3 + game.clanTier * 4 + (candidate.cultureId === game.hero.cultureId ? 8 : 0)))))
+  return {
+    id: candidate.id,
+    name: candidate.name,
+    clanName: candidate.clanName,
+    factionName: faction?.name ?? candidate.cultureId,
+    cultureName: candidate.cultureId,
+    traits: candidate.traits,
+    topSkills: candidate.coreSkills.map(skill => ({ label: skill, level: candidate.skills[skill] })),
+    dowryCost: candidate.dowryValue,
+    relation,
+    chancePct: chance,
+    bio: candidate.biography,
+  }
+}))
+const currentSpouseView = computed(() => game.spouse ? {
+  id: game.spouse.id,
+  name: game.spouse.name,
+  clanName: factions.flatMap(faction => faction.clans).find(clan => clan.id === game.spouse?.birthClanId)?.name ?? game.spouse.birthClanId,
+  cultureName: game.spouse.cultureId,
+  roleLabel: game.spouse.governorTownId ? `封地总督：${towns.find(town => town.id === game.spouse!.governorTownId)?.name ?? game.spouse.governorTownId}` : '王室配偶',
+} : null)
+const fiefVoteCandidates = computed(() => (game.pendingFiefElection?.candidates ?? []).map(candidate => {
+  const clan = world.getFactionClans(kingdomFactionId.value ?? 'player').find(item => item.id === candidate.clanId)
+  return {
+    clanId: candidate.clanId,
+    clanName: candidate.name,
+    leaderName: world.worldLords.find(lord => lord.id === clan?.leaderId)?.name ?? candidate.name,
+    isPlayer: candidate.clanId === 'player_clan',
+    fiefCount: clan?.fiefIds.length ?? 0,
+    supportPct: Math.max(0, Math.min(100, candidate.support)),
+    supporters: [],
+  }
+}))
+const saveSummary = computed(() => ({
+  heroName: game.hero.name,
+  day: game.day,
+  clanTier: game.clanTier,
+  kingdomName: game.kingdom?.name ?? null,
+  controlledFiefs: game.victoryStats.controlledFiefs,
+  enactedPolicies: game.enactedPolicies.length,
+}))
+const victoryScrollStats = computed(() => ({
+  days: game.victoryStats.campaignDays,
+  clanTier: game.clanTier,
+  battlesWon: game.victoryStats.battlesWon,
+  enemiesDefeated: game.victoryStats.enemiesDefeated,
+  fiefsConquered: game.victoryStats.controlledFiefs,
+  vassalClans: game.victoryStats.recruitedClans,
+  renown: game.renown,
+  totalGold: game.victoryStats.goldEarned,
+}))
+const modalOpen = computed(() => showTown.value || showParty.value || showClan.value || showEncounter.value || showSettings.value
+  || showKingdom.value || showBattleResult.value || showArmyAssembly.value || showPersuasion.value || showFiefVote.value
+  || showMarriage.value || showVictoryScroll.value || showSaveTransfer.value)
 
 function notify(message: string): void {
   toast.value = message
   window.clearTimeout(toastTimer)
   toastTimer = window.setTimeout(() => { toast.value = '' }, 2200)
+}
+
+// 从不同入口打开朝政时保留目标页签与封地，方便直接处理当前事务。
+function openKingdomModal(tab: 'overview' | 'fiefs' | 'policies' | 'diplomacy' | 'vassals' = 'overview', fiefTownId: string | null = null): void {
+  kingdomInitialTab.value = tab
+  kingdomInitialTownId.value = fiefTownId
+  showKingdom.value = true
+}
+
+function openMarriageModal(): void {
+  marriageFeedback.value = ''
+  showMarriage.value = true
+}
+
+// 以世界领主和家族封地快照建立对应的四轮游说会谈。
+function openPersuasionForLord(lordId: string): void {
+  const lord = world.worldLords.find(entry => entry.id === lordId)
+  if (!lord) return
+  const clan = world.getFactionClans(lord.factionId).find(item => item.memberIds?.includes(lord.id))
+  const faction = factions.find(item => item.id === lord.factionId)
+  const nobleTraits = faction?.lords.find(item => item.id === lord.id)?.traits ?? ['cautious']
+  game.startPersuasionForLord({
+    clanId: clan?.id ?? lord.id,
+    factionId: lord.factionId,
+    traits: nobleTraits,
+    wealth: Math.max(0, lord.troops.reduce((sum, stack) => sum + stack.count, 0) * 20),
+    fiefIds: clan?.fiefIds ?? [],
+    isLandless: !(clan?.fiefIds.length),
+    loyaltyToLiege: 50,
+  }, world.areFactionsAtWar(kingdomFactionId.value ?? 'player', lord.factionId))
+  persuasionLordId.value = lordId
+  showPersuasion.value = true
+}
+
+function startPersuasionFromEncounter(): void {
+  if (encounterEnemyId.value) openPersuasionForLord(encounterEnemyId.value)
+}
+
+// 新建或追加集结领主后立即持久化军团名单。
+function summonArmyLord(lordId: string): void {
+  const lord = world.worldLords.find(entry => entry.id === lordId)
+  if (!lord) return
+  if (!game.activeArmy || game.activeArmy.status !== 'active') {
+    game.assemblePlayerArmy([lordId])
+  } else if (game.influence >= 10 && !game.activeArmy.joinedLords.some(member => member.id === lordId)) {
+    game.influence -= 10
+    game.activeArmy.joinedLords.push({ id: lord.id, troops: lord.troops.map(stack => ({ ...stack })), relation: game.lordRelations[lord.id] ?? 0 })
+  }
+  saveStore.autoSave()
+}
+
+function dismissArmyLord(lordId: string): void {
+  if (!game.activeArmy) return
+  game.activeArmy.joinedLords = game.activeArmy.joinedLords.filter(member => member.id !== lordId)
+  saveStore.autoSave()
+}
+
+function selectPersuasionOption(optionId: string): void {
+  const result = game.choosePersuasionOption(optionId)
+  if (!result.valid) notify(result.reason ?? '无法继续游说')
+  saveStore.autoSave()
+}
+
+function confirmPersuasionBarter(withFiefPromise: boolean): void {
+  // 只承诺当前实际持有、且不属于叛归目标家族的城镇或城堡。
+  const promisedFiefIds = withFiefPromise
+    ? towns.filter(town => (town.settlementType === 'town' || town.settlementType === 'castle')
+      && world.townStates[town.id]?.ownerId === 'player'
+      && !game.activePersuasion?.target.fiefIds.includes(town.id)).slice(0, 1).map(town => town.id)
+    : []
+  const discount = Math.min(persuasionConfig.rules.maxPromiseDiscount, promisedFiefIds.length * persuasionConfig.rules.promisedFiefDiscount)
+  const result = game.submitDefectionBarter({
+    gold: Math.ceil(persuasionBarterRequired.value * (1 - discount)),
+    promisedFiefIds,
+  })
+  if (!result?.success) notify(result?.reason ?? '议价失败')
+  else {
+    syncTownOwnership()
+    saveStore.autoSave()
+  }
+}
+
+function proposeMarriage(candidateId: string): void {
+  const candidate = marriageCandidates.value.find(item => item.id === candidateId)
+  if (!candidate) return
+  const result = game.submitMarriageProposal(candidateId, candidate.dowryCost)
+  marriageFeedback.value = result?.accepted ? '联姻成功，配偶已加入家族' : result?.reason ?? '提亲未获接受'
+  saveStore.autoSave()
+}
+
+function submitFiefVote(clanId: string, influenceSpend: number): void {
+  const result = game.submitFiefVote(clanId, influenceSpend)
+  if (!result?.success) notify(result?.reason ?? '投票失败')
+  else {
+    syncTownOwnership()
+    saveStore.autoSave()
+  }
+}
+
+function refreshExport(): void {
+  exportedJson.value = saveStore.exportSlotJson()
+}
+
+function importJson(rawJson: string): void {
+  // 先验证完整存档，再载入并重建大地图实体。
+  const validation = saveStore.validateExportJson(rawJson)
+  if (!validation.ok) {
+    importStatus.value = { ok: false, message: validation.errors.join('；') }
+    return
+  }
+  const result = saveStore.importSaveJson(rawJson)
+  importStatus.value = result.ok ? { ok: true, message: '存档导入成功' } : { ok: false, message: result.error ?? '存档导入失败' }
+  if (result.ok) {
+    openOverworld()
+    refreshExport()
+  }
+}
+
+// 将叛乱告警定位到大地图上的对应据点。
+function focusOverworldTown(targetTownId: string): void {
+  const town = towns.find(entry => entry.id === targetTownId)
+  if (town) overworldScene.value?.camera.centerOn(town.x, town.z)
 }
 
 // 铭牌、任务追踪与地面点击共用夜袭判定，白天到达时留在营地外等候玩家决定。
@@ -544,7 +829,14 @@ function engageEncounter(sendTroops = false): void {
   world.encounterLordId = null
   showEncounter.value = false
   // 夜袭始终采用遭遇时的健康精锐快照，亲征和坐镇的后备兵均不得混入。
-  const playerStacks = activeBattleMode === 'hideout' ? assessment.playerTroops ?? [] : game.party
+  const armySupport = activeBattleMode === 'hideout' ? { participatingLordIds: [], mergedTroops: [] as TroopStack[] } : game.getArmyBattleReinforcements()
+  activeArmyParticipants = [...armySupport.participatingLordIds]
+  // 亲征时把友军并入战场，坐镇时并入模拟战斗的玩家部队。
+  const playerStacks: TroopStack[] = (activeBattleMode === 'hideout' ? assessment.playerTroops ?? [] : game.party).map(stack => ({ ...stack }))
+  if (sendTroops) playerStacks.push(...armySupport.mergedTroops.map(stack => ({ ...stack, xpPool: 0 })))
+  else garrison.push(...armySupport.mergedTroops.map(stack => ({ ...stack, xpPool: 0 })))
+  // 记录本场友军总兵力，避免把守军或军团支援误算成超额伤亡。
+  activeBattleFriendlyCount = [...playerStacks, ...garrison].reduce((sum, stack) => sum + stack.count, 0)
   const skillModifiers = campaignModifiers.value
   const campSetup = activeBattleMode === 'siege_attack' && activeSiegeTownId
     ? game.buildSiegeBattleSetupFromCamp()
@@ -632,6 +924,11 @@ function finishBattleResult(selection?: CampaignResult): void {
     const remainingHp = battleScene.value?.combat.hero.hp ?? game.hero.hp
     game.applyPostBattleResult(result, activeEnemyTemplateId ?? 'bandit_small')
     game.hero.hp = Math.max(1, Math.min(game.hero.maxHp, remainingHp))
+    if (activeArmyParticipants.length) {
+      const lost = Object.values(result.player.casualtiesByTroop).reduce((sum, casualties) => sum + casualties.wounded + casualties.killed, 0)
+      game.applyArmyBattleCasualties(activeArmyParticipants, lost / Math.max(1, activeBattleFriendlyCount))
+      activeArmyParticipants = []
+    }
     if (activeBattleMode === 'siege_defense' && activeSiegeTownId) {
       world.applyGarrisonCasualties(activeSiegeTownId, result.player.casualtiesByTroop, partyCountsBeforeBattle)
       const defendedState = world.townStates[activeSiegeTownId]
@@ -691,6 +988,8 @@ function finishBattleResult(selection?: CampaignResult): void {
   activeEnemyTemplateId = null
   activeBattleMode = 'field'
   activeSiegeTownId = null
+  activeArmyParticipants = []
+  activeBattleFriendlyCount = 0
   encounterMode.value = 'field'
   siegeTownId.value = null
   encounterEnemyId.value = null
@@ -812,6 +1111,12 @@ function returnToMainMenu(): void {
   showSettings.value = false
   showKingdom.value = false
   showClan.value = false
+  showArmyAssembly.value = false
+  showPersuasion.value = false
+  showFiefVote.value = false
+  showMarriage.value = false
+  showVictoryScroll.value = false
+  showSaveTransfer.value = false
 }
 
 function retreatFromBattle(): void {
@@ -861,11 +1166,18 @@ watch(() => settings.quality, (value) => {
   battleScene.value?.setQuality(value)
 })
 watch(showSettings, (visible) => { if (visible) inputs?.resetTransientInputs() })
+watch(() => Boolean(game.pendingFiefElection) && appState.value === 'OVERWORLD' && !showBattleResult.value && !game.pendingSiegeOutcome, visible => {
+  if (visible) showFiefVote.value = true
+})
+watch(() => game.shouldShowVictoryScroll && appState.value === 'OVERWORLD' && !showBattleResult.value && !game.pendingSiegeOutcome, visible => {
+  if (visible) showVictoryScroll.value = true
+})
+watch(showSaveTransfer, visible => { if (visible) { importStatus.value = null; refreshExport() } })
 watch(() => [game.hero.originId, game.hero.equipment.horseId], () => {
   // 出身主题或战马槽变化时即时刷新大地图主角棋子。
   overworldScene.value?.party.refreshHeroVisual()
 })
-watch([showTown, showParty, showEncounter, showSettings, showKingdom, showClan, showBattleResult], (open, previous) => {
+watch([showTown, showParty, showEncounter, showSettings, showKingdom, showClan, showBattleResult, showArmyAssembly, showPersuasion, showFiefVote, showMarriage, showVictoryScroll, showSaveTransfer], (open, previous) => {
   // 模态打开时暂停世界并清空地图触点，城镇或军帐关闭后自动存档。
   if (modalOpen.value) inputs?.resetTransientInputs()
   const current = overworldScene.value
@@ -923,7 +1235,7 @@ onBeforeUnmount(() => {
       @confirm="startNewGame"
       @cancel="appState = 'MAIN_MENU'"
     />
-    <OverworldHUD v-if="overworldScene" :scene="overworldScene" :player-flag-hex="playerFlagHex" @open-party="showParty = true" @open-clan="showClan = true" @respond-siege-alert="respondToSiegeAlert" />
+    <OverworldHUD v-if="overworldScene" :scene="overworldScene" :player-flag-hex="playerFlagHex" @open-party="showParty = true" @open-clan="showClan = true" @open-kingdom="openKingdomModal()" @focus-town="focusOverworldTown" @respond-siege-alert="respondToSiegeAlert" />
     <SiegeCampPanel
       v-if="appState === 'OVERWORLD' && siegeCampPanelState && !modalOpen"
       v-bind="siegeCampPanelState"
@@ -958,7 +1270,7 @@ onBeforeUnmount(() => {
     <button
       v-if="appState === 'OVERWORLD'"
       class="primary absolute bottom-[max(.75rem,var(--safe-area-bottom))] left-[calc(max(.75rem,var(--safe-area-left))+56px)] z-20 min-h-12 min-w-16 px-3"
-      @click="showKingdom = true"
+      @click="openKingdomModal()"
     >朝政</button>
     <div v-if="appState === 'BATTLE_LOADING'" class="absolute inset-0 z-30 grid place-items-center bg-[#1F1E1C]/75 text-xl font-bold tracking-[.2em] text-[#F5EFE2]">
       正在整军布阵
@@ -982,9 +1294,11 @@ onBeforeUnmount(() => {
     </Transition>
     <TownModal v-model="showTown" :town-id="townId" :arena-notice="arenaNotice" @tournament="enterTournament" @siege-attack="startSiegeCampForTown" @siege-defense="openSiegeDefenseEncounter"
       @wait="overworldScene?.setMoveSpeedScale(2); overworldScene?.setWaiting(true)"
-      @visit-lord="overworldScene?.approachLord($event)" />
-    <KingdomModal v-model="showKingdom" @siege-attack="startSiegeCampForTown" @siege-defense="openSiegeDefenseEncounter" />
-    <ClanModal v-if="showClan" v-model="showClan" />
+      @visit-lord="overworldScene?.approachLord($event)"
+      @open-marriage="openMarriageModal"
+      @open-fief-manage="(id) => { townId = id; showTown = false; openKingdomModal('fiefs', id) }" />
+    <KingdomModal v-model="showKingdom" :initial-tab="kingdomInitialTab" :initial-town-id="kingdomInitialTownId" @siege-attack="startSiegeCampForTown" @siege-defense="openSiegeDefenseEncounter" @open-army-assembly="showArmyAssembly = true" @open-persuasion="openPersuasionForLord" @open-victory-scroll="showVictoryScroll = true" />
+    <ClanModal v-if="showClan" v-model="showClan" @open-marriage="openMarriageModal" />
     <PartyModal v-model="showParty" />
     <EncounterModal
       v-model="showEncounter"
@@ -997,8 +1311,81 @@ onBeforeUnmount(() => {
       @retreat="retreatEncounter"
       @siege-relief-field="engageEncounter()"
       @siege-relief-break-in="beginSiegeBreakIn"
+      @start-persuasion="startPersuasionFromEncounter"
     />
-    <SettingsModal v-model="showSettings" :notice="toast" @toggle-fullscreen="toggleFullscreen" />
+    <SettingsModal v-model="showSettings" :notice="toast" @toggle-fullscreen="toggleFullscreen" @open-save-transfer="showSaveTransfer = true" />
+    <ArmyAssemblyModal
+      v-model="showArmyAssembly"
+      :kingdom-name="game.kingdom?.name ?? game.hero.clanName"
+      :player-influence="game.influence"
+      :player-food="game.food"
+      :active-army="armyAssemblyActive"
+      :available-lords="availableAssemblyLords"
+      @summon-lord="summonArmyLord"
+      @dismiss-lord="dismissArmyLord"
+      @boost-cohesion="game.boostActiveArmyCohesion()"
+      @disband-army="game.disbandPlayerArmy()"
+    />
+    <PersuasionModal
+      v-model="showPersuasion"
+      :lord-name="persuasionLord?.name ?? '未知领主'"
+      :clan-name="persuasionLord?.clanName ?? ''"
+      :faction-name="factions.find(faction => faction.id === game.activePersuasion?.target.factionId)?.name ?? ''"
+      :charm-level="game.hero.skills.charm.level"
+      :relation="game.activePersuasion?.relation ?? 0"
+      :is-landless="game.activePersuasion?.target.isLandless ?? true"
+      :stage="persuasionStage"
+      :round="game.activePersuasion?.round ?? 1"
+      :max-rounds="persuasionConfig.rules.maxRounds"
+      :successes="game.activePersuasion?.successes ?? 0"
+      :required-successes="persuasionConfig.rules.targetSuccesses"
+      :options="persuasionOptions"
+      :barter-gold-required="persuasionBarterRequired"
+      :player-gold="game.gold"
+      :brings-fiefs="Boolean(game.activePersuasion?.target.fiefIds.length)"
+      :log-messages="persuasionLogs"
+      @select-option="selectPersuasionOption"
+      @confirm-barter="confirmPersuasionBarter"
+      @close="showPersuasion = false"
+    />
+    <FiefVoteModal
+      :model-value="showFiefVote"
+      :town-name="towns.find(town => town.id === game.pendingFiefElection?.townId)?.name ?? game.pendingFiefElection?.townId ?? ''"
+      :player-influence="game.influence"
+      :candidates="fiefVoteCandidates"
+      :resolved-winner-name="game.pendingFiefElection?.status === 'resolved' ? fiefVoteCandidates.find(candidate => candidate.clanId === game.pendingFiefElection?.winnerClanId)?.clanName ?? null : null"
+      @update:model-value="showFiefVote = $event"
+      @vote="submitFiefVote"
+      @close="game.pendingFiefElection = null; showFiefVote = false"
+    />
+    <MarriageModal
+      v-model="showMarriage"
+      :current-spouse="currentSpouseView"
+      :candidates="marriageCandidates"
+      :player-gold="game.gold"
+      :player-charm="game.hero.skills.charm.level"
+      :feedback="marriageFeedback"
+      @propose="proposeMarriage"
+    />
+    <VictoryScrollModal
+      :model-value="showVictoryScroll"
+      :kingdom-name="game.kingdom?.name ?? game.hero.clanName"
+      :ruler-name="game.hero.name"
+      :banner="game.hero.banner"
+      :stats="victoryScrollStats"
+      @update:model-value="showVictoryScroll = $event"
+      @continue-sandbox="game.victoryAcknowledged = true; showVictoryScroll = false; saveStore.autoSave()"
+      @return-menu="game.victoryAcknowledged = true; saveStore.autoSave(); returnToMainMenu()"
+    />
+    <SaveTransferModal
+      v-model="showSaveTransfer"
+      current-version="2.5.0"
+      :exported-json="exportedJson"
+      :summary="saveSummary"
+      :import-status="importStatus"
+      @refresh-export="refreshExport"
+      @import-json="importJson"
+    />
     <BattleResultModal
       v-model="showBattleResult"
       :result="battleResult"

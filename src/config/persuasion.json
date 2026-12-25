@@ -1,0 +1,181 @@
+{
+  "rules": {
+    "maxRounds": 4,
+    "targetSuccesses": 4,
+    "criticalSuccesses": 2,
+    "relationScaling": 0.0025,
+    "landlessBonus": 0.2,
+    "traitBonus": 0.08,
+    "loyaltyScaling": 0.0015,
+    "minSuccessRate": 0.05,
+    "maxSuccessRate": 0.95,
+    "charmCriticalScaling": 0.00025,
+    "baseBarterCost": 12000,
+    "wealthBarterRate": 0.15,
+    "fiefBarterCost": 8000,
+    "landlessCostMultiplier": 0.35,
+    "relationCostScaling": 0.003,
+    "promisedFiefDiscount": 0.2,
+    "maxPromiseDiscount": 0.6
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "options": [
+        { "id": "r1_justice", "approach": "justice", "text": "你的人民需要和平，我们能够终结这场无尽的征战。", "favoredTraits": ["merciful", "generous"], "opposedTraits": ["greedy"], "baseSuccessRate": 0.46, "charmScaling": 0.001, "criticalRate": 0.1, "severeFailureRate": 0.08 },
+        { "id": "r1_honor", "approach": "honor", "text": "真正的荣耀属于守护誓言本意的人，而非昏庸的王座。", "favoredTraits": ["honorable", "bold"], "opposedTraits": ["cautious"], "baseSuccessRate": 0.42, "charmScaling": 0.0011, "criticalRate": 0.14, "severeFailureRate": 0.12 },
+        { "id": "r1_profit", "approach": "profit", "text": "你的家族值得更丰厚的领地与报偿。", "favoredTraits": ["greedy", "calculating"], "opposedTraits": ["honorable"], "baseSuccessRate": 0.48, "charmScaling": 0.0009, "criticalRate": 0.08, "severeFailureRate": 0.1 },
+        { "id": "r1_strategy", "approach": "strategy", "text": "看看边境与军粮，你的君主已无力扭转战局。", "favoredTraits": ["calculating", "cautious"], "opposedTraits": ["bold"], "baseSuccessRate": 0.44, "charmScaling": 0.001, "criticalRate": 0.12, "severeFailureRate": 0.08 }
+      ]
+    },
+    {
+      "round": 2,
+      "options": [
+        { "id": "r2_justice", "approach": "justice", "text": "让乡民不再为贵族的私怨付出代价，与我共同治理这片土地。", "favoredTraits": ["merciful", "honorable"], "opposedTraits": ["greedy"], "baseSuccessRate": 0.43, "charmScaling": 0.0011, "criticalRate": 0.1, "severeFailureRate": 0.1 },
+        { "id": "r2_honor", "approach": "honor", "text": "我将尊重你的旗帜，你将在新王国保有应得的尊严。", "favoredTraits": ["honorable", "bold"], "opposedTraits": ["calculating"], "baseSuccessRate": 0.45, "charmScaling": 0.001, "criticalRate": 0.13, "severeFailureRate": 0.1 },
+        { "id": "r2_profit", "approach": "profit", "text": "与其为失地的君主流血，不如替子孙争得一处安身的封地。", "favoredTraits": ["greedy", "cautious"], "opposedTraits": ["generous"], "baseSuccessRate": 0.46, "charmScaling": 0.001, "criticalRate": 0.09, "severeFailureRate": 0.13 },
+        { "id": "r2_strategy", "approach": "strategy", "text": "你的军力加上我的盟友，足以让下一场围城不必发生。", "favoredTraits": ["calculating", "merciful"], "opposedTraits": ["bold"], "baseSuccessRate": 0.44, "charmScaling": 0.0011, "criticalRate": 0.11, "severeFailureRate": 0.09 }
+      ]
+    },
+    {
+      "round": 3,
+      "options": [
+        { "id": "r3_justice", "approach": "justice", "text": "我要建立让六族都能安居的法度，你可以亲自参与立法。", "favoredTraits": ["merciful", "generous"], "opposedTraits": ["cautious"], "baseSuccessRate": 0.41, "charmScaling": 0.0012, "criticalRate": 0.12, "severeFailureRate": 0.1 },
+        { "id": "r3_honor", "approach": "honor", "text": "我愿以自己的名誉担保，你的旧部与家人都将得到善待。", "favoredTraits": ["honorable", "merciful"], "opposedTraits": ["greedy"], "baseSuccessRate": 0.43, "charmScaling": 0.0011, "criticalRate": 0.15, "severeFailureRate": 0.14 },
+        { "id": "r3_profit", "approach": "profit", "text": "粮饷、通商与新封地都可以谈，你的家族不会被抛在胜利之外。", "favoredTraits": ["greedy", "calculating"], "opposedTraits": ["honorable"], "baseSuccessRate": 0.45, "charmScaling": 0.001, "criticalRate": 0.1, "severeFailureRate": 0.12 },
+        { "id": "r3_strategy", "approach": "strategy", "text": "趁你的军队尚且完整作出决定，远胜败军之后受人摆布。", "favoredTraits": ["calculating", "cautious"], "opposedTraits": ["bold"], "baseSuccessRate": 0.42, "charmScaling": 0.0012, "criticalRate": 0.13, "severeFailureRate": 0.12 }
+      ]
+    },
+    {
+      "round": 4,
+      "options": [
+        { "id": "r4_justice", "approach": "justice", "text": "请为那些期待明日的人举起新的旗帜。", "favoredTraits": ["merciful", "generous"], "opposedTraits": ["greedy"], "baseSuccessRate": 0.4, "charmScaling": 0.0013, "criticalRate": 0.16, "severeFailureRate": 0.12 },
+        { "id": "r4_honor", "approach": "honor", "text": "与我并肩，让后世记住你在此刻作出的勇敢选择。", "favoredTraits": ["bold", "honorable"], "opposedTraits": ["cautious"], "baseSuccessRate": 0.4, "charmScaling": 0.0012, "criticalRate": 0.2, "severeFailureRate": 0.18 },
+        { "id": "r4_profit", "approach": "profit", "text": "现在立下契约，我会拿出足额诚意兑现对你家族的承诺。", "favoredTraits": ["greedy", "calculating"], "opposedTraits": ["generous"], "baseSuccessRate": 0.44, "charmScaling": 0.0011, "criticalRate": 0.12, "severeFailureRate": 0.15 },
+        { "id": "r4_strategy", "approach": "strategy", "text": "大势已经明朗，今日的盟友将共同决定明日的大陆。", "favoredTraits": ["calculating", "cautious"], "opposedTraits": ["honorable"], "baseSuccessRate": 0.42, "charmScaling": 0.0012, "criticalRate": 0.15, "severeFailureRate": 0.13 }
+      ]
+    }
+  ],
+  "marriageRules": {
+    "minimumAge": 18,
+    "baseSuccessRate": 0.3,
+    "charmScaling": 0.001,
+    "relationScaling": 0.003,
+    "clanTierScaling": 0.04,
+    "sameCultureBonus": 0.08,
+    "minSuccessRate": 0.05,
+    "maxSuccessRate": 0.95,
+    "relationDowryScaling": 0.003,
+    "minimumDowryMultiplier": 0.6
+  },
+  "marriageCandidates": [
+    {
+      "id": "spouse_ira", "name": "伊拉", "clanId": "empire_clan_0", "clanName": "阿伦尼科斯", "cultureId": "empire", "gender": "female", "age": 24,
+      "traits": ["bold", "honorable"], "attributes": { "vigor": 6, "control": 3, "endurance": 5, "cunning": 4, "social": 6, "intelligence": 4 },
+      "skills": { "oneHanded": 150, "twoHanded": 80, "polearm": 120, "bow": 45, "crossbow": 35, "throwing": 50, "riding": 130, "athletics": 100, "smithing": 25, "scouting": 55, "tactics": 110, "roguery": 20, "charm": 120, "leadership": 140, "trade": 45, "steward": 100, "medicine": 35, "engineering": 55 },
+      "coreSkills": ["oneHanded", "leadership", "riding"],
+      "equipment": { "mainWeaponId": "sword_arming", "rangedWeaponId": null, "offhandShieldId": "shield_steel", "polearmWeaponId": "lance_knight", "armorId": "armor_plate", "horseId": "horse_barded" },
+      "dowryValue": 18000, "biography": "帝国贵胄，擅长统率重骑与稳定帝国城镇。",
+      "dialogue": { "player": "愿让两家的旗帜并肩前行，也让我们的意愿先于盟约。", "candidate": "若你愿同我分享战场与议事厅，我便认真考虑这份约定。" }
+    },
+    {
+      "id": "spouse_leon", "name": "莱昂", "clanId": "empire_clan_2", "clanName": "佩特罗斯", "cultureId": "empire", "gender": "male", "age": 27,
+      "traits": ["calculating", "merciful"], "attributes": { "vigor": 4, "control": 3, "endurance": 4, "cunning": 6, "social": 5, "intelligence": 7 },
+      "skills": { "oneHanded": 100, "twoHanded": 45, "polearm": 75, "bow": 40, "crossbow": 80, "throwing": 30, "riding": 85, "athletics": 70, "smithing": 40, "scouting": 70, "tactics": 135, "roguery": 25, "charm": 100, "leadership": 95, "trade": 85, "steward": 155, "medicine": 80, "engineering": 120 },
+      "coreSkills": ["steward", "tactics", "engineering"],
+      "equipment": { "mainWeaponId": "sword_arming", "rangedWeaponId": "crossbow_medieval", "offhandShieldId": null, "polearmWeaponId": null, "armorId": "armor_mail", "horseId": "horse_war" },
+      "dowryValue": 14000, "biography": "熟悉帝国律法与城防工程的年轻贵族。",
+      "dialogue": { "player": "我希望我们的婚约也能给百姓带来安定。", "candidate": "让我看见你的治理与担当，我们便有共同的未来。" }
+    },
+    {
+      "id": "spouse_liena", "name": "莉耶娜", "clanId": "vlandia_clan_0", "clanName": "德伊·梅罗克", "cultureId": "vlandia", "gender": "female", "age": 23,
+      "traits": ["honorable", "generous"], "attributes": { "vigor": 6, "control": 4, "endurance": 6, "cunning": 3, "social": 5, "intelligence": 4 },
+      "skills": { "oneHanded": 135, "twoHanded": 80, "polearm": 155, "bow": 30, "crossbow": 95, "throwing": 25, "riding": 155, "athletics": 90, "smithing": 25, "scouting": 50, "tactics": 100, "roguery": 15, "charm": 100, "leadership": 125, "trade": 40, "steward": 90, "medicine": 40, "engineering": 45 },
+      "coreSkills": ["polearm", "riding", "oneHanded"],
+      "equipment": { "mainWeaponId": "sword_arming", "rangedWeaponId": null, "offhandShieldId": "shield_kite", "polearmWeaponId": "lance_knight", "armorId": "armor_plate", "horseId": "horse_barded" },
+      "dowryValue": 17500, "biography": "恪守骑士誓约的瓦兰迪亚贵女，善于冲锋领军。",
+      "dialogue": { "player": "我愿与你共同承担骑士誓约中的责任。", "candidate": "愿你守信于弱者，如同守信于我。" }
+    },
+    {
+      "id": "spouse_aldrich", "name": "阿尔德里克", "clanId": "vlandia_clan_1", "clanName": "德伊·福尔图恩", "cultureId": "vlandia", "gender": "male", "age": 26,
+      "traits": ["honorable", "cautious"], "attributes": { "vigor": 5, "control": 5, "endurance": 5, "cunning": 4, "social": 5, "intelligence": 5 },
+      "skills": { "oneHanded": 120, "twoHanded": 65, "polearm": 125, "bow": 30, "crossbow": 145, "throwing": 30, "riding": 120, "athletics": 85, "smithing": 35, "scouting": 65, "tactics": 115, "roguery": 20, "charm": 95, "leadership": 105, "trade": 70, "steward": 125, "medicine": 45, "engineering": 85 },
+      "coreSkills": ["crossbow", "steward", "polearm"],
+      "equipment": { "mainWeaponId": "sword_arming", "rangedWeaponId": "crossbow_medieval", "offhandShieldId": "shield_kite", "polearmWeaponId": "lance_knight", "armorId": "armor_mail", "horseId": "horse_war" },
+      "dowryValue": 14500, "biography": "精于城堡守备与弩手训练的瓦兰迪亚领主。",
+      "dialogue": { "player": "愿你我在和平与困境中都能相互扶持。", "candidate": "若我们都能守住承诺，这段盟约便值得珍视。" }
+    },
+    {
+      "id": "spouse_svanna", "name": "斯瓦娜", "clanId": "sturgia_clan_0", "clanName": "瓦戈维尔", "cultureId": "sturgia", "gender": "female", "age": 22,
+      "traits": ["bold", "generous"], "attributes": { "vigor": 7, "control": 4, "endurance": 6, "cunning": 4, "social": 4, "intelligence": 3 },
+      "skills": { "oneHanded": 130, "twoHanded": 165, "polearm": 100, "bow": 35, "crossbow": 25, "throwing": 130, "riding": 85, "athletics": 150, "smithing": 65, "scouting": 80, "tactics": 90, "roguery": 20, "charm": 75, "leadership": 110, "trade": 35, "steward": 80, "medicine": 45, "engineering": 35 },
+      "coreSkills": ["twoHanded", "athletics", "throwing"],
+      "equipment": { "mainWeaponId": "axe_battle", "rangedWeaponId": "throwing_axe", "offhandShieldId": "shield_wood", "polearmWeaponId": null, "armorId": "armor_mail", "horseId": "horse_war" },
+      "dowryValue": 15500, "biography": "崇尚勇气与共享战利品的北境贵女。",
+      "dialogue": { "player": "愿与你同席共饮，也与你并肩举盾。", "candidate": "在风雪里仍不放开同伴的人，才值得我托付。" }
+    },
+    {
+      "id": "spouse_oleg", "name": "奥列格", "clanId": "sturgia_clan_2", "clanName": "布罗瓦", "cultureId": "sturgia", "gender": "male", "age": 28,
+      "traits": ["merciful", "honorable"], "attributes": { "vigor": 6, "control": 3, "endurance": 6, "cunning": 4, "social": 5, "intelligence": 5 },
+      "skills": { "oneHanded": 145, "twoHanded": 110, "polearm": 100, "bow": 40, "crossbow": 25, "throwing": 100, "riding": 75, "athletics": 125, "smithing": 70, "scouting": 85, "tactics": 100, "roguery": 15, "charm": 105, "leadership": 120, "trade": 55, "steward": 130, "medicine": 90, "engineering": 55 },
+      "coreSkills": ["oneHanded", "steward", "athletics"],
+      "equipment": { "mainWeaponId": "sword_arming", "rangedWeaponId": "throwing_javelin", "offhandShieldId": "shield_wood", "polearmWeaponId": "spear_iron", "armorId": "armor_heavy", "horseId": null },
+      "dowryValue": 13000, "biography": "照料冬季粮仓与伤兵的北境贵族，深得同乡信任。",
+      "dialogue": { "player": "我希望与你建立一个能庇护家人与乡民的家。", "candidate": "若炉火能温暖每一个归人，我愿与你共同守护它。" }
+    },
+    {
+      "id": "spouse_yana", "name": "雅娜", "clanId": "khuzait_clan_0", "clanName": "乌尔浑", "cultureId": "khuzait", "gender": "female", "age": 21,
+      "traits": ["bold", "calculating"], "attributes": { "vigor": 4, "control": 7, "endurance": 6, "cunning": 5, "social": 4, "intelligence": 3 },
+      "skills": { "oneHanded": 100, "twoHanded": 45, "polearm": 120, "bow": 170, "crossbow": 20, "throwing": 65, "riding": 175, "athletics": 70, "smithing": 25, "scouting": 135, "tactics": 110, "roguery": 45, "charm": 85, "leadership": 115, "trade": 70, "steward": 80, "medicine": 40, "engineering": 25 },
+      "coreSkills": ["bow", "riding", "scouting"],
+      "equipment": { "mainWeaponId": "dao_steel", "rangedWeaponId": "bow_composite", "offhandShieldId": null, "polearmWeaponId": "spear_iron", "armorId": "armor_mail", "horseId": "horse_steppe" },
+      "dowryValue": 16000, "biography": "纵马草原的可汗之女，擅长骑射与侦察。",
+      "dialogue": { "player": "愿与你同望天际，共享辽阔的道路。", "candidate": "别用婚约束缚我的缰绳，与我一道前行。" }
+    },
+    {
+      "id": "spouse_batu", "name": "巴图", "clanId": "khuzait_clan_2", "clanName": "巴尔图", "cultureId": "khuzait", "gender": "male", "age": 25,
+      "traits": ["cautious", "generous"], "attributes": { "vigor": 5, "control": 6, "endurance": 6, "cunning": 5, "social": 5, "intelligence": 4 },
+      "skills": { "oneHanded": 110, "twoHanded": 50, "polearm": 140, "bow": 145, "crossbow": 20, "throwing": 65, "riding": 160, "athletics": 75, "smithing": 30, "scouting": 120, "tactics": 120, "roguery": 30, "charm": 90, "leadership": 125, "trade": 105, "steward": 105, "medicine": 50, "engineering": 35 },
+      "coreSkills": ["riding", "bow", "polearm"],
+      "equipment": { "mainWeaponId": "dao_steel", "rangedWeaponId": "bow_composite", "offhandShieldId": "shield_wood", "polearmWeaponId": "spear_iron", "armorId": "armor_mail", "horseId": "horse_steppe" },
+      "dowryValue": 13500, "biography": "熟悉商路与牧场的草原贵族，兼长领骑与经营。",
+      "dialogue": { "player": "愿我们的帐篷永远为彼此敞开。", "candidate": "同行需要信任，让我们一同守护家族与牧群。" }
+    },
+    {
+      "id": "spouse_arwa", "name": "阿尔瓦", "clanId": "aserai_clan_1", "clanName": "巴努·萨兰", "cultureId": "aserai", "gender": "female", "age": 24,
+      "traits": ["calculating", "generous"], "attributes": { "vigor": 6, "control": 5, "endurance": 5, "cunning": 5, "social": 6, "intelligence": 4 },
+      "skills": { "oneHanded": 150, "twoHanded": 70, "polearm": 125, "bow": 85, "crossbow": 25, "throwing": 120, "riding": 145, "athletics": 100, "smithing": 30, "scouting": 85, "tactics": 110, "roguery": 30, "charm": 130, "leadership": 115, "trade": 135, "steward": 110, "medicine": 50, "engineering": 40 },
+      "coreSkills": ["oneHanded", "riding", "trade"],
+      "equipment": { "mainWeaponId": "dao_steel", "rangedWeaponId": "throwing_javelin", "offhandShieldId": "shield_steel", "polearmWeaponId": "spear_iron", "armorId": "armor_mail", "horseId": "horse_war" },
+      "dowryValue": 16500, "biography": "兼具商路眼光与战场魄力的阿塞莱贵女。",
+      "dialogue": { "player": "愿与你共享远方的商路，也共同承担近处的责任。", "candidate": "让我看见你对盟友与家人的诚意，黄金便只是契约的一部分。" }
+    },
+    {
+      "id": "spouse_samir", "name": "萨米尔", "clanId": "aserai_clan_3", "clanName": "巴努·阿斯卡尔", "cultureId": "aserai", "gender": "male", "age": 29,
+      "traits": ["merciful", "calculating"], "attributes": { "vigor": 4, "control": 4, "endurance": 4, "cunning": 6, "social": 7, "intelligence": 6 },
+      "skills": { "oneHanded": 100, "twoHanded": 45, "polearm": 85, "bow": 70, "crossbow": 25, "throwing": 65, "riding": 115, "athletics": 70, "smithing": 35, "scouting": 90, "tactics": 95, "roguery": 45, "charm": 155, "leadership": 100, "trade": 170, "steward": 145, "medicine": 90, "engineering": 65 },
+      "coreSkills": ["trade", "charm", "steward"],
+      "equipment": { "mainWeaponId": "dao_steel", "rangedWeaponId": "bow_hunter", "offhandShieldId": "shield_wood", "polearmWeaponId": null, "armorId": "armor_light", "horseId": "horse_war" },
+      "dowryValue": 14500, "biography": "主持绿洲贸易与城务的贵族，重视互利与仁政。",
+      "dialogue": { "player": "愿我们的盟约带来长久的信任与繁荣。", "candidate": "只要你尊重彼此的选择，我愿与你分享未来。" }
+    },
+    {
+      "id": "spouse_corein", "name": "科琳", "clanId": "battania_clan_0", "clanName": "芬·格鲁芬多克", "cultureId": "battania", "gender": "female", "age": 22,
+      "traits": ["bold", "honorable"], "attributes": { "vigor": 7, "control": 6, "endurance": 6, "cunning": 4, "social": 4, "intelligence": 3 },
+      "skills": { "oneHanded": 120, "twoHanded": 175, "polearm": 110, "bow": 160, "crossbow": 20, "throwing": 90, "riding": 65, "athletics": 155, "smithing": 45, "scouting": 120, "tactics": 90, "roguery": 35, "charm": 75, "leadership": 105, "trade": 30, "steward": 75, "medicine": 50, "engineering": 30 },
+      "coreSkills": ["twoHanded", "bow", "athletics"],
+      "equipment": { "mainWeaponId": "axe_battle", "rangedWeaponId": "bow_strong", "offhandShieldId": "shield_wood", "polearmWeaponId": null, "armorId": "armor_mail", "horseId": null },
+      "dowryValue": 15500, "biography": "林地王族的勇士，精通长弓与双手武器。",
+      "dialogue": { "player": "愿与你守护林地，也共同面对林外的风暴。", "candidate": "我会亲自选择同行的人，拿出与你誓言相称的勇气。" }
+    },
+    {
+      "id": "spouse_fenric", "name": "芬里克", "clanId": "battania_clan_2", "clanName": "芬·梅利迪尔", "cultureId": "battania", "gender": "male", "age": 26,
+      "traits": ["merciful", "cautious"], "attributes": { "vigor": 5, "control": 6, "endurance": 5, "cunning": 6, "social": 4, "intelligence": 6 },
+      "skills": { "oneHanded": 105, "twoHanded": 120, "polearm": 85, "bow": 155, "crossbow": 20, "throwing": 75, "riding": 60, "athletics": 130, "smithing": 40, "scouting": 160, "tactics": 115, "roguery": 50, "charm": 90, "leadership": 95, "trade": 55, "steward": 115, "medicine": 125, "engineering": 60 },
+      "coreSkills": ["scouting", "bow", "medicine"],
+      "equipment": { "mainWeaponId": "sword_arming", "rangedWeaponId": "bow_strong", "offhandShieldId": "shield_wood", "polearmWeaponId": null, "armorId": "armor_light", "horseId": null },
+      "dowryValue": 12500, "biography": "守护林间聚落的贵族猎手，熟悉医术与同乡民情。",
+      "dialogue": { "player": "愿与你栽下属于我们家族的新树。", "candidate": "若你愿尊重这片土地与它的人民，我愿同你一起扎根。" }
+    }
+  ]
+}

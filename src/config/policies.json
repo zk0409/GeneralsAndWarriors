@@ -1,0 +1,100 @@
+[
+  {
+    "id": "royal_guard",
+    "name": "皇家卫队",
+    "description": "统治者带兵上限增加 40，非统治者每日影响力减少 0.2。",
+    "influenceCost": 100,
+    "effects": { "rulerPartyCapacity": 40, "vassalDailyInfluence": -0.2 }
+  },
+  {
+    "id": "noble_retinues",
+    "name": "贵族随从",
+    "description": "四级及以上家族带兵上限增加 30，每日影响力减少 0.5。",
+    "influenceCost": 100,
+    "effects": { "tier4PartyCapacity": 30, "tier4DailyInfluence": -0.5 }
+  },
+  {
+    "id": "tribunes_of_the_people",
+    "name": "护民官",
+    "description": "封地每日忠诚度增加 1，领地税收减少 5%。",
+    "influenceCost": 50,
+    "effects": { "loyaltyDaily": 1, "taxRate": -0.05 }
+  },
+  {
+    "id": "forgiveness_of_debts",
+    "name": "宽恕之道",
+    "description": "封地每日忠诚度增加 1.5，城池税赋减少 10%。",
+    "influenceCost": 50,
+    "effects": { "loyaltyDaily": 1.5, "taxRate": -0.1 }
+  },
+  {
+    "id": "debasement_of_currency",
+    "name": "货币贬值",
+    "description": "每日税赋增加 18%，封地每日忠诚度减少 1。",
+    "influenceCost": 75,
+    "effects": { "taxRate": 0.18, "loyaltyDaily": -1 }
+  },
+  {
+    "id": "bailiffs",
+    "name": "法警巡逻",
+    "description": "封地每日治安度增加 1.2，每处城池每日维护费增加 10 第纳尔。",
+    "influenceCost": 50,
+    "effects": { "securityDaily": 1.2, "maintenanceDaily": 10 }
+  },
+  {
+    "id": "land_tax",
+    "name": "土地税",
+    "description": "领地税收增加 12%，每日繁荣度增速减少 0.2。",
+    "influenceCost": 75,
+    "effects": { "taxRate": 0.12, "prosperityDaily": -0.2 }
+  },
+  {
+    "id": "guild_privilege",
+    "name": "行会特权",
+    "description": "封地每日繁荣度增加 0.6，工坊净利增加 12%。",
+    "influenceCost": 75,
+    "effects": { "prosperityDaily": 0.6, "workshopProfitRate": 0.12 }
+  },
+  {
+    "id": "grazing_rights",
+    "name": "放牧权",
+    "description": "封地每日忠诚度增加 0.5，粮食盈余增加 3，税收减少 5%。",
+    "influenceCost": 50,
+    "effects": { "loyaltyDaily": 0.5, "foodDaily": 3, "taxRate": -0.05 }
+  },
+  {
+    "id": "feudal_inheritance",
+    "name": "封建继承法",
+    "description": "领地分封投票消耗的影响力减少 20%。",
+    "influenceCost": 75,
+    "effects": { "fiefVoteCostRate": -0.2 }
+  },
+  {
+    "id": "sacred_majesty",
+    "name": "神圣王权",
+    "description": "统治者每日影响力增加 3，封臣每日影响力减少 0.3。",
+    "influenceCost": 100,
+    "effects": { "rulerDailyInfluence": 3, "vassalDailyInfluence": -0.3 }
+  },
+  {
+    "id": "marshals_levy",
+    "name": "军团征召令",
+    "description": "召集军团消耗的影响力减少 25%，每日凝聚力衰减减少 20%。",
+    "influenceCost": 100,
+    "effects": { "summonCostRate": -0.25, "cohesionDecayRate": -0.2 }
+  },
+  {
+    "id": "castle_charters",
+    "name": "城堡特许状",
+    "description": "封地建筑建造速度增加 25%。",
+    "influenceCost": 75,
+    "effects": { "constructionSpeedRate": 0.25 }
+  },
+  {
+    "id": "militia_veterans",
+    "name": "民兵老兵制",
+    "description": "每日城防民兵补充增加 2，驻军军饷减少 10%。",
+    "influenceCost": 50,
+    "effects": { "militiaDaily": 2, "garrisonWageRate": -0.1 }
+  }
+]

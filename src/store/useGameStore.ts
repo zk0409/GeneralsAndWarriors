@@ -13,9 +13,12 @@ import type {
   EquippedHeroState,
   KingdomFlagColor,
   KingdomState,
+  CultureId,
+  WorldFactionId,
   QuestProgress,
   TroopStack,
 } from '../types/game'
+import type { PolicyId } from '../types/politics'
 import { createGameEconomy, type InventoryEntry } from './gameEconomy'
 import { createGameProgression } from './gameProgression'
 import { useWorldStore } from './useWorldStore'
@@ -23,6 +26,8 @@ import { createGameSkills, heroDevelopment } from './gameSkills'
 import { createGameClan } from './gameClan'
 import { createGameQuests } from './gameQuests'
 import { createGameSiege } from './gameSiege'
+import { createGamePolitics, type PoliticsDailyBreakdown } from './gamePolitics'
+import { collectArmyBattleReinforcements, distributeArmyBattleCasualties } from '../overworld/OverworldPoliticsHelper'
 
 interface TroopConfig {
   id: string
@@ -103,6 +108,9 @@ export const useGameStore = defineStore('game', () => {
     removeInventory: (id, n): number => economy.removeInventory(id, n) })
   const skills = createGameSkills(hero, clan)
   const { activeSkillModifiers, grantSkillXp, getWeaponSkill } = skills
+  let politics!: ReturnType<typeof createGamePolitics>
+  const playerKingdomId = computed(() => kingdom.value ? 'player'
+    : politics.vassalFactionId.value ?? politics.mercenaryFactionId.value)
   const culture = computed(() => cultures.find((entry) => entry.id === hero.value.cultureId) ?? cultures[0]!)
   const culturePassives = computed(() => culture.value.passives)
   watch(() => activeSkillModifiers.value.siegeBonus + (culturePassives.value.siegeBuildBonus ?? 0), bonus => {
@@ -117,6 +125,7 @@ export const useGameStore = defineStore('game', () => {
   const companionMightBonus = computed(() => companionGeneral.value?.trait === 'warrior' ? 3 : 0)
   const partyCapacity = computed(() => (
     20 + clan.clanTier.value * 20 + activeSkillModifiers.value.partyCapacity
+    + (politics?.clanPolicyEffects.value.partyCapacity ?? 0)
     + (companionAppointed.value ? 15 : 0)
   ))
   const commandMorale = computed(() => Math.min(115, morale.value + (companionAppointed.value ? 15 : 0)))
@@ -146,11 +155,8 @@ export const useGameStore = defineStore('game', () => {
     const power = troopPower + companionPower.value + (hero.value.stats.might + companionMightBonus.value) * 12 + hero.value.stats.vitality * 5 + hero.value.level * 20
     return Math.round(power * (1 + activeSkillModifiers.value.tacticsPower))
   })
-  const canFoundKingdom = computed(() => !kingdom.value && world.playerTownCount >= 2 && clan.canFoundOwnKingdom.value)
-  const hasUnifiedKingdom = computed(() => {
-    const states = Object.values(useWorldStore().townStates)
-    return Boolean(kingdom.value) && states.length > 0 && states.every((state) => state.ownerId === 'player')
-  })
+  const canFoundKingdom = computed(() => clan.clanTier.value >= 4 && world.playerTownCount >= 1 && !kingdom.value)
+  const hasUnifiedKingdom = computed(() => politics?.victoryStats.value.victory ?? false)
 
   // 同文化总督按谋士税率结算，并在每日到账之后提升当地繁荣。
   const governors = computed(() => {
@@ -160,6 +166,7 @@ export const useGameStore = defineStore('game', () => {
     return { local, all: [...generals.map(g => g.townId!), ...assigned.map(c => c.governorTownId!)],
       bonus: [...generals.filter(g => g.trait === 'strategist').map(g => g.townId!), ...local] }
   })
+  const politicsDailyBreakdown = ref<PoliticsDailyBreakdown | null>(null)
   const dailyFinanceBreakdown = computed<DailyFinanceBreakdown>(() => {
     const perks = activeSkillModifiers.value
     const mainPartyWage = dailyWageCost.value
@@ -169,16 +176,33 @@ export const useGameStore = defineStore('game', () => {
     const garrisonWage = Object.values(world.townStates).reduce((sum, town) => sum
       + (town.ownerId === 'player' ? Math.ceil(wages(town.garrison) * Math.max(0, 1 - discount)) : 0), 0)
     const { workshopIncome, caravanIncome } = economy.dailyBusiness.value
-    const fiefTaxIncome = world.processDailyKingdomEconomy(governors.value.all, governors.value.bonus, 'preview')
-    const netDailyChange = workshopIncome + caravanIncome + fiefTaxIncome - mainPartyWage - clanPartiesWage - garrisonWage
-    return { mainPartyWage, clanPartiesWage, garrisonWage, workshopIncome, caravanIncome, fiefTaxIncome, netDailyChange }
+    const politicsDaily = politicsDailyBreakdown.value
+    const baseFiefTaxIncome = world.processDailyKingdomEconomy(governors.value.all, governors.value.bonus, 'preview')
+    const politicsFiefTaxIncome = politicsDaily?.fiefTaxIncome ?? 0
+    const fiefTaxIncome = baseFiefTaxIncome + politicsFiefTaxIncome
+    const mercenaryWage = politicsDaily?.mercenaryWage ?? 0
+    const fiefMaintenance = politicsDaily?.fiefMaintenance ?? 0
+    const dailyTributeNet = politicsDaily?.dailyTributeNet ?? politics?.dailyTributeNet.value ?? 0
+    const politicsNet = politicsDaily?.netGoldChange ?? 0
+    // 政治日结已直接记入金币；账本展示封地税时需从政治净额中扣除，避免重复计税。
+    const netDailyChange = workshopIncome + caravanIncome + fiefTaxIncome - politicsFiefTaxIncome
+      - mainPartyWage - clanPartiesWage - garrisonWage + politicsNet
+    return {
+      mainPartyWage, clanPartiesWage, garrisonWage, workshopIncome, caravanIncome, fiefTaxIncome,
+      mercenaryWage, fiefMaintenance, dailyTributeNet, netDailyChange,
+    }
   })
 
   // 日终先冻结收入与军饷，再更新市场、属性和库存，避免新一天的价格倒算昨日收入。
   function processNewDay(): void {
+    const politicsDaily = politics.tickDailyPolitics()
+    politicsDailyBreakdown.value = politicsDaily
+    for (const alert of politicsDaily.rebellionAlerts) {
+      world.spawnTownRebellion(alert.townId, alert.rebelFactionId, day.value)
+    }
     const ledger = dailyFinanceBreakdown.value
     processDailyBusiness()
-    gold.value = Math.max(0, gold.value + ledger.netDailyChange)
+    gold.value = Math.max(0, gold.value + ledger.netDailyChange - politicsDaily.netGoldChange)
     world.processDailyKingdomEconomy(governors.value.all, governors.value.bonus, 'direct')
     for (const id of governors.value.local) {
       const town = world.townStates[id]!
@@ -276,6 +300,41 @@ export const useGameStore = defineStore('game', () => {
   })
   const questSystem = createGameQuests({ hero, gold, day, timeOfDay, food, renown, party, inventory, playerMapPos,
     grantSkillXp, activeSkillModifiers, lordRelations: progression.lordRelations, removeInventory: economy.removeInventory })
+  politics = createGamePolitics({
+    day,
+    gold,
+    renown,
+    clanTier: clan.clanTier,
+    hero,
+    heroAge: computed(() => 24 + Math.floor(day.value / 365)),
+    playerClanId: computed(() => 'player_clan'),
+    playerKingdomId,
+    kingdomName: computed(() => kingdom.value?.name ?? hero.value.clanName),
+    playerCultureId: computed(() => hero.value.cultureId),
+    party,
+    worldLords: computed(() => world.worldLords),
+    townStates: computed(() => world.townStates),
+    lordRelations: progression.lordRelations,
+    getTownConfig: world.getTownConfig,
+    isFactionHostile: world.isFactionHostile,
+    setFactionWar: world.setFactionWar,
+    setTownOwnership: world.setTownOwnership,
+    getFactionClans: world.getFactionClans,
+    addCompanion: (companion) => {
+      if (!clan.companions.value.some(entry => entry.id === companion.id)) clan.companions.value.push(companion)
+    },
+    grantSkillXp,
+  })
+  watch(
+    () => [politics.politicalRank.value, politics.vassalFactionId.value, politics.mercenaryFactionId.value] as const,
+    ([rank, vassalFactionId, mercenaryFactionId]) => {
+      clan.politicalRank.value = rank
+      world.playerFactionId = rank === 'ruler' ? 'player'
+        : rank === 'vassal' ? vassalFactionId as WorldFactionId | null
+          : rank === 'mercenary' ? mercenaryFactionId as WorldFactionId | null : null
+    },
+    { immediate: true, flush: 'sync' },
+  )
   siege = createGameSiege({
     world,
     hero,
@@ -296,8 +355,80 @@ export const useGameStore = defineStore('game', () => {
     enemyTemplateId: string,
   ): void {
     progression.applyPostBattleResult(result, enemyTemplateId)
+    if (result.battleType !== 'tournament') {
+      // 战役统计与战争账本只记录真实战斗，比赛不计入征服战绩。
+      const playerCasualties = result.player.killed + result.player.wounded
+      const enemyCasualties = result.enemy.killed + result.enemy.wounded
+      politics.campaignTotals.value.battlesFought += 1
+      politics.campaignTotals.value.troopsLost += playerCasualties
+      politics.campaignTotals.value.enemiesDefeated += result.enemy.killed
+      politics.campaignTotals.value.goldEarned += Math.max(0, result.copperGained)
+      if (result.victory) politics.campaignTotals.value.battlesWon += 1
+      if (result.victory && result.battleType === 'siege_defense') politics.campaignTotals.value.siegesWon += 1
+      const enemyLord = world.worldLords.find(lord => lord.id === enemyTemplateId)
+      const enemyFactionId = enemyLord?.factionId ?? world.getTownConfig(enemyTemplateId)?.ownerFactionId
+      if (result.victory && enemyFactionId) {
+        // 胜利按敌军损失奖励影响力，并更新该阵营战争损失。
+        politics.influence.value += Math.max(5, Math.min(25, 5 + Math.floor(enemyCasualties / 4)))
+      }
+      if (enemyFactionId) {
+        politics.recordWarEvent(enemyFactionId, {
+          ourCasualties: playerCasualties,
+          enemyCasualties,
+          ourCapturedLords: result.victory && result.capturedLordId ? 1 : 0,
+        })
+      }
+    }
     const reliefLordId = siege?.siegeReliefLordId.value
     if (reliefLordId) siege?.resolveSiegeReliefEncounter(reliefLordId, result.victory === true)
+  }
+
+  // 围城夺地后同步战争统计，并在封臣身份下开启封地投票。
+  function resolveSiegeConquest(townId?: string): boolean {
+    const conqueredTownId = townId ?? siege?.activeSiegeCamp.value?.townId
+    const previousFactionId = conqueredTownId ? world.townStates[conqueredTownId]?.ownerFactionId : undefined
+    if (!siege?.resolveSiegeConquest(conqueredTownId)) return false
+    politics.campaignTotals.value.siegesWon += 1
+    if (previousFactionId && previousFactionId !== 'player' && previousFactionId !== world.playerFactionId) {
+      politics.influence.value += 10
+      politics.recordWarEvent(previousFactionId, { ourCapturedFiefs: 1 })
+    }
+    if (politics.politicalRank.value === 'vassal' && conqueredTownId) {
+      const vassalFactionId = politics.vassalFactionId.value
+      const conquered = world.townStates[conqueredTownId]
+      if (conquered && vassalFactionId) conquered.ownerFactionId = vassalFactionId as WorldFactionId
+      const fief = politics.ensureFiefState(conqueredTownId)
+      if (fief && vassalFactionId) fief.ownerFactionId = vassalFactionId
+      politics.openFiefElection(conqueredTownId, true)
+    }
+    return true
+  }
+
+  // 汇总地图上已加入玩家军团、且能赶到战场的领主部队。
+  function getArmyBattleReinforcements() {
+    const army = politics.activeArmy.value
+    const joined = army?.status === 'active' ? army.joinedLords.flatMap(member => {
+      const lord = world.worldLords.find(entry => entry.id === member.id)
+      return lord ? [lord] : []
+    }) : []
+    return collectArmyBattleReinforcements(playerMapPos.value, joined)
+  }
+
+  // 将参战军团领主的损失分配回世界部队并同步军团快照。
+  function applyArmyBattleCasualties(participatingLordIds: string[], casualtyRatio: number) {
+    const army = politics.activeArmy.value
+    if (!army || army.status !== 'active') return []
+    const joined = army.joinedLords.flatMap(member => {
+      const lord = world.worldLords.find(entry => entry.id === member.id)
+      return lord ? [lord] : []
+    })
+    const casualties = distributeArmyBattleCasualties(joined, participatingLordIds, casualtyRatio)
+    politics.campaignTotals.value.troopsLost += casualties.reduce((sum, entry) => sum + entry.lost, 0)
+    for (const member of army.joinedLords) {
+      const lord = world.worldLords.find(entry => entry.id === member.id)
+      if (lord) member.troops = lord.troops.map(cloneStack)
+    }
+    return casualties
   }
   // 只从健康随队同伴计算坐镇战力，伤员仍需口粮与军饷。
   const woundedCompanionIds = computed(() => Object.entries(questSystem.questCooldowns.value)
@@ -364,6 +495,7 @@ export const useGameStore = defineStore('game', () => {
     battlesWon.value = 0
     renown.value = 0
     kingdom.value = null
+    politics.hydratePoliticsSnapshot(null)
     clan.politicalRank.value = 'independent'
     originSelected.value = originId
     lastBountyReward.value = 0
@@ -419,6 +551,7 @@ export const useGameStore = defineStore('game', () => {
     hero.value.maxHp = 100 + hero.value.stats.vitality * 10
     Object.assign(hero.value, heroDevelopment(hero.value))
     hero.value.hp = hero.value.maxHp
+    politics.hydratePoliticsSnapshot(null)
     const home = settlementsJson.find((entry) => entry.id === selectedCulture.startingSettlementId)!
     playerMapPos.value = useWorldStore().getSafePosition(home.x, home.z + 4)
     questsState.value = { tutorialStep: 1, activeBounty: null }
@@ -460,9 +593,20 @@ export const useGameStore = defineStore('game', () => {
   }
 
   // 建国前校验控城与战绩，并创建三个可任命部将。
-  function foundKingdom(name = '大夏', flagColor: KingdomFlagColor = 'vermilion'): boolean {
+  function foundKingdom(
+    name = '大夏',
+    flagColor: KingdomFlagColor = 'vermilion',
+    options: { cultureId?: CultureId; initialPolicies?: PolicyId[] } = {},
+  ): boolean {
     const normalizedName = name.trim()
     if (!canFoundKingdom.value || !/^[\u4e00-\u9fff]{1,4}$/.test(normalizedName)) return false
+    if (politics.politicalRank.value !== 'independent' && !politics.leaveCurrentKingdom(true).success) return false
+    const founded = politics.foundPlayerKingdom({
+      kingdomId: 'player',
+      cultureId: options.cultureId ?? hero.value.cultureId,
+      initialPolicies: options.initialPolicies,
+    })
+    if (!founded.success) return false
     kingdom.value = {
       name: normalizedName,
       flagColor,
@@ -473,7 +617,7 @@ export const useGameStore = defineStore('game', () => {
         { id: 'gao-shou', name: '高守', trait: 'warden', appointment: null, townId: null },
       ],
     }
-    clan.politicalRank.value = 'ruler'
+    world.playerFactionId = 'player'
     progression.checkTutorialProgress({ type: 'foundKingdom' })
     return true
   }
@@ -621,6 +765,10 @@ export const useGameStore = defineStore('game', () => {
     ...questSystem,
     ...progression,
     applyPostBattleResult,
+    resolveSiegeConquest,
+    getArmyBattleReinforcements,
+    applyArmyBattleCasualties,
+    ...politics,
     recruitTroop,
     allocateStat,
     foundKingdom,

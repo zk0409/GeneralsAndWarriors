@@ -8,6 +8,7 @@ import type { UrgentDefenseAlert } from '../types/game'
 import type { OverworldOverlaySnapshot, OverworldScene } from '../overworld/OverworldScene'
 import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
+import OverworldPoliticsBanner from './OverworldPoliticsBanner.vue'
 
 const props = defineProps<{
   scene: OverworldScene
@@ -16,6 +17,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   openParty: []
   openClan: []
+  openKingdom: []
+  focusTown: [townId: string]
   respondSiegeAlert: [alert: UrgentDefenseAlert]
 }>()
 
@@ -37,6 +40,23 @@ const stance = { aggressive: '攻', defensive: '守', balanced: '衡' }
 const night = computed(() => game.timeOfDay >= 20 || game.timeOfDay < 5)
 const waitingCamp = ref('')
 let snapshotTimer = 0
+const activeArmyBanner = computed(() => game.activeArmy?.status === 'active' ? {
+  lordCount: game.activeArmy.joinedLords.length,
+  totalTroops: game.activeArmy.joinedLords.reduce((sum, lord) => sum + lord.troops.reduce((total, stack) => total + stack.count, 0), 0),
+  cohesion: game.activeArmy.cohesion,
+  daysAssembled: game.activeArmy.daysAssembled,
+} : null)
+const rebellionBannerAlerts = computed(() => game.rebellionAlerts.map(alert => ({
+  townId: alert.townId,
+  townName: alert.townName,
+  day: alert.day,
+})))
+// 按军团和叛乱提醒数量给围城告警预留纵向空间。
+const politicsBannerAlertOffset = computed(() => 110
+  + (game.activeArmy?.status === 'active' ? 44 : 0)
+  + (game.rebellionAlerts.length ? 96 : 0))
+const politicalRank = computed(() => game.politicalRank)
+const kingdomName = computed(() => game.kingdom?.name ?? null)
 
 const currentObjective = computed(() => {
   const step = game.quests.tutorialStep
@@ -356,7 +376,21 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
       <button :aria-pressed="!timeScale" @click="scene.togglePause()">{{ timeScale ? '暂停' : '继续' }}</button>
       <button v-for="rate in [1,2] as const" :key="rate" :aria-pressed="timeScale === rate" @click="scene.setMoveSpeedScale(rate)">{{ rate }}×</button>
     </header>
-    <section v-if="game.urgentDefenseAlerts.length" class="siege-alert pointer-events-auto absolute z-30 space-y-1" role="alert" aria-label="紧急守城军情">
+    <OverworldPoliticsBanner
+      :political-rank="politicalRank"
+      :kingdom-name="kingdomName"
+      :influence="game.influence"
+      :daily-tribute-net="game.dailyTributeNet"
+      :active-army="activeArmyBanner"
+      :rebellion-alerts="rebellionBannerAlerts"
+      :can-boost-cohesion="game.influence >= 15 && (game.activeArmy?.cohesion ?? 100) < 100"
+      @open-kingdom="emit('openKingdom')"
+      @boost-cohesion="game.boostActiveArmyCohesion()"
+      @disband-army="game.disbandPlayerArmy()"
+      @focus-town="(id) => { const town = townIndex.get(id); if (town) scene.camera.centerOn(town.x, town.z); emit('focusTown', id) }"
+      @dismiss-rebellion-alert="(id) => { game.rebellionAlerts = game.rebellionAlerts.filter(alert => alert.townId !== id) }"
+    />
+    <section v-if="game.urgentDefenseAlerts.length" class="siege-alert pointer-events-auto absolute z-30 space-y-1" :style="{ top: `calc(var(--t) + ${politicsBannerAlertOffset}px)` }" role="alert" aria-label="紧急守城军情">
       <article v-for="alert in game.urgentDefenseAlerts" :key="alert.id" class="flex min-h-11 items-center gap-2 border border-[#D45A45] bg-[#421E1D]/95 px-2 text-[#FFF0DB] shadow-lg">
         <span class="min-w-0 flex-1 truncate text-[10px] font-semibold">{{ alert.townName }} 遭 {{ alert.besiegerName }} 围攻！（进度 {{ Math.round(alert.progress * 100) }}% · 断粮倒计时 {{ alert.defenderFoodDays.toFixed(1) }} 天）</span>
         <button class="min-h-11 shrink-0 border border-[#E08A67] bg-[#A53A2D] px-2 font-bold text-[#FFF5E5]" @click="emit('respondSiegeAlert', alert)">驰援解围</button>
@@ -380,7 +414,7 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
       <button class="flex w-full items-center justify-between px-2 text-[#ffdc96]" :aria-expanded="!mapCollapsed" @click="mapCollapsed = !mapCollapsed">大陆舆图 <span>{{ mapCollapsed ? '展开' : '收起' }}</span></button>
       <canvas v-show="!mapCollapsed" ref="mapCanvas" width="288" height="176" class="block h-[88px] w-full cursor-crosshair" aria-label="点击定位战略地图" @click="centerFromMap" />
     </aside>
-    <div ref="labelArea" class="label-area absolute" aria-hidden="true" />
+    <div ref="labelArea" class="label-area absolute" :style="{ top: game.urgentDefenseAlerts.length ? `calc(var(--t) + ${politicsBannerAlertOffset}px)` : undefined }" aria-hidden="true" />
     <template v-for="label in labels" :key="label.id">
       <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="pointer-events-auto absolute h-11 w-[132px] px-1 text-[11px] leading-4" :class="{ primary: label.hostile || label.kind === 'hideout' }" :style="{ left: `${label.left}px`, top: `${label.top}px` }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
         <i v-if="label.kind !== 'hideout'" class="mr-1 inline-block size-2.5 rounded-full border border-[#f6deab]" :style="{ backgroundColor: label.flag }" />{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
@@ -408,7 +442,8 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
 /* 844×390 时舆图占右上 144×134，右下操作区仅高 94。 */
 .world-hud { --l: max(10px,var(--safe-area-left)); --r: max(10px,var(--safe-area-right)); --t: max(8px,var(--safe-area-top)); --b: max(12px,var(--safe-area-bottom)); }
 header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 52px; }
-.siege-alert { top: calc(var(--t) + 60px); left: 50%; width: min(400px, 48vw); transform: translateX(-50%); max-height: 100px; overflow-y: auto; }
+/* 将红色围城告警留在政治横幅与叛乱提醒下方，避免遮住顶栏信息。 */
+.siege-alert { top: calc(var(--t) + 110px); left: 50%; width: min(400px, 48vw); transform: translateX(-50%); max-height: 100px; overflow-y: auto; }
 .missions { top: calc(var(--t) + 60px); left: var(--l); max-height: calc(100% - var(--t) - var(--b) - 118px); }
 /* 左下依次为暂停、朝政、家族，商队简报从安全区后第 228 像素开始。 */
 .clan-entry { left: calc(max(12px,var(--safe-area-left)) + 128px); bottom: var(--b); width: 90px; height: 48px; --face: linear-gradient(#416b59,#193d35); color: #ffdf9e; }
@@ -418,6 +453,6 @@ header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 5
 @media (max-width: 675px) {
   header { right: var(--r); font-size: 10px; }
   .world-map { top: calc(var(--t) + 60px); }
-  .siege-alert { top: calc(var(--t) + 60px); width: min(400px, 48vw); }
+  .siege-alert { top: calc(var(--t) + 110px); width: min(400px, 88vw); }
 }
 </style>

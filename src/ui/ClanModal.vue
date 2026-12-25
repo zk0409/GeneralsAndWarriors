@@ -7,6 +7,7 @@ import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
 
 const visible = defineModel<boolean>({ required: true })
+const emit = defineEmits<{ openMarriage: [] }>()
 const game = useGameStore()
 const world = useWorldStore()
 const tabs = ['成员与军职', '部队与商队', '领地与工坊', '每日财政明细']
@@ -105,6 +106,11 @@ const finance = computed(() => {
       </nav>
       <div :key="tab" class="scroll-body min-h-0 flex-1 space-y-2 overflow-y-auto text-xs">
         <template v-if="tab === 0">
+          <article v-if="game.spouse" class="ledger flex min-h-12 items-center justify-between gap-2 border-[#c5a162]">
+            <div><b>王室配偶</b><p class="text-xs">{{ game.spouse.name }} · {{ game.spouse.nickname }}</p></div>
+            <span class="rounded border border-[#305748]/40 px-2 py-1 text-xs text-[#305748]">已婚</span>
+          </article>
+          <button v-else class="primary min-h-11 w-full" @click="emit('openMarriage')">寻访贵族联姻</button>
           <div class="grid grid-cols-2 gap-2">
             <label v-for="r in roles" :key="r.id" class="ledger flex min-w-0 items-center gap-2">
               <span class="min-w-0 flex-1"><b>{{ r.name }} · {{ r.skill }} {{ game.getActiveRoleSkillLevel(r.id) }}</b>
