@@ -88,6 +88,9 @@ export class OverworldScene {
     this.scene.background = new THREE.Color('#8FC4AA')
     this.scene.fog = new THREE.Fog('#8FC4AA', 80, 430)
     this.chunkManager = new ChunkManager(this.scene, this.worldStore.worldConfig)
+    for (const town of townData) {
+      this.chunkManager.setTownFaction(town.id, this.worldStore.townStates[town.id]?.ownerId ?? town.faction)
+    }
     this.navGrid = new NavGrid(this.worldStore.worldConfig)
     this.camera = new OverworldCamera(manager.renderer.domElement, this.chunkManager, (x, y) => this.handleTap(x, y))
     this.camera.resize(width, height)
@@ -167,11 +170,13 @@ export class OverworldScene {
       }
       output.id = town.id
       output.name = town.name
-      output.faction = town.faction
+      output.faction = this.worldStore.townStates[town.id]?.ownerId ?? town.faction
       output.label = town.tags?.[0] ?? '据点'
       output.x = this.screenPoint.x
       output.y = this.screenPoint.y
       output.visible = this.screenPoint.z >= 0 && this.screenPoint.z <= 1
+        && this.screenPoint.x >= -40 && this.screenPoint.x <= aspectWidth + 40
+        && this.screenPoint.y >= 0 && this.screenPoint.y <= aspectHeight + 40
       if (!this.snapshot.towns[townIndex]) this.snapshot.towns.push(output)
       townIndex += 1
     }
@@ -201,6 +206,8 @@ export class OverworldScene {
       enemyOutput.x = this.screenPoint.x
       enemyOutput.y = this.screenPoint.y
       enemyOutput.visible = this.screenPoint.z >= 0 && this.screenPoint.z <= 1
+        && this.screenPoint.x >= -40 && this.screenPoint.x <= aspectWidth + 40
+        && this.screenPoint.y >= 0 && this.screenPoint.y <= aspectHeight + 40
       if (!this.snapshot.enemies[enemyIndex]) this.snapshot.enemies.push(enemyOutput)
       enemyIndex += 1
     }

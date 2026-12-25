@@ -1,6 +1,5 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { clone as cloneSkinnedModel } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { modelRegistry } from '../assets/ModelRegistry'
 
 type ModelFallbackFactory = () => THREE.Object3D | Promise<THREE.Object3D>
 
@@ -83,8 +82,6 @@ export function createFallbackPortraitUrl(assetId: string): string {
 
 // 按需缓存 GLB 模型与 PNG 立绘，并在加载失败时静默回退。
 export class AssetRegistry {
-  private readonly loader = new GLTFLoader()
-  private readonly modelCache = new Map<string, Promise<THREE.Object3D | null>>()
   private readonly portraitCache = new Map<string, Promise<string>>()
   private readonly portraitObjectUrls = new Set<string>()
   private cacheVersion = 0
@@ -93,28 +90,7 @@ export class AssetRegistry {
     assetId: string,
     fallbackFactory: ModelFallbackFactory,
   ): Promise<THREE.Object3D> {
-    let modelPromise = this.modelCache.get(assetId)
-    if (!modelPromise) {
-      modelPromise = this.loader
-        .loadAsync(`/assets/models/${assetId}.glb`)
-        .then((gltf) => gltf.scene)
-        .catch(() => null)
-      this.modelCache.set(assetId, modelPromise)
-    }
-
-    try {
-      const model = await modelPromise
-      if (model) return cloneSkinnedModel(model)
-    } catch {
-      // 网络与模型解析失败时使用程序化模型。
-    }
-
-    try {
-      return await fallbackFactory()
-    } catch {
-      // 自定义回退失败时返回空组，避免产生未处理的加载异常。
-      return new THREE.Group()
-    }
+    return modelRegistry.loadOrFallback(assetId, fallbackFactory)
   }
 
   async getPortraitUrl(assetId: string): Promise<string> {
@@ -129,12 +105,7 @@ export class AssetRegistry {
   // 清空模型与立绘缓存，并释放已创建的临时图片 URL。
   clearCache(): void {
     this.cacheVersion += 1
-    for (const modelPromise of this.modelCache.values()) {
-      void modelPromise.then((model) => {
-        if (model) this.disposeModel(model)
-      })
-    }
-    this.modelCache.clear()
+    modelRegistry.clearCache()
     this.portraitCache.clear()
     for (const objectUrl of this.portraitObjectUrls) URL.revokeObjectURL(objectUrl)
     this.portraitObjectUrls.clear()
@@ -146,7 +117,7 @@ export class AssetRegistry {
 
     const cacheVersion = this.cacheVersion
     try {
-      const response = await fetch(`/assets/portraits/${assetId}.png`)
+      const response = await fetch(`/art/portraits/${encodeURIComponent(assetId)}.png`)
       if (!response.ok) return fallbackUrl
       const blob = await response.blob()
       if (!blob.type.startsWith('image/')) return fallbackUrl
@@ -161,28 +132,6 @@ export class AssetRegistry {
       // 缺失或不可访问的 PNG 使用内置 SVG 立绘。
       return fallbackUrl
     }
-  }
-
-  private disposeModel(root: THREE.Object3D): void {
-    const geometries = new Set<THREE.BufferGeometry>()
-    const materials = new Set<THREE.Material>()
-    const textures = new Set<THREE.Texture>()
-
-    root.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return
-      geometries.add(object.geometry)
-      const meshMaterials = Array.isArray(object.material) ? object.material : [object.material]
-      for (const material of meshMaterials) {
-        materials.add(material)
-        for (const value of Object.values(material)) {
-          if (value instanceof THREE.Texture) textures.add(value)
-        }
-      }
-    })
-
-    for (const geometry of geometries) geometry.dispose()
-    for (const texture of textures) texture.dispose()
-    for (const material of materials) material.dispose()
   }
 }
 

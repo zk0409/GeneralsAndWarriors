@@ -22,7 +22,9 @@ export class BattleScene {
   readonly combat: CombatEngine
   lod: LODManager
   private readonly world = new THREE.Group()
+  private readonly siegeGroup = new THREE.Group()
   private readonly sceneGeometries: THREE.BufferGeometry[] = []
+  private readonly sceneMaterials: THREE.Material[] = []
   private outlineEnabled: boolean
   private quality: QualityLevel = 'high'
   private frameTime = 0
@@ -39,8 +41,9 @@ export class BattleScene {
   ) {
     this.outlineEnabled = outlineEnabled
     this.scene.background = new THREE.Color('#9CB8A2')
-    this.scene.fog = new THREE.Fog('#9CB8A2', 65, 185)
+    this.scene.fog = new THREE.FogExp2('#9CB8A2', 0.0045)
     this.camera = new BattleCamera(width / Math.max(1, height))
+    this.buildSkyDome()
     this.scene.add(this.world)
     this.scene.add(new THREE.HemisphereLight('#F5EFE2', '#355748', 2.25))
     const key = new THREE.DirectionalLight('#FFE0A3', 3)
@@ -48,6 +51,7 @@ export class BattleScene {
     this.scene.add(key)
     this.buildGround()
     this.buildDecorations()
+    this.world.add(this.siegeGroup)
     this.vfx = new BattleVFX(particleDensity)
     this.scene.add(this.vfx.root)
     this.combat = new CombatEngine(this.vfx, this.camera)
@@ -57,6 +61,55 @@ export class BattleScene {
     this.camera.update(1, this.heroPosition, this.mounted)
     this.lod.update(this.camera.camera, this.heroPosition, 1 / 60)
     this.hudState.killFeed = this.combat.killFeed
+  }
+
+  // 顶点渐变天穹与远山共用固定批次，补足战场纵深而不增加单位绘制开销。
+  private buildSkyDome(): void {
+    const skyGeometry = new THREE.SphereGeometry(230, 32, 20)
+    const positions = skyGeometry.getAttribute('position')
+    const colors = new Float32Array(positions.count * 3)
+    const horizon = new THREE.Color('#B7C9B2')
+    const zenith = new THREE.Color('#4B706E')
+    const color = new THREE.Color()
+    for (let index = 0; index < positions.count; index++) {
+      const elevation = THREE.MathUtils.clamp((positions.getY(index) / 230 + 0.12) / 1.12, 0, 1)
+      color.copy(horizon).lerp(zenith, THREE.MathUtils.smoothstep(elevation, 0, 1))
+      colors[index * 3] = color.r
+      colors[index * 3 + 1] = color.g
+      colors[index * 3 + 2] = color.b
+    }
+    skyGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    const skyMaterial = new THREE.MeshBasicMaterial({
+      side: THREE.BackSide,
+      vertexColors: true,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    })
+    const sky = new THREE.Mesh(skyGeometry, skyMaterial)
+    sky.name = 'Battle ink-wash sky'
+    sky.renderOrder = -2
+    this.scene.add(sky)
+    this.sceneGeometries.push(skyGeometry)
+    this.sceneMaterials.push(skyMaterial)
+
+    const ridgeGeometry = new THREE.ConeGeometry(12, 36, 5)
+    const ridge = new THREE.InstancedMesh(ridgeGeometry, getToonMaterial('#526D68'), 28)
+    ridge.name = 'Distant mountain ridge'
+    ridge.frustumCulled = false
+    for (let index = 0; index < 28; index++) {
+      const angle = index / 28 * Math.PI * 2
+      const radius = 136 + (index % 3) * 8
+      const height = 0.55 + (index % 5) * 0.13
+      transformDecoration.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
+      transformDecoration.rotation.set(0, -angle, 0)
+      transformDecoration.scale.set(0.85 + (index % 4) * 0.18, height, 0.85 + (index % 4) * 0.18)
+      transformDecoration.updateMatrix()
+      ridge.setMatrixAt(index, transformDecoration.matrix)
+      ridge.setColorAt(index, new THREE.Color(index % 2 ? '#526D68' : '#3D5B6B'))
+    }
+    this.world.add(ridge)
+    this.sceneGeometries.push(ridgeGeometry)
   }
 
   // 草地、石路和栅栏共享现有卡通材质，不再引入第二套模型工厂。
@@ -156,9 +209,80 @@ export class BattleScene {
     }
   }
 
+  // 攻城与守城共用三批实例化城垣与门楼，中央留出宽阔瓮城通道供骑步兵冲杀。
+  private syncSiegeFortifications(battleType: BattleLaunchConfig['battleType']): void {
+    this.siegeGroup.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh) object.dispose()
+      if (object instanceof THREE.Mesh) object.geometry.dispose()
+    })
+    this.siegeGroup.clear()
+    if (battleType !== 'siege_attack' && battleType !== 'siege_defense') return
+
+    const wallGeo = new THREE.BoxGeometry(5.6, 3.6, 2.4)
+    const merlonGeo = new THREE.BoxGeometry(1.4, 0.85, 0.7)
+    const roofGeo = new THREE.ConeGeometry(4.2, 2.4, 4)
+    wallGeo.clearGroups()
+    merlonGeo.clearGroups()
+    const wallSegments = 24
+    const walls = new THREE.InstancedMesh(wallGeo, getToonMaterial('#6B6A65'), wallSegments + 2)
+    const merlons = new THREE.InstancedMesh(merlonGeo, getToonMaterial('#535458'), wallSegments * 2)
+    const roofs = new THREE.InstancedMesh(roofGeo, getToonMaterial(battleType === 'siege_defense' ? '#8B352D' : '#3E4652'), 2)
+    walls.frustumCulled = false
+    merlons.frustumCulled = false
+    roofs.frustumCulled = false
+
+    let wallIdx = 0
+    let merlonIdx = 0
+    for (const side of [-1, 1] as const) {
+      for (let seg = 0; seg < 12; seg++) {
+        const x = side * (11.5 + seg * 5.6)
+        transformDecoration.position.set(x, 1.8, 0)
+        transformDecoration.rotation.set(0, 0, 0)
+        transformDecoration.scale.set(1, 1, 1)
+        transformDecoration.updateMatrix()
+        walls.setMatrixAt(wallIdx++, transformDecoration.matrix)
+        for (const offset of [-1.4, 1.4]) {
+          transformDecoration.position.set(x + offset, 4.0, side > 0 ? -0.8 : -0.8)
+          transformDecoration.updateMatrix()
+          merlons.setMatrixAt(merlonIdx++, transformDecoration.matrix)
+        }
+      }
+      const towerX = side * 9.6
+      transformDecoration.position.set(towerX, 2.6, 0)
+      transformDecoration.rotation.set(0, 0, 0)
+      transformDecoration.scale.set(0.72, 1.45, 1.45)
+      transformDecoration.updateMatrix()
+      walls.setMatrixAt(wallIdx++, transformDecoration.matrix)
+
+      transformDecoration.position.set(towerX, 6.3, 0)
+      transformDecoration.rotation.set(0, Math.PI / 4, 0)
+      transformDecoration.scale.set(1, 1, 1)
+      transformDecoration.updateMatrix()
+      roofs.setMatrixAt(side < 0 ? 0 : 1, transformDecoration.matrix)
+    }
+    walls.instanceMatrix.needsUpdate = true
+    merlons.instanceMatrix.needsUpdate = true
+    roofs.instanceMatrix.needsUpdate = true
+    this.siegeGroup.add(walls, merlons, roofs)
+  }
+
   // 初次建立百人模型槽位，后续启动只重置战斗数据与单位位置。
   startBattle(config: BattleLaunchConfig = createSkirmish50v50Config()): void {
     if (this.lod) this.lod.dispose()
+    this.syncSiegeFortifications(config.battleType)
+    const isDefense = config.battleType === 'siege_defense'
+    const isSiege = config.battleType === 'siege_attack' || isDefense
+    const computeSpawnZ = (enemy: boolean, heroSlot: boolean, rosterIndex: number, row: number): number => {
+      if (isDefense) {
+        if (heroSlot) return 4.5
+        return enemy ? (rosterIndex === 0 ? -15 : -17 - row * 1.8) : 6.5 + row * 1.8
+      }
+      if (isSiege) {
+        if (heroSlot) return 15
+        return enemy ? (rosterIndex === 0 ? -5.5 : -7.5 - row * 1.8) : 17 + row * 1.8
+      }
+      return heroSlot ? 12 : enemy && rosterIndex === 0 ? -8 : enemy ? -4 - row * 1.8 : 12 + row * 1.8
+    }
     const playerSlots = 1 + Math.min(49, config.playerTroops.length)
     const enemySlots = Math.min(50, Math.max(1, config.enemyTroops.length))
     const requiredSlots = playerSlots + enemySlots
@@ -176,8 +300,8 @@ export class BattleScene {
         const heroProfile = heroSlot ? config.heroProfile : undefined
         const row = Math.floor(rosterIndex / 10)
         const column = rosterIndex % 10
-        const x = heroSlot ? 0 : (column - 4.5) * 1.7
-        const z = heroSlot ? 12 : enemy && rosterIndex === 0 ? -8 : enemy ? -4 - row * 1.8 : 12 + row * 1.8
+        const x = heroSlot ? 0 : (column - 4.5) * (isSiege ? 1.45 : 1.7)
+        const z = computeSpawnZ(enemy, heroSlot, rosterIndex, row)
         const spec: UnitVisualSpec = {
           faction: enemy ? 'enemy' : 'player',
           squadType: troop.squadType,
@@ -207,8 +331,8 @@ export class BattleScene {
         const accentColor = enemy ? '#71809A' : heroProfile?.accentColor
         const row = Math.floor(rosterIndex / 10)
         const column = rosterIndex % 10
-        const x = heroSlot ? 0 : (column - 4.5) * 1.7
-        const z = heroSlot ? 12 : enemy && rosterIndex === 0 ? -8 : enemy ? -4 - row * 1.8 : 12 + row * 1.8
+        const x = heroSlot ? 0 : (column - 4.5) * (isSiege ? 1.45 : 1.7)
+        const z = computeSpawnZ(enemy, heroSlot, rosterIndex, row)
         const needsHorse = mounted || troop.squadType === 'cavalry'
         if (
           unit.faction === (enemy ? 'enemy' : 'player')
@@ -247,6 +371,8 @@ export class BattleScene {
       unit.updateLod0 ??= (rig, deltaSeconds) => this.animateUnit(unit, rig, deltaSeconds)
     }
     this.combat.startBattle(config)
+    if (config.battleType === 'siege_attack') this.combat.announce('攻城破门 · 夺取据点')
+    else if (config.battleType === 'siege_defense') this.combat.announce('据城死守 · 击退来犯敌军')
     this.frameTime = 0
     this.combat.timeScale = 1
     this.heroDownObserved = false
@@ -416,12 +542,15 @@ export class BattleScene {
       unit.rig.root.removeFromParent()
     }
     this.vfx.dispose()
+    this.syncSiegeFortifications(undefined)
     // 装饰实例缓冲不属于几何缓存，清空世界节点前单独释放。
     this.world.traverse((object) => {
       if (object instanceof THREE.InstancedMesh) object.dispose()
     })
     for (const geometry of this.sceneGeometries) geometry.dispose()
     this.sceneGeometries.length = 0
+    for (const material of this.sceneMaterials) material.dispose()
+    this.sceneMaterials.length = 0
     this.world.clear()
     this.scene.clear()
     disposeProceduralGeometries()

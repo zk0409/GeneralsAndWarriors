@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import enemyPartiesJson from './config/enemyParties.json'
+import townsJson from './config/towns.json'
+import { bgmManager } from './audio/BgmManager'
 import { BattleScene } from './battle/BattleScene'
 import { buildBattleConfig } from './battle/CampaignBattleConfig'
 import { createSkirmish50v50Config, type BattleLaunchConfig } from './battle/CombatEngine'
 import { audioSynth } from './engine/AudioSynth'
+import KingdomModal from './ui/KingdomModal.vue'
 import { InputManager } from './engine/InputManager'
 import { RendererManager } from './engine/RendererManager'
 import { OverworldScene } from './overworld/OverworldScene'
@@ -13,8 +16,8 @@ import { useSaveStore, type SaveSlotId } from './store/useSaveStore'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useWorldStore } from './store/useWorldStore'
 import type { BattleDebugStats, BattleResultSummary } from './types/battle'
-import type { AppSceneState } from './types/game'
-import type { EncounterAssessment, EnemyPartyTemplate, OriginConfig } from './types/overworld'
+import type { AppSceneState, KingdomFlagColor, TroopStack } from './types/game'
+import type { EncounterAssessment, EnemyPartyTemplate, OriginConfig, TownConfig } from './types/overworld'
 import BattleHUD from './ui/BattleHUD.vue'
 import BattleResultModal from './ui/BattleResultModal.vue'
 import DebugOverlay from './ui/DebugOverlay.vue'
@@ -32,15 +35,25 @@ const game = useGameStore()
 const saveStore = useSaveStore()
 const world = useWorldStore()
 const enemyTemplates = enemyPartiesJson as EnemyPartyTemplate[]
+const towns = townsJson as TownConfig[]
+const flagHexByColor: Record<KingdomFlagColor, string> = {
+  vermilion: '#B8322A',
+  jade: '#438A78',
+  ink: '#393B3A',
+  gold: '#BE913E',
+}
 const canvas = ref<HTMLCanvasElement | null>(null)
 const appState = ref<AppSceneState>('MAIN_MENU')
 const isPortrait = ref(false)
 const showPause = ref(false)
 const showSettings = ref(false)
+const showKingdom = ref(false)
 const showTown = ref(false)
 const showParty = ref(false)
 const townId = ref<string | null>(null)
 const showEncounter = ref(false)
+const encounterMode = ref<'field' | 'siege_attack' | 'siege_defense'>('field')
+const siegeTownId = ref<string | null>(null)
 const encounterEnemyId = ref<string | null>(null)
 const encounterAssessment = ref<EncounterAssessment | null>(null)
 const showBattleResult = ref(false)
@@ -58,15 +71,27 @@ let toastTimer = 0
 let battleResultTimer = 0
 let presentedResult: BattleResultSummary | null = null
 let activeEnemyTemplateId: string | null = null
+let activeBattleMode: 'field' | 'siege_attack' | 'siege_defense' = 'field'
+let activeSiegeTownId: string | null = null
+let partyCountsBeforeBattle: Record<string, number> = {}
 let activeBattleIsSkirmish = false
 
 const overworldScene = computed(() => scene.value instanceof OverworldScene ? scene.value : null)
 const battleScene = computed(() => scene.value instanceof BattleScene ? scene.value : null)
 const enemyName = computed(() => {
+  if (encounterMode.value === 'siege_attack' && siegeTownId.value) {
+    const targetTown = towns.find((entry) => entry.id === siegeTownId.value)
+    return `${targetTown?.name ?? '敌方据点'}守军`
+  }
   const enemy = world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)
-  return enemyTemplates.find((template) => template.id === enemy?.templateId)?.name ?? '野外敌军'
+  const baseName = enemyTemplates.find((template) => template.id === enemy?.templateId)?.name ?? '野外敌军'
+  if (encounterMode.value === 'siege_defense' && siegeTownId.value) {
+    const targetTown = towns.find((entry) => entry.id === siegeTownId.value)
+    return `${targetTown?.name ?? '城池'}守城战 · ${baseName}`
+  }
+  return baseName
 })
-const modalOpen = computed(() => showTown.value || showParty.value || showEncounter.value || showSettings.value)
+const modalOpen = computed(() => showTown.value || showParty.value || showEncounter.value || showSettings.value || showKingdom.value)
 
 function notify(message: string): void {
   toast.value = message
@@ -81,11 +106,64 @@ function setupOverworld(sceneInstance: OverworldScene): void {
     inputs?.resetTransientInputs()
   }
   sceneInstance.onEncounter = (id) => {
-    if (showEncounter.value || showTown.value || showParty.value) return
+    if (showEncounter.value || showTown.value || showParty.value || showKingdom.value) return
+    const nearbyOwnedTown = towns.find((town) => (
+      world.townStates[town.id]?.ownerId === 'player'
+      && Math.hypot(game.playerMapPos.x - town.x, game.playerMapPos.z - town.z) <= 7.5
+    ))
+    if (nearbyOwnedTown) {
+      openSiegeDefenseEncounter(nearbyOwnedTown.id, id)
+      return
+    }
+    encounterMode.value = 'field'
+    siegeTownId.value = null
     encounterEnemyId.value = id
     encounterAssessment.value = world.assessEncounter(id, game.playerPowerScore)
     showEncounter.value = true
     inputs?.resetTransientInputs()
+  }
+}
+
+function openSiegeAttackEncounter(targetTownId: string): void {
+  const targetTown = towns.find((entry) => entry.id === targetTownId)
+  if (!targetTown) return
+  game.playerMapPos = { x: targetTown.x, z: targetTown.z + 3.2 }
+  overworldScene.value?.party.position.set(game.playerMapPos.x, overworldScene.value.party.position.y, game.playerMapPos.z)
+  encounterMode.value = 'siege_attack'
+  siegeTownId.value = targetTownId
+  encounterEnemyId.value = targetTownId === 'heifeng'
+    ? (world.worldEnemies.find((enemy) => enemy.templateId === 'heifeng_boss' && !enemy.defeated)?.id ?? null)
+    : null
+  encounterAssessment.value = world.assessSiegeEncounter(targetTownId, 'siege_attack', game.playerPowerScore)
+  showEncounter.value = true
+  inputs?.resetTransientInputs()
+}
+
+function openSiegeDefenseEncounter(targetTownId: string, attackerId: string): void {
+  const targetTown = towns.find((entry) => entry.id === targetTownId)
+  if (!targetTown) return
+  game.playerMapPos = { x: targetTown.x, z: targetTown.z }
+  overworldScene.value?.party.position.set(targetTown.x, overworldScene.value.party.position.y, targetTown.z)
+  encounterMode.value = 'siege_defense'
+  siegeTownId.value = targetTownId
+  encounterEnemyId.value = attackerId
+  encounterAssessment.value = world.assessSiegeEncounter(
+    targetTownId,
+    'siege_defense',
+    game.playerPowerScore,
+    attackerId,
+    game.hasWardenGovernor(targetTownId),
+  )
+  showEncounter.value = true
+  inputs?.resetTransientInputs()
+}
+
+function syncTownOwnership(): void {
+  const current = overworldScene.value
+  if (!current) return
+  const playerFlagHex = game.kingdom ? flagHexByColor[game.kingdom.flagColor] : '#C83E37'
+  for (const [id, state] of Object.entries(world.townStates)) {
+    current.chunkManager.setTownFaction(id, state.ownerId, playerFlagHex)
   }
 }
 
@@ -155,11 +233,14 @@ function openOverworld(): void {
   const next = new OverworldScene(manager, window.innerWidth, window.innerHeight)
   setupOverworld(next)
   scene.value = next
+  syncTownOwnership()
   appState.value = 'OVERWORLD'
+  bgmManager.setScene('overworld')
   showPause.value = false
   showTown.value = false
   showParty.value = false
   showEncounter.value = false
+  showKingdom.value = false
 }
 
 function startNewGame(originId: OriginConfig['id'], heroName: string): void {
@@ -186,6 +267,10 @@ function switchToBattle(config: BattleLaunchConfig, isSkirmish = false): void {
   next.setQuality(settings.quality)
   scene.value = next
   appState.value = 'BATTLE_ACTIVE'
+  const isSiegeTrack = config.battleType === 'siege_attack'
+    || config.battleType === 'siege_defense'
+    || activeEnemyTemplateId === 'heifeng_boss'
+  bgmManager.setScene(isSiegeTrack ? 'siege_boss' : 'battle')
   activeBattleIsSkirmish = isSkirmish
   inputs = new InputManager(canvas.value)
   inputs.cameraSensitivity = settings.cameraSensitivity
@@ -195,6 +280,33 @@ function switchToBattle(config: BattleLaunchConfig, isSkirmish = false): void {
 }
 
 function engageEncounter(): void {
+  activeBattleMode = encounterMode.value
+  activeSiegeTownId = siegeTownId.value
+  partyCountsBeforeBattle = Object.fromEntries(game.party.map((stack) => [stack.troopId, stack.count]))
+  if (encounterMode.value === 'siege_attack' && siegeTownId.value) {
+    activeEnemyTemplateId = siegeTownId.value === 'heifeng' ? 'heifeng_boss' : 'elite_large'
+    const defenderStacks = world.getTownDefenseTroops(siegeTownId.value)
+    showEncounter.value = false
+    switchToBattle(buildBattleConfig(game, undefined, {
+      battleType: 'siege_attack',
+      enemyStacks: defenderStacks,
+    }))
+    return
+  }
+  if (encounterMode.value === 'siege_defense' && siegeTownId.value && encounterEnemyId.value) {
+    const attacker = world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)
+    activeEnemyTemplateId = attacker?.templateId ?? 'rebel_medium'
+    const garrisonStacks: TroopStack[] = [
+      ...(world.townStates[siegeTownId.value]?.garrison ?? []).map((stack) => ({ ...stack })),
+      ...(game.hasWardenGovernor(siegeTownId.value) ? [{ troopId: 'shieldman', count: 4, wounded: 0, xpPool: 0 }] : []),
+    ]
+    showEncounter.value = false
+    switchToBattle(buildBattleConfig(game, attacker, {
+      battleType: 'siege_defense',
+      allyGarrisonStacks: garrisonStacks,
+    }))
+    return
+  }
   if (!encounterEnemyId.value) return
   activeEnemyTemplateId = world.worldEnemies.find((enemy) => enemy.id === encounterEnemyId.value)?.templateId ?? null
   showEncounter.value = false
@@ -204,9 +316,20 @@ function engageEncounter(): void {
 function retreatEncounter(): void {
   const current = overworldScene.value
   const enemyId = encounterEnemyId.value
+  if (encounterMode.value === 'siege_defense' && siegeTownId.value) {
+    const state = world.townStates[siegeTownId.value]
+    if (state) {
+      state.treasury = Math.floor(state.treasury * 0.5)
+      state.foodReserve = Math.floor(state.foodReserve * 0.5)
+      state.prosperity = Math.max(20, state.prosperity - 10)
+    }
+  }
   if (current && enemyId) current.ai.pushEnemyAwayAfterRetreat(enemyId, current.party.position.x, current.party.position.z)
+  else world.startRetreatImmunity(3)
   showEncounter.value = false
   encounterAssessment.value = null
+  encounterMode.value = 'field'
+  siegeTownId.value = null
   notify('撤退成功（3 秒遇敌保护）')
 }
 
@@ -217,25 +340,68 @@ function finishBattleResult(): void {
     showBattleResult.value = false
     return
   }
+  let postBattleNotice = ''
   if (!activeBattleIsSkirmish) {
     const goldBefore = game.gold
     // 先保留战场血量；结算升级可能补满血，最后仍回写真实战损。
     const remainingHp = battleScene.value?.combat.hero.hp ?? game.hero.hp
     game.applyPostBattleResult(result, activeEnemyTemplateId ?? 'bandit_small')
     game.hero.hp = Math.max(1, Math.min(game.hero.maxHp, remainingHp))
-    if (result.victory && encounterEnemyId.value) {
+    if (activeBattleMode === 'siege_defense' && activeSiegeTownId) {
+      world.applyGarrisonCasualties(activeSiegeTownId, result.player.casualtiesByTroop, partyCountsBeforeBattle)
+      const defendedState = world.townStates[activeSiegeTownId]
+      if (result.victory) {
+        if (encounterEnemyId.value) world.markEnemyDefeated(encounterEnemyId.value, game.day)
+        world.maintainWorldEnemies()
+        if (defendedState) defendedState.prosperity = Math.min(100, defendedState.prosperity + 5)
+        game.renown += 10
+        const defendedName = towns.find((entry) => entry.id === activeSiegeTownId)?.name ?? '城池'
+        postBattleNotice = `守城大捷！已击退进犯${defendedName}之敌`
+      } else if (defendedState) {
+        defendedState.treasury = Math.floor(defendedState.treasury * 0.5)
+        defendedState.foodReserve = Math.floor(defendedState.foodReserve * 0.5)
+        defendedState.prosperity = Math.max(15, defendedState.prosperity - 12)
+      }
+    } else if (activeBattleMode === 'siege_attack' && activeSiegeTownId) {
+      if (result.victory) {
+        world.setTownOwnership(activeSiegeTownId, 'player')
+        if (activeSiegeTownId === 'heifeng') {
+          const boss = world.worldEnemies.find((enemy) => enemy.templateId === 'heifeng_boss' && !enemy.defeated)
+          if (boss) world.markEnemyDefeated(boss.id, game.day)
+        } else {
+          game.renown += 15
+        }
+        if (encounterEnemyId.value) world.markEnemyDefeated(encounterEnemyId.value, game.day)
+        world.maintainWorldEnemies()
+        const capturedName = towns.find((entry) => entry.id === activeSiegeTownId)?.name ?? '据点'
+        postBattleNotice = `攻克${capturedName}！已收归麾下领地`
+      }
+    } else if (result.victory && encounterEnemyId.value) {
       world.markEnemyDefeated(encounterEnemyId.value, game.day)
       world.maintainWorldEnemies()
+      if (activeEnemyTemplateId === 'heifeng_boss') {
+        world.setTownOwnership('heifeng', 'player')
+        postBattleNotice = '讨平黑风寨！据点已归入麾下'
+      }
     }
-    if (!result.victory && game.gold > goldBefore + result.copperGained) notify('官府赈济：已补给铜钱与乡勇')
+    if (!result.victory && game.gold > goldBefore + result.copperGained) {
+      postBattleNotice = '官府赈济：已补给铜钱与乡勇'
+    }
     saveStore.autoSave()
   }
   battleResult.value = null
   presentedResult = null
   activeEnemyTemplateId = null
+  activeBattleMode = 'field'
+  activeSiegeTownId = null
+  encounterMode.value = 'field'
+  siegeTownId.value = null
   encounterEnemyId.value = null
   if (activeBattleIsSkirmish) returnToMainMenu()
-  else openOverworld()
+  else {
+    openOverworld()
+    if (postBattleNotice) notify(postBattleNotice)
+  }
 }
 
 function showBattleResultIfNeeded(): void {
@@ -314,9 +480,11 @@ function returnToMainMenu(): void {
   window.clearTimeout(statsTimer)
   stats.value = { fps: 0, drawCalls: 0, triangles: 0, lod0: 0, lod1: 0, lod2: 0, culled: 0, activeChunks: 0 }
   appState.value = 'MAIN_MENU'
+  bgmManager.setScene('main_menu')
   showPause.value = false
   showBattleResult.value = false
   showSettings.value = false
+  showKingdom.value = false
 }
 
 function retreatFromBattle(): void {
@@ -349,6 +517,9 @@ function debugMorale(): void {
   notify('士气与战意已满')
 }
 
+watch(() => settings.bgmVolume, (value) => bgmManager.setVolume(value), { immediate: true })
+watch(() => settings.muted, (value) => bgmManager.setMuted(value), { immediate: true })
+watch([() => Object.values(world.townStates).map((state) => state.ownerId), () => game.kingdom?.flagColor], syncTownOwnership)
 watch(() => settings.dprMultiplier, (value) => manager?.setDprMultiplier(value))
 watch(() => settings.cameraSensitivity, (value) => { if (inputs) inputs.cameraSensitivity = value })
 watch(() => settings.joystickMode, (value) => { if (inputs) inputs.joystickMode = value })
@@ -360,18 +531,27 @@ watch(() => [game.hero.originId, game.hero.equipment.horseId], () => {
   // 出身主题或战马槽变化时即时刷新大地图主角棋子。
   overworldScene.value?.party.refreshHeroVisual()
 })
-watch([showTown, showParty, showEncounter, showSettings], ([townOpen, partyOpen, encounterOpen, settingsOpen], [wasTownOpen, wasPartyOpen]) => {
+watch([showTown, showParty, showEncounter, showSettings, showKingdom], ([townOpen, partyOpen, encounterOpen, settingsOpen, kingdomOpen], [wasTownOpen, wasPartyOpen, wasEncounterOpen, wasSettingsOpen, wasKingdomOpen]) => {
   // 模态打开时暂停世界并清空地图触点，城镇或军帐关闭后自动存档。
   if (townOpen || partyOpen || encounterOpen || settingsOpen) inputs?.resetTransientInputs()
   const current = overworldScene.value
   if (current) {
-    current.modalOpen = townOpen || partyOpen || encounterOpen || settingsOpen
+    current.modalOpen = townOpen || partyOpen || encounterOpen || settingsOpen || kingdomOpen
     current.camera.enabled = !current.modalOpen
   }
-  if (appState.value === 'OVERWORLD' && ((wasTownOpen && !townOpen) || (wasPartyOpen && !partyOpen))) saveStore.autoSave()
+  if (appState.value === 'OVERWORLD' && (
+    (wasTownOpen && !townOpen)
+    || (wasPartyOpen && !partyOpen)
+    || (wasEncounterOpen && !encounterOpen)
+    || (wasSettingsOpen && !settingsOpen)
+    || (wasKingdomOpen && !kingdomOpen)
+  )) saveStore.autoSave()
 })
 
-onMounted(startBattleResultRefresh)
+onMounted(() => {
+  startBattleResultRefresh()
+  bgmManager.setScene('main_menu')
+})
 onBeforeUnmount(() => {
   window.clearTimeout(statsTimer)
   window.clearTimeout(toastTimer)
@@ -379,6 +559,7 @@ onBeforeUnmount(() => {
   disposeActiveScene()
   manager?.dispose()
   manager = null
+  bgmManager.dispose()
   audioSynth.dispose()
 })
 </script>
@@ -419,6 +600,11 @@ onBeforeUnmount(() => {
     >
       <button class="pointer-events-auto grid min-h-12 min-w-12 place-items-center rounded-full border border-[#D9A441] bg-[#1F1E1C]/75 text-lg text-[#F5EFE2]" aria-label="暂停游戏" title="暂停游戏" @click="pauseGame">Ⅱ</button>
     </div>
+    <button
+      v-if="appState === 'OVERWORLD'"
+      class="absolute bottom-[max(.75rem,var(--safe-area-bottom))] left-[max(4.5rem,var(--safe-area-left))] z-20 min-h-12 min-w-16 border border-[#D9A441] bg-[#B8322A]/95 px-3 font-bold text-[#F5EFE2] shadow-lg"
+      @click="showKingdom = true"
+    >朝政</button>
     <div v-if="appState === 'BATTLE_LOADING'" class="absolute inset-0 z-30 grid place-items-center bg-[#1F1E1C]/75 text-xl font-bold tracking-[.2em] text-[#F5EFE2]">
       正在整军布阵
     </div>
@@ -438,9 +624,10 @@ onBeforeUnmount(() => {
     <Transition name="notice">
       <div v-if="toast" role="status" class="pointer-events-none absolute bottom-[max(1.5rem,var(--safe-area-bottom))] left-1/2 z-50 -translate-x-1/2 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/85 px-5 py-3 text-center text-sm text-[#F5EFE2] shadow-xl">{{ toast }}</div>
     </Transition>
-    <TownModal v-model="showTown" :town-id="townId" />
+    <TownModal v-model="showTown" :town-id="townId" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter" />
+    <KingdomModal v-model="showKingdom" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter" />
     <PartyModal v-model="showParty" />
-    <EncounterModal v-model="showEncounter" :assessment="encounterAssessment" :enemy-name="enemyName" @engage="engageEncounter" @retreat="retreatEncounter" />
+    <EncounterModal v-model="showEncounter" :assessment="encounterAssessment" :enemy-name="enemyName" :mode="encounterMode" @engage="engageEncounter" @retreat="retreatEncounter" />
     <SettingsModal v-model="showSettings" @toggle-fullscreen="manager?.toggleFullscreen()" />
     <BattleResultModal
       v-model="showBattleResult"

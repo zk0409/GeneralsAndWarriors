@@ -151,7 +151,7 @@ export class AudioSynth {
     try {
       const settings = useSettingsStore()
       settingsMuted = settings.muted
-      settingsVolume = settings.volume
+      settingsVolume = settings.sfxVolume
     } catch {
       // 没有 Pinia 容器时使用构造参数或默认音量。
     }

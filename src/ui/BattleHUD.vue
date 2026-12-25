@@ -47,7 +47,7 @@ const visibleFeed = computed(() => {
   const now = Date.now()
   return feedEntries.value
     .filter((item) => item.expiresAt > now)
-    .slice(-3)
+    .slice(-2)
     .reverse()
 })
 const joystick = computed(() => {
@@ -108,7 +108,7 @@ function updateKillFeed(): void {
     })
   }
   if (items.length === 0) seenFeed.clear()
-  feedEntries.value = feedEntries.value.filter((item) => item.expiresAt > now).slice(-3)
+  feedEntries.value = feedEntries.value.filter((item) => item.expiresAt > now).slice(-2)
 }
 
 // 小地图每次重绘都复用固定画布和战场快照，不参与 WebGL 帧循环。
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
         <i class="h-full bg-[#2B4C7E] transition-[width]" :style="{ width: `${100 - playerRatio}%` }" />
       </div>
       <div class="mt-1.5 grid grid-cols-2 gap-3 text-[9px] tabular-nums">
-        <div class="flex items-center gap-1.5"><span class="text-[#E6B5A6]">我军士气</span><div class="h-1 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#C83E37]" :class="battleState.playerMorale < 20 ? 'morale-critical' : ''" :style="{ width: `${battleState.playerMorale}%` }" /></div><span>{{ Math.round(battleState.playerMorale) }}</span></div>
+        <div class="flex items-center gap-1.5"><span class="text-[#E6B5A6]">我军士气</span><div class="h-1 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#C83E37]" :class="battleState.playerMorale < 20 ? 'morale-critical' : ''" :style="{ width: `${Math.min(100, battleState.playerMorale)}%` }" /></div><span>{{ Math.round(battleState.playerMorale) }}</span></div>
         <div class="flex items-center gap-1.5"><span class="text-[#AFC0D9]">敌军士气</span><div class="h-1 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#2B4C7E]" :class="battleState.enemyMorale < 20 ? 'morale-critical' : ''" :style="{ width: `${battleState.enemyMorale}%` }" /></div><span>{{ Math.round(battleState.enemyMorale) }}</span></div>
       </div>
     </section>
@@ -251,7 +251,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div class="kill-feed pointer-events-none absolute right-[max(0.75rem,var(--safe-area-right))] top-[12.7rem] flex w-[min(190px,30vw)] flex-col gap-1 max-[700px]:top-[11.25rem]">
+    <div class="kill-feed pointer-events-none absolute left-1/2 top-[calc(max(0.5rem,var(--safe-area-top))+4.8rem)] flex w-[min(220px,34vw)] -translate-x-1/2 flex-col gap-1">
       <div v-for="item in visibleFeed" :key="item.id" class="rounded-sm border-l-2 border-[#D9A441] bg-[#1F1E1C]/76 px-2 py-1 text-right text-[10px] shadow-md" :style="{ opacity: Math.min(1, (item.expiresAt - Date.now()) / 500) }">
         <span class="text-[#E2B75F]">{{ item.attackerName }}</span><span class="px-1 text-[#F5EFE2]/60">斩</span><span>{{ item.targetName }}</span>
       </div>

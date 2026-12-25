@@ -34,6 +34,7 @@ function getTown(townId: string): TownConfig | undefined {
 export function createGameEconomy(
   state: EconomyState,
   advanceTime: (deltaHours: number) => void,
+  getTownOwner: (townId: string) => TownConfig['faction'] | undefined = (townId) => getTown(townId)?.faction,
 ) {
   const { hero, gold, food, morale, party, inventory, dailyFoodCost } = state
 
@@ -121,11 +122,12 @@ export function createGameEconomy(
   // 客栈先推进时间，再恢复主角、伤兵和士气。
   function restAtInn(townId: string): boolean {
     const town = getTown(townId)
-    if (!town || town.hasShop === false || town.faction === 'enemy') return false
+    const owner = getTownOwner(townId) ?? town?.faction
+    if (!town || owner === 'enemy' || (town.hasShop === false && owner !== 'player')) return false
     const cost = 20
     if (gold.value < cost) return false
     gold.value -= cost
-    advanceTime(town.innHealHours ?? 8)
+    advanceTime(town.innHealHours || 8)
     hero.value.hp = hero.value.maxHp
     for (const stack of party.value) {
       stack.count += stack.wounded

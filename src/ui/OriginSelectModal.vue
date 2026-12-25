@@ -74,16 +74,17 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="modelValue" class="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#1F1E1C]/75 p-[max(1rem,var(--safe-area-left))] pt-[max(1rem,var(--safe-area-top))] pb-[max(1rem,var(--safe-area-bottom))] text-[#1F1E1C]" @click.self="cancel">
-    <section class="my-auto w-full max-w-6xl border-2 border-[#9C7639] bg-[#F5EFE2] p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-label="选择出身">
+  <div v-if="modelValue" class="fixed inset-0 z-40 flex items-start justify-center overflow-hidden bg-[#1F1E1C]/75 p-[max(1rem,var(--safe-area-left))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))] text-[#1F1E1C]" @click.self="cancel">
+    <section class="relative my-auto flex max-h-[calc(100dvh-max(1.5rem,var(--safe-area-top))-max(1.5rem,var(--safe-area-bottom)))] w-full max-w-6xl flex-col overflow-hidden border-2 border-[#9C7639] bg-[#F5EFE2] p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-label="选择出身">
       <div class="pointer-events-none absolute inset-1 border border-[#9C7639]/35" />
-      <header class="relative text-center">
+      <header class="relative shrink-0 text-center">
         <div class="text-[10px] tracking-[.4em] text-[#76613C]">开局 · 三军点将</div>
         <h2 class="mt-2 text-2xl font-black tracking-[.16em] sm:text-3xl">选择你的出身</h2>
         <p class="mt-2 text-sm text-[#76613C]">不同出身将决定初始兵马、装备与行军底蕴</p>
       </header>
 
-      <div class="relative mt-5 grid snap-x grid-flow-col auto-cols-[82%] gap-3 overflow-x-auto pb-2 sm:grid-flow-row sm:grid-cols-3 sm:auto-cols-auto sm:overflow-visible">
+      <div class="relative min-h-0 flex-1 overflow-y-auto">
+      <div class="mt-3 grid snap-x grid-flow-col auto-cols-[82%] gap-3 overflow-x-auto pb-2 sm:grid-flow-row sm:grid-cols-3 sm:auto-cols-auto sm:overflow-visible">
         <button
           v-for="origin in origins"
           :key="origin.id"
@@ -97,7 +98,7 @@ onMounted(() => {
             <h3 class="text-lg font-black" :style="{ color: origin.theme.primary }">{{ displayNames[origin.id] }}</h3>
             <span class="border border-[#9C7639]/50 px-2 py-1 text-[10px] tracking-[.15em]">出身</span>
           </div>
-          <img class="portrait mt-3 h-44 w-full object-contain sm:h-48" :src="portraitUrls[origin.id] ?? createFallbackPortraitUrl(origin.id)" :alt="`${displayNames[origin.id]}立绘`" />
+          <img class="portrait mt-3 h-24 w-full object-contain sm:h-48" :src="portraitUrls[origin.id] ?? createFallbackPortraitUrl(origin.id)" :alt="`${displayNames[origin.id]}立绘`" />
           <p class="mt-3 min-h-12 text-xs leading-5 text-[#514C43]">{{ origin.description }}</p>
           <div class="mt-3 grid grid-cols-3 gap-1 text-center text-xs">
             <span class="border border-[#9C7639]/25 bg-[#FFF7E8]/60 p-2">武力<strong class="mt-1 block text-lg">{{ origin.stats.might }}</strong></span>
@@ -112,7 +113,7 @@ onMounted(() => {
         </button>
       </div>
 
-      <section v-if="selectedOrigin" class="relative mt-5 border border-[#9C7639]/45 bg-white/35 p-4">
+      <section v-if="selectedOrigin" class="relative mt-3 border border-[#9C7639]/45 bg-white/35 p-3">
         <label class="block text-sm font-bold">
           <span class="mb-2 block tracking-[.12em]">将领姓名</span>
           <input v-model="heroName" class="min-h-12 w-full border border-[#9C7639] bg-[#FFF7E8]/75 px-3 outline-none focus:border-[#C83E37]" maxlength="12" :placeholder="defaultNames[selectedOriginId]" />
@@ -120,7 +121,8 @@ onMounted(() => {
         <p class="mt-2 text-xs text-[#76613C]">当前出身：{{ displayNames[selectedOriginId] }} · 点击点将后正式启程</p>
       </section>
 
-      <footer class="relative mt-5 grid gap-2 sm:grid-cols-[1fr_2fr]">
+      </div>
+      <footer class="relative mt-3 grid shrink-0 gap-2 border-t border-[#9C7639]/35 pt-3 sm:grid-cols-[1fr_2fr]">
         <button class="min-h-12 border border-[#9C7639] bg-white/50 px-5 font-semibold" @click="cancel">返回</button>
         <button class="min-h-12 border border-[#8E2925] bg-[#C83E37] px-5 font-black tracking-[.18em] text-[#FFF7E8]" @click="confirmOrigin">点将出征</button>
       </footer>

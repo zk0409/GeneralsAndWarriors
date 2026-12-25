@@ -7,7 +7,7 @@ import { BattleVFX } from './BattleVFX'
 import { BattleCamera } from './BattleCamera'
 import { SpatialGrid } from './SpatialGrid'
 import { UnitAI } from './UnitAI'
-import { angleDelta, balance, createSkirmish50v50Config, troopById, type BattleLaunchConfig } from './CombatConfig'
+import { angleDelta, balance, createSkirmish50v50Config, troopById, type BattleLaunchConfig, type BattleScenarioType } from './CombatConfig'
 import type { CombatUnit } from './CombatTypes'
 
 // 统一管理战场槽位、编制计数和对外共享状态。
@@ -27,6 +27,7 @@ export class CombatRuntime {
   heroStreak = 0
   highestHeroStreak = 0
   battleEnded = false
+  battleType: BattleScenarioType = 'field'
   result: BattleResultSummary | null = null
   announcement = ''
   announcementTime = 0
@@ -104,6 +105,7 @@ export class CombatRuntime {
   // 英雄固定占零号槽；友军士兵最多四十九名，其余保留为援军。
 
   startBattle(config: BattleLaunchConfig = createSkirmish50v50Config()): void {
+    this.battleType = config.battleType ?? 'field'
     this.playerReserve.length = 0
     this.enemyReserve.length = 0
     for (const troopId of Object.keys(this.playerCasualtyTotals)) delete this.playerCasualtyTotals[troopId]
@@ -202,7 +204,7 @@ export class CombatRuntime {
     this.hero = this.units[0]!
     this.heroLeadership = Math.max(0, config.heroLeadership ?? 10)
     audioSynth.playHorn()
-    this.playerMorale = 100
+    this.playerMorale = Math.max(0, config.playerMorale ?? 100)
     this.enemyMorale = 100
     this.playerReinforcements = this.playerReserve.length
     this.enemyReinforcements = this.enemyReserve.length

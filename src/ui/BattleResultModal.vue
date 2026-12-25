@@ -52,18 +52,18 @@ function rematch(): void {
 
 <template>
   <Transition name="result-modal">
-    <div v-if="modelValue" class="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-[#171A17]/78 px-[max(0.75rem,var(--safe-area-left))] pt-[max(0.75rem,var(--safe-area-top))] pb-[max(0.75rem,var(--safe-area-bottom))] backdrop-blur-sm" role="presentation" @click.self="closeModal">
+    <div v-if="modelValue" class="fixed inset-0 z-40 flex items-start justify-center overflow-hidden bg-[#171A17]/78 px-[max(0.75rem,var(--safe-area-left))] pt-[max(0.75rem,var(--safe-area-top))] pb-[max(0.75rem,var(--safe-area-bottom))] backdrop-blur-sm" role="presentation" @click.self="closeModal">
       <section
         v-if="result"
-        class="relative my-auto w-full max-w-3xl overflow-y-auto border border-[#9C7639] bg-[#F5EFE2] text-[#1F1E1C] shadow-[0_24px_80px_#10151099]"
+        class="relative my-auto flex max-h-[calc(100dvh-max(1.5rem,var(--safe-area-top))-max(1.5rem,var(--safe-area-bottom)))] w-full max-w-3xl flex-col overflow-hidden border border-[#9C7639] bg-[#F5EFE2] text-[#1F1E1C] shadow-[0_24px_80px_#10151099]"
         :style="{ maxHeight: 'calc(100dvh - max(1.5rem, var(--safe-area-top)) - max(1.5rem, var(--safe-area-bottom)))' }"
         role="dialog"
         aria-modal="true"
         aria-labelledby="battle-result-title"
       >
         <div class="pointer-events-none absolute inset-[5px] border border-[#9C7639]/35" />
-        <div class="relative p-5 sm:p-7">
-          <header class="border-b border-[#9C7639]/45 pb-4 text-center">
+        <div class="relative flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+          <header class="shrink-0 border-b border-[#9C7639]/45 pb-3 text-center">
             <div class="mb-2 text-[10px] tracking-[0.42em] text-[#76613C]">山河纪 · 战后录</div>
             <h2 id="battle-result-title" class="text-3xl font-bold tracking-[0.2em] sm:text-4xl" :class="victory ? 'text-[#9C7639]' : 'text-[#C83E37]'">
               {{ victory ? '此战告捷' : '整军再战' }}
@@ -74,7 +74,8 @@ function rematch(): void {
             </div>
           </header>
 
-          <div class="mt-4 grid grid-cols-3 gap-2 border border-[#9C7639]/40 bg-[#EFE7D7] p-3 text-center">
+          <div class="min-h-0 flex-1 overflow-y-auto pr-1">
+          <div class="mt-3 grid grid-cols-3 gap-2 border border-[#9C7639]/40 bg-[#EFE7D7] p-3 text-center">
             <div><div class="text-[10px] tracking-[0.16em] text-[#76613C]">我军存活</div><strong class="mt-1 block text-xl tabular-nums">{{ result.player.surviving }}</strong></div>
             <div><div class="text-[10px] tracking-[0.16em] text-[#76613C]">伤兵合计</div><strong class="mt-1 block text-xl tabular-nums">{{ result.player.wounded + result.enemy.wounded }}</strong></div>
             <div><div class="text-[10px] tracking-[0.16em] text-[#76613C]">阵亡合计</div><strong class="mt-1 block text-xl tabular-nums">{{ result.player.killed + result.enemy.killed }}</strong></div>
@@ -120,7 +121,8 @@ function rematch(): void {
             </div>
           </article>
 
-          <footer class="mt-5 grid gap-2 sm:grid-cols-[1fr_auto]">
+          </div>
+          <footer class="mt-3 grid shrink-0 gap-2 border-t border-[#9C7639]/35 pt-3 sm:grid-cols-[1fr_auto]">
             <button class="min-h-12 border border-[#9C7639] bg-[#C83E37] px-5 font-bold tracking-[0.1em] text-[#FFF7E8] shadow-sm transition-colors hover:bg-[#AD332E]" @click="rematch">{{ primaryActionLabel }}</button>
             <button class="min-h-12 border border-[#9C7639]/60 bg-transparent px-5 text-sm text-[#514C43] transition-colors hover:bg-[#E9DDC6]" @click="closeModal">{{ secondaryActionLabel }}</button>
           </footer>

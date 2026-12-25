@@ -6,11 +6,15 @@ import type { HeroOriginId, WeaponType } from '../types/game'
 export const balance = balanceData as BalanceConfig
 export const troopById = new Map((troopsData as TroopConfig[]).map((troop) => [troop.id, troop]))
 
+export type BattleScenarioType = 'field' | 'siege_attack' | 'siege_defense'
+
 // 玩家编制只包含士兵，英雄始终使用单独的零号槽位。
 export interface BattleLaunchConfig {
   playerTroops: string[]
   enemyTroops: string[]
+  battleType?: BattleScenarioType
   heroLeadership?: number
+  playerMorale?: number
   heroProfile?: {
     might: number
     leadership: number

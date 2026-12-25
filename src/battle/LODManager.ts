@@ -49,6 +49,7 @@ export class LODManager {
   private readonly healthBars: LodHealthBars
   private readonly lod1Material = getToonMaterial(0xffffff)
   private readonly lod0Material = getToonMaterial(0xffffff)
+  private readonly lod0VertexColorMaterial = getToonMaterial(0xffffff, { vertexColors: true })
   private readonly outlineMaterial = new THREE.MeshBasicMaterial({
     color: 0x1f1e1c,
     side: THREE.BackSide,
@@ -98,6 +99,7 @@ export class LODManager {
       units,
       this.lod0Rigs,
       this.lod0Material,
+      this.lod0VertexColorMaterial,
       this.outlineMaterial,
       Math.max(1, ...Object.values(balance.lod.lod0BudgetCap)),
     )

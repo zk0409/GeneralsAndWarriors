@@ -49,10 +49,12 @@ export interface ToonMaterialOptions {
   emissiveIntensity?: number
   side?: THREE.Side
   vertexColors?: boolean
+  map?: THREE.Texture
 }
 
 const toonMaterials = new Map<string, THREE.MeshToonMaterial>()
 const outlineMaterials = new Map<number, THREE.MeshBasicMaterial>()
+const trackedTextures = new Set<THREE.Texture>()
 let gradientTexture: THREE.DataTexture | null = null
 let hitFlashMaterial: THREE.MeshBasicMaterial | null = null
 
@@ -83,7 +85,8 @@ export function getToonMaterial(
   const emissiveIntensity = options.emissiveIntensity ?? 0
   const side = options.side ?? THREE.FrontSide
   const vertexColors = options.vertexColors ?? false
-  const key = `${color.getHexString()}:${emissive.getHexString()}:${emissiveIntensity}:${side}:${vertexColors}`
+  const map = options.map
+  const key = `${color.getHexString()}:${emissive.getHexString()}:${emissiveIntensity}:${side}:${vertexColors}:${map?.uuid ?? ''}`
   const cached = toonMaterials.get(key)
   if (cached) return cached
 
@@ -93,9 +96,11 @@ export function getToonMaterial(
     emissiveIntensity,
     side,
     vertexColors,
+    map,
     gradientMap: getGradientTexture(),
   })
   toonMaterials.set(key, material)
+  if (map) trackedTextures.add(map)
   return material
 }
 
@@ -155,8 +160,10 @@ export function setOutlinesVisible(root: THREE.Object3D, visible: boolean): void
 export function disposeAll(): void {
   for (const material of toonMaterials.values()) material.dispose()
   for (const material of outlineMaterials.values()) material.dispose()
+  for (const texture of trackedTextures) texture.dispose()
   toonMaterials.clear()
   outlineMaterials.clear()
+  trackedTextures.clear()
   hitFlashMaterial?.dispose()
   hitFlashMaterial = null
   gradientTexture?.dispose()

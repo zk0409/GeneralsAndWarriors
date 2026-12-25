@@ -2,7 +2,15 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useGameStore } from './useGameStore'
 import { useWorldStore } from './useWorldStore'
-import type { HeroOriginId, HeroState, QuestProgress, SaveData, TroopStack } from '../types/game'
+import type {
+  HeroOriginId,
+  HeroState,
+  KingdomFlagColor,
+  KingdomState,
+  QuestProgress,
+  SaveData,
+  TroopStack,
+} from '../types/game'
 
 export type SaveSlotId = 'auto' | 'slot_1' | 'slot_2' | 'slot_3'
 
@@ -116,11 +124,51 @@ function normalizeQuest(value: unknown): QuestProgress | null {
   }
 }
 
+function normalizeKingdom(value: unknown): KingdomState | null {
+  if (value === null || value === undefined) return null
+  if (!isRecord(value) || typeof value.name !== 'string') return null
+  const colors: KingdomFlagColor[] = ['vermilion', 'jade', 'ink', 'gold']
+  if (!colors.includes(value.flagColor as KingdomFlagColor)) return null
+  const defaults: KingdomState['generals'] = [
+    { id: 'liang-hu', name: '梁虎', trait: 'warrior', appointment: null, townId: null },
+    { id: 'shen-ce', name: '沈策', trait: 'strategist', appointment: null, townId: null },
+    { id: 'gao-shou', name: '高守', trait: 'warden', appointment: null, townId: null },
+  ]
+  const generals: KingdomState['generals'] = []
+  if (value.generals !== undefined && !Array.isArray(value.generals)) return null
+  for (const general of (value.generals as unknown[] | undefined) ?? []) {
+    if (!isRecord(general) || typeof general.id !== 'string' || typeof general.name !== 'string') continue
+    if (general.trait !== 'warrior' && general.trait !== 'strategist' && general.trait !== 'warden') continue
+    const appointment = general.appointment === 'governor' || general.appointment === 'companion'
+      ? general.appointment
+      : null
+    generals.push({
+      id: general.id,
+      name: general.name,
+      trait: general.trait,
+      appointment,
+      townId: typeof general.townId === 'string' ? general.townId : null,
+    })
+  }
+  for (const general of defaults) {
+    if (generals.length >= defaults.length) break
+    if (!generals.some((entry) => entry.id === general.id)) generals.push(general)
+  }
+  return {
+    name: value.name.slice(0, 4),
+    flagColor: value.flagColor as KingdomFlagColor,
+    foundedDay: Math.max(1, Math.floor(finiteNumber(value.foundedDay, 1))),
+    ...(value.coronationHeld === true ? { coronationHeld: true } : {}),
+    generals,
+  }
+}
+
 function normalizeSaveData(value: unknown): SaveData | null {
   if (!isRecord(value)) return null
   const hero = normalizeHero(value.hero)
   const party = normalizeStacks(value.party)
   const quests = normalizeQuest(value.quests)
+  const kingdom = normalizeKingdom(value.kingdom)
   if (!hero || !party || !quests || !Array.isArray(value.inventory)) return null
   if (!isRecord(value.playerMapPos)) return null
 
@@ -140,6 +188,16 @@ function normalizeSaveData(value: unknown): SaveData | null {
     townStates[townId] = {
       lastRefreshDay: Math.floor(finiteNumber(state.lastRefreshDay, 1)),
       availableRecruits: state.availableRecruits.filter((id): id is string => typeof id === 'string'),
+      ownerId: state.ownerId === 'player' || state.ownerId === 'enemy' || state.ownerId === 'neutral'
+        ? state.ownerId
+        : undefined,
+      diplomacyStatus: state.diplomacyStatus === 'war' || state.diplomacyStatus === 'vassal' || state.diplomacyStatus === 'neutral'
+        ? state.diplomacyStatus
+        : undefined,
+      prosperity: Math.min(100, Math.max(0, finiteNumber(state.prosperity, 50))),
+      treasury: Math.max(0, Math.floor(finiteNumber(state.treasury, 0))),
+      foodReserve: Math.max(0, Math.floor(finiteNumber(state.foodReserve, 0))),
+      garrison: normalizeStacks(state.garrison) ?? [],
     }
   }
 
@@ -165,7 +223,7 @@ function normalizeSaveData(value: unknown): SaveData | null {
   }
 
   return {
-    version: typeof value.version === 'string' ? value.version : '1.0.0',
+    version: typeof value.version === 'string' && value.version !== '1.0.0' ? value.version : '2.0.0',
     mapVersion: typeof value.mapVersion === 'string' ? value.mapVersion : '',
     timestamp: Math.max(0, Math.floor(finiteNumber(value.timestamp, Date.now()))),
     day: Math.max(1, Math.floor(finiteNumber(value.day, 1))),
@@ -182,6 +240,8 @@ function normalizeSaveData(value: unknown): SaveData | null {
       z: finiteNumber(value.playerMapPos.z, 44),
     },
     battlesWon: Math.max(0, Math.floor(finiteNumber(value.battlesWon, quests.tutorialStep >= 3 ? 1 : 0))),
+    renown: Math.max(0, Math.floor(finiteNumber(value.renown, finiteNumber(value.battlesWon, 0) * 10))),
+    kingdom,
     townStates,
     worldEnemies,
   }
@@ -209,7 +269,7 @@ export const useSaveStore = defineStore('save', () => {
 
   function collectCurrentSaveData(): SaveData {
     return {
-      version: '1.0.0',
+      version: '2.0.0',
       mapVersion: world.worldConfig.mapVersion,
       timestamp: Date.now(),
       day: game.day,
@@ -223,10 +283,24 @@ export const useSaveStore = defineStore('save', () => {
       quests: cloneQuest(game.quests),
       playerMapPos: { ...game.playerMapPos },
       battlesWon: game.battlesWon,
+      renown: game.renown,
+      kingdom: game.kingdom ? {
+        ...game.kingdom,
+        generals: game.kingdom.generals.map((general) => ({ ...general })),
+      } : null,
       townStates: Object.fromEntries(
         Object.entries(world.townStates).map(([townId, state]) => [
           townId,
-          { lastRefreshDay: state.lastRefreshDay, availableRecruits: [...state.availableRecruits] },
+          {
+            lastRefreshDay: state.lastRefreshDay,
+            availableRecruits: [...state.availableRecruits],
+            ownerId: state.ownerId,
+            diplomacyStatus: state.diplomacyStatus,
+            prosperity: state.prosperity,
+            treasury: state.treasury,
+            foodReserve: state.foodReserve,
+            garrison: state.garrison.map(cloneStack),
+          },
         ]),
       ),
       worldEnemies: world.worldEnemies.map((enemy) => ({
@@ -289,8 +363,18 @@ export const useSaveStore = defineStore('save', () => {
     game.quests = cloneQuest(data.quests)
     game.playerMapPos = { ...data.playerMapPos }
     game.battlesWon = data.battlesWon ?? 0
+    game.renown = data.renown ?? game.battlesWon * 10
+    game.kingdom = data.kingdom ? {
+      ...data.kingdom,
+      generals: data.kingdom.generals.map((general) => ({ ...general })),
+    } : null
     game.originSelected = data.hero.originId
     world.hydrateState(data.townStates, data.worldEnemies, data.day)
+    const heifengState = data.townStates.heifeng
+    const legacyBossDefeated = world.worldEnemies.some((enemy) => enemy.templateId === 'heifeng_boss' && enemy.defeated)
+    if (heifengState?.ownerId === undefined && (data.quests.tutorialStep >= 5 || legacyBossDefeated)) {
+      world.setTownOwnership('heifeng', 'player')
+    }
     // 旧档可能丢失敌军击败字段，已完成主线可证明首领应保持清除。
     for (const enemy of world.worldEnemies) {
       if (enemy.templateId !== 'heifeng_boss') continue

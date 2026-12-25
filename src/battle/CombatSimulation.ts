@@ -175,9 +175,16 @@ export class CombatSimulation extends CombatActions {
         b.position.z += dz / distance * push
       }
     }
-    // 所有位移、垫步和推挤之后执行硬钳制，不依赖可见围栏碰撞。
+    // 所有位移、垫步和推挤之后执行硬钳制，攻守城模式下同时约束城墙与中门通道。
+    const hasSiegeWall = this.battleType === 'siege_attack' || this.battleType === 'siege_defense'
     for (const unit of this.units) {
       if (unit.hp <= 0 || unit.withdrawn) continue
+      if (hasSiegeWall && Math.abs(unit.position.x) > 8.2 && Math.abs(unit.position.z) < 2.2) {
+        unit.position.z = unit.position.z >= 0 ? 2.2 : -2.2
+        if (!unit.isHero) {
+          unit.position.x -= Math.sign(unit.position.x) * Math.min(0.45, Math.abs(unit.position.x) - 7.8) * dt * 6
+        }
+      }
       unit.position.x = THREE.MathUtils.clamp(unit.position.x, -78, 78)
       unit.position.z = THREE.MathUtils.clamp(unit.position.z, -78, 78)
       unit.position.y = 0

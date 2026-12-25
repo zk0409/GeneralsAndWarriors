@@ -148,10 +148,10 @@ watch(() => game.hero.originId, (originId) => {
 </script>
 
 <template>
-  <div v-if="modelValue" class="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#1F1E1C]/70 p-[max(.75rem,var(--safe-area-left))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))] text-[#1F1E1C]" @click.self="close">
-    <section class="my-auto w-full max-w-5xl border-2 border-[#9C7639] bg-[#F5EFE2] p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-label="部队管理">
+  <div v-if="modelValue" class="fixed inset-0 z-40 flex items-start justify-center overflow-hidden bg-[#1F1E1C]/70 p-[max(.75rem,var(--safe-area-left))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))] text-[#1F1E1C]" @click.self="close">
+    <section class="relative my-auto flex max-h-[calc(100dvh-max(1.5rem,var(--safe-area-top))-max(1.5rem,var(--safe-area-bottom)))] w-full max-w-5xl flex-col overflow-hidden border-2 border-[#9C7639] bg-[#F5EFE2] p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-label="部队管理">
       <div class="pointer-events-none absolute inset-1 border border-[#9C7639]/35" />
-      <header class="relative flex items-start justify-between gap-4 border-b border-[#9C7639]/45 pb-3">
+      <header class="relative shrink-0 flex items-start justify-between gap-4 border-b border-[#9C7639]/45 pb-3">
         <div>
           <div class="text-[10px] tracking-[.35em] text-[#76613C]">军帐 · 卷轴名册</div>
           <h2 class="mt-1 text-2xl font-black tracking-[.12em]">部队管理</h2>
@@ -164,6 +164,7 @@ watch(() => game.hero.originId, (originId) => {
         <button class="min-h-12 border-b-2 font-bold" :class="activeTab === 'party' ? 'border-[#C83E37] bg-[#C83E37]/10 text-[#C83E37]' : 'border-transparent text-[#76613C]'" @click="activeTab = 'party'">兵团编组与晋升</button>
       </nav>
 
+      <div class="min-h-0 flex-1 overflow-y-auto pr-1">
       <div v-if="activeTab === 'hero'" class="relative mt-4 grid gap-4 lg:grid-cols-[minmax(12rem,18rem)_1fr]">
         <section class="border border-[#9C7639]/35 bg-white/35 p-3 text-center">
           <img class="mx-auto h-64 w-full object-contain" :src="portraitUrl" :alt="`${game.hero.name}立绘`" />
@@ -265,6 +266,10 @@ watch(() => game.hero.originId, (originId) => {
       </div>
 
       <p v-if="feedback" class="relative mt-4 border border-[#3A8C7D]/45 bg-[#3A8C7D]/10 px-3 py-2 text-sm text-[#2B6D62]" role="status">{{ feedback }}</p>
+      </div>
+      <footer class="relative shrink-0 border-t border-[#9C7639]/35 pt-3">
+        <button class="min-h-12 w-full border border-[#9C7639] bg-[#1F1E1C]/10 px-4 text-sm font-semibold text-[#514C43]" @click="close">返回大地图</button>
+      </footer>
     </section>
   </div>
 </template>

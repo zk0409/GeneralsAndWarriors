@@ -9,15 +9,24 @@ const origins = originsJson as OriginConfig[]
 
 // 战役编制只展开健康士兵，主角资料单独传入，由战场分配独立槽位。
 export function buildBattleConfig(
-  game: { party: TroopStack[]; hero: HeroState },
+  game: { party: TroopStack[]; hero: HeroState; commandMorale?: number; companionMightBonus?: number },
   enemy?: WorldEnemyEntity,
+  options?: {
+    battleType?: 'field' | 'siege_attack' | 'siege_defense'
+    enemyStacks?: TroopStack[]
+    allyGarrisonStacks?: TroopStack[]
+  },
 ): BattleLaunchConfig {
   const playerTroops: string[] = []
   for (const stack of game.party) {
     for (let index = 0; index < Math.max(0, Math.floor(stack.count)); index++) playerTroops.push(stack.troopId)
   }
+  for (const stack of options?.allyGarrisonStacks ?? []) {
+    for (let index = 0; index < Math.max(0, Math.floor(stack.count)); index++) playerTroops.push(stack.troopId)
+  }
   const enemyTroops: string[] = []
-  for (const stack of enemy?.troops ?? []) {
+  const sourceEnemyStacks = options?.enemyStacks ?? enemy?.troops ?? []
+  for (const stack of sourceEnemyStacks) {
     for (let index = 0; index < Math.max(0, Math.floor(stack.count)); index++) enemyTroops.push(stack.troopId)
   }
   const equipment = game.hero.equipment
@@ -29,9 +38,11 @@ export function buildBattleConfig(
   return {
     playerTroops,
     enemyTroops,
+    ...(options?.battleType ? { battleType: options.battleType } : {}),
     heroLeadership: game.hero.stats.leadership,
+    playerMorale: game.commandMorale,
     heroProfile: {
-      might: game.hero.stats.might,
+      might: game.hero.stats.might + (game.companionMightBonus ?? 0),
       leadership: game.hero.stats.leadership,
       vitality: game.hero.stats.vitality,
       maxHp: game.hero.maxHp,

@@ -74,8 +74,8 @@ export class BattleVFX {
   private readonly arcMesh: THREE.InstancedMesh
   private readonly waveMesh: THREE.InstancedMesh
   private readonly rings: THREE.InstancedMesh
-  private readonly arcGeometry = new THREE.TorusGeometry(1, 0.045, 3, 24, Math.PI * 1.15)
-  private readonly waveGeometry = new THREE.TorusGeometry(1, 0.025, 3, 48)
+  private readonly arcGeometry = this.createGradientArcGeometry()
+  private readonly waveGeometry = this.createGradientWaveGeometry()
   private readonly ringGeometry = new THREE.RingGeometry(0.52, 0.57, 32)
   private readonly arrowGeometry = this.createArrowGeometry()
   private readonly arrowMaterial = new THREE.MeshBasicMaterial({ color: '#F5EFE2', toneMapped: false })
@@ -87,6 +87,7 @@ export class BattleVFX {
     depthWrite: false,
     toneMapped: false,
     blending: THREE.AdditiveBlending,
+    vertexColors: true,
   })
   private readonly arcColor = new THREE.Color()
   private readonly ringMaterial = new THREE.MeshBasicMaterial({ color: '#FFFFFF', side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false })
@@ -142,6 +143,36 @@ export class BattleVFX {
     for (let index = 0; index < capacity; index++) mesh.setColorAt(index, this.arcColor.setHex(0xffffff))
     if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
     return mesh
+  }
+
+  // 刀光沿弧尾由金白过渡至朱红，保留实例色调控制。
+  private createGradientArcGeometry(): THREE.BufferGeometry {
+    const tubularSegments = 24
+    const radialSegments = 3
+    const geometry = new THREE.TorusGeometry(1, 0.045, radialSegments, tubularSegments, Math.PI * 1.15)
+    const start = new THREE.Color('#FFF1C9')
+    const end = new THREE.Color('#C83E37')
+    const colors = new Float32Array((tubularSegments + 1) * (radialSegments + 1) * 3)
+    for (let row = 0; row <= radialSegments; row++) {
+      for (let column = 0; column <= tubularSegments; column++) {
+        const color = start.clone().lerp(end, column / tubularSegments)
+        const offset = (row * (tubularSegments + 1) + column) * 3
+        colors[offset] = color.r
+        colors[offset + 1] = color.g
+        colors[offset + 2] = color.b
+      }
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    return geometry
+  }
+
+  // 冲击波几何使用白色顶点色，由实例色独立控制光效颜色。
+  private createGradientWaveGeometry(): THREE.BufferGeometry {
+    const geometry = new THREE.TorusGeometry(1, 0.025, 3, 48)
+    const colors = new Float32Array(geometry.getAttribute('position').count * 3)
+    colors.fill(1)
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    return geometry
   }
 
   setParticleDensity(value: number): void { this.density = THREE.MathUtils.clamp(value, 0, 1) }

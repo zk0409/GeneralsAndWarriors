@@ -3,7 +3,14 @@ import { defineStore } from 'pinia'
 import originsJson from '../config/origins.json'
 import troopsJson from '../config/troops.json'
 import type { OriginConfig } from '../types/overworld'
-import type { HeroOriginId, HeroState, QuestProgress, TroopStack } from '../types/game'
+import type {
+  HeroOriginId,
+  HeroState,
+  KingdomFlagColor,
+  KingdomState,
+  QuestProgress,
+  TroopStack,
+} from '../types/game'
 import { createGameEconomy, type InventoryEntry } from './gameEconomy'
 import { createGameProgression } from './gameProgression'
 
@@ -66,13 +73,22 @@ export const useGameStore = defineStore('game', () => {
   const questsState = ref<QuestProgress>({ tutorialStep: 1, activeBounty: null })
   const playerMapPos = ref({ x: 42, z: 44 })
   const battlesWon = ref(0)
+  const renown = ref(0)
+  const kingdom = ref<KingdomState | null>(null)
   const originSelected = ref<HeroOriginId | null>(null)
   const lastBountyReward = ref(0)
 
   const totalHealthyTroops = computed(() => party.value.reduce((sum, stack) => sum + stack.count, 0))
   const totalWoundedTroops = computed(() => party.value.reduce((sum, stack) => sum + stack.wounded, 0))
   const totalPartySize = computed(() => totalHealthyTroops.value + totalWoundedTroops.value + 1)
-  const partyCapacity = computed(() => 20 + hero.value.stats.leadership * 5)
+  const companionGeneral = computed(() => kingdom.value?.generals.find((general) => general.appointment === 'companion') ?? null)
+  const companionAppointed = computed(() => Boolean(companionGeneral.value))
+  const companionMightBonus = computed(() => companionGeneral.value?.trait === 'warrior' ? 3 : 0)
+  const partyCapacity = computed(() => (
+    20 + hero.value.stats.leadership * 5
+    + (companionAppointed.value ? 15 : 0)
+  ))
+  const commandMorale = computed(() => Math.min(115, morale.value + (companionAppointed.value ? 15 : 0)))
   const dailyFoodCost = computed(() => Math.ceil(totalPartySize.value * 0.2))
   const dailyWageCost = computed(() => party.value.reduce((sum, stack) => {
     const config = getTroop(stack.troopId)
@@ -92,8 +108,17 @@ export const useGameStore = defineStore('game', () => {
       const power = getTroop(stack.troopId)?.powerScore ?? 0
       return sum + power * stack.count + power * stack.wounded * 0.5
     }, 0)
-    return troopPower + hero.value.stats.might * 12 + hero.value.stats.vitality * 5 + hero.value.level * 20
+    return troopPower + (hero.value.stats.might + companionMightBonus.value) * 12 + hero.value.stats.vitality * 5 + hero.value.level * 20
   })
+  const canFoundKingdom = computed(() => !kingdom.value && worldTownCount() >= 2 && (battlesWon.value >= 3 || renown.value >= 30))
+  const hasUnifiedKingdom = computed(() => {
+    const states = Object.values(useWorldStore().townStates)
+    return Boolean(kingdom.value) && states.length > 0 && states.every((state) => state.ownerId === 'player')
+  })
+
+  function worldTownCount(): number {
+    return useWorldStore().playerTownCount
+  }
 
   // 跨日统一扣除维持费用并让伤兵逐步归队。
   function processNewDay(): void {
@@ -124,6 +149,15 @@ export const useGameStore = defineStore('game', () => {
     if (day.value !== previousDay) {
       try {
         const worldStore = useWorldStore()
+        const governors = kingdom.value?.generals
+          .filter((general) => general.appointment === 'governor' && general.townId) ?? []
+        const governorTownIds = governors.map((general) => general.townId!)
+        const strategistTownIds = governors
+          .filter((general) => general.trait === 'strategist')
+          .map((general) => general.townId!)
+        for (let elapsedDay = previousDay; elapsedDay < day.value; elapsedDay += 1) {
+          worldStore.processDailyKingdomEconomy(governorTownIds, strategistTownIds)
+        }
         worldStore.refreshTownStates(day.value)
         worldStore.maintainWorldEnemies(day.value)
       } catch {
@@ -140,7 +174,7 @@ export const useGameStore = defineStore('game', () => {
     party,
     inventory,
     dailyFoodCost: () => dailyFoodCost.value,
-  }, advanceTime)
+  }, advanceTime, (townId) => useWorldStore().townStates[townId]?.ownerId)
   const progression = createGameProgression({
     hero,
     gold,
@@ -149,6 +183,7 @@ export const useGameStore = defineStore('game', () => {
     quests: questsState,
     playerMapPos,
     battlesWon,
+    renown,
     lastBountyReward,
   }, economy.addInventory, () => totalHealthyTroops.value, (enemyTemplateId) => {
     // 惰性查询世界击败记录，避免商店初始化时产生循环依赖。
@@ -190,6 +225,8 @@ export const useGameStore = defineStore('game', () => {
     progression.checkTutorialProgress({ type: 'recruit', amount: totalHealthyTroops.value })
     playerMapPos.value = { x: 42, z: 44 }
     battlesWon.value = 0
+    renown.value = 0
+    kingdom.value = null
     originSelected.value = originId
     lastBountyReward.value = 0
   }
@@ -211,6 +248,121 @@ export const useGameStore = defineStore('game', () => {
     return true
   }
 
+  // 建国前校验控城与战绩，并创建三个可任命部将。
+  function foundKingdom(name = '大夏', flagColor: KingdomFlagColor = 'vermilion'): boolean {
+    const normalizedName = name.trim()
+    if (!canFoundKingdom.value || !/^[\u4e00-\u9fff]{1,4}$/.test(normalizedName)) return false
+    kingdom.value = {
+      name: normalizedName,
+      flagColor,
+      foundedDay: day.value,
+      generals: [
+        { id: 'liang-hu', name: '梁虎', trait: 'warrior', appointment: null, townId: null },
+        { id: 'shen-ce', name: '沈策', trait: 'strategist', appointment: null, townId: null },
+        { id: 'gao-shou', name: '高守', trait: 'warden', appointment: null, townId: null },
+      ],
+    }
+    progression.checkTutorialProgress({ type: 'foundKingdom' })
+    return true
+  }
+
+  function collectKingdomTaxes(): { gold: number; food: number } {
+    if (!kingdom.value) return { gold: 0, food: 0 }
+    const income = useWorldStore().collectKingdomTaxes()
+    gold.value += income.gold
+    food.value += income.food
+    return income
+  }
+
+  // 调拨时只转移健康士兵，并从随身队伍扣除同等数量。
+  function stationGarrison(townId: string, troopId: string, requestedCount: number): boolean {
+    const worldStore = useWorldStore()
+    const state = worldStore.townStates[townId]
+    const count = Math.floor(requestedCount)
+    const stack = party.value.find((entry) => entry.troopId === troopId)
+    if (!kingdom.value || !state || state.ownerId !== 'player' || !stack || !Number.isFinite(count) || count < 1 || stack.count < count) {
+      return false
+    }
+    stack.count -= count
+    if (stack.count === 0 && stack.wounded === 0) party.value = party.value.filter((entry) => entry !== stack)
+    const garrisonStack = state.garrison.find((entry) => entry.troopId === troopId)
+    if (garrisonStack) garrisonStack.count += count
+    else state.garrison.push({ troopId, count, wounded: 0, xpPool: 0 })
+    return true
+  }
+
+  function recallGarrison(townId: string, troopId: string, requestedCount: number): boolean {
+    const state = useWorldStore().townStates[townId]
+    const count = Math.floor(requestedCount)
+    const stack = state?.garrison.find((entry) => entry.troopId === troopId)
+    if (!kingdom.value || !state || state.ownerId !== 'player' || !stack || !Number.isFinite(count) || count < 1 || stack.count < count || totalPartySize.value + count > partyCapacity.value) {
+      return false
+    }
+    stack.count -= count
+    if (stack.count === 0 && stack.wounded === 0) state.garrison = state.garrison.filter((entry) => entry !== stack)
+    const partyStack = party.value.find((entry) => entry.troopId === troopId)
+    if (partyStack) partyStack.count += count
+    else party.value.push({ troopId, count, wounded: 0, xpPool: 0 })
+    return true
+  }
+
+  function resolveTownDiplomacy(townId: string, action: 'pacify' | 'declareWar'): boolean {
+    const worldStore = useWorldStore()
+    const state = worldStore.townStates[townId]
+    if (!kingdom.value || !state || state.ownerId === 'player') return false
+    if (action === 'declareWar') {
+      if (state.ownerId === 'enemy') return false
+      return worldStore.setTownOwnership(townId, 'enemy')
+    }
+    if (state.ownerId !== 'neutral' || renown.value < 40 || gold.value < 500) return false
+    gold.value -= 500
+    renown.value -= 40
+    return worldStore.setTownOwnership(townId, 'player')
+  }
+
+  function appointGeneral(
+    generalId: string,
+    appointment: 'governor' | 'companion' | null,
+    townId: string | null = null,
+  ): boolean {
+    const general = kingdom.value?.generals.find((entry) => entry.id === generalId)
+    const state = townId ? useWorldStore().townStates[townId] : null
+    if (!general || (appointment === 'governor' && (!state || state.ownerId !== 'player'))) return false
+    if (appointment === 'companion' && kingdom.value) {
+      for (const other of kingdom.value.generals) {
+        if (other.id !== generalId && other.appointment === 'companion') {
+          other.appointment = null
+          other.townId = null
+        }
+      }
+    } else if (appointment === 'governor' && townId && kingdom.value) {
+      for (const other of kingdom.value.generals) {
+        if (other.id !== generalId && other.appointment === 'governor' && other.townId === townId) {
+          other.appointment = null
+          other.townId = null
+        }
+      }
+    }
+    general.appointment = appointment
+    general.townId = appointment === 'governor' ? townId : null
+    return true
+  }
+
+  function hasWardenGovernor(townId: string): boolean {
+    return kingdom.value?.generals.some(
+      (general) => general.appointment === 'governor' && general.townId === townId && general.trait === 'warden',
+    ) ?? false
+  }
+
+  function holdCoronation(): boolean {
+    if (!kingdom.value || !hasUnifiedKingdom.value || kingdom.value.coronationHeld) return false
+    kingdom.value.coronationHeld = true
+    gold.value += 1000
+    renown.value += 50
+    morale.value = 100
+    return true
+  }
+
   return {
     hero,
     gold,
@@ -223,22 +375,36 @@ export const useGameStore = defineStore('game', () => {
     quests: questsState,
     playerMapPos,
     battlesWon,
+    renown,
+    kingdom,
     originSelected,
     lastBountyReward,
     totalHealthyTroops,
     totalWoundedTroops,
     totalPartySize,
     partyCapacity,
+    companionMightBonus,
+    commandMorale,
     dailyFoodCost,
     dailyWageCost,
     cavalryRatio,
     playerPowerScore,
+    canFoundKingdom,
+    hasUnifiedKingdom,
     initFromOrigin,
     advanceTime,
     ...economy,
     ...progression,
     recruitTroop,
     allocateStat,
+    foundKingdom,
+    collectKingdomTaxes,
+    stationGarrison,
+    recallGarrison,
+    resolveTownDiplomacy,
+    appointGeneral,
+    hasWardenGovernor,
+    holdCoronation,
   }
 })
 

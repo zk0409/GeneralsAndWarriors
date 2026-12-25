@@ -8,6 +8,7 @@ export interface GeometryPart {
   position?: THREE.Vector3
   rotation?: THREE.Euler
   scale?: THREE.Vector3
+  color?: THREE.Color
 }
 
 // 装备记录同时持有包装节点与实体，便于替换和维护闪白索引。
@@ -77,6 +78,16 @@ export function composeGeometry(key: string, parts: GeometryPart[]): THREE.Buffe
         new THREE.Quaternion().setFromEuler(part.rotation ?? new THREE.Euler()),
         part.scale ?? new THREE.Vector3(1, 1, 1),
       ))
+      if (part.color) {
+        const position = geometry.getAttribute('position')
+        const colors = new Float32Array(position.count * 3)
+        for (let index = 0; index < position.count; index++) {
+          colors[index * 3] = part.color.r
+          colors[index * 3 + 1] = part.color.g
+          colors[index * 3 + 2] = part.color.b
+        }
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+      }
       return geometry
     })
     try {
@@ -102,6 +113,7 @@ export function addPart(
   rotation?: THREE.Euler,
 ): MeshRecord {
   const wrapper = createOutlinedMesh(geometry, getToonMaterial(color), 1.045, outlined)
+  wrapper.userData.isProceduralPart = true
   const mesh = wrapper.children[0] as THREE.Mesh
   if (position) wrapper.position.copy(position)
   if (scale) wrapper.scale.copy(scale)

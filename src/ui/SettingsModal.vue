@@ -62,8 +62,13 @@ const qualityOptions: Array<{ value: QualityLevel; label: string }> = [
         </label>
 
         <label class="block font-semibold">
-          <span class="mb-2 flex justify-between"><span>音量</span><span>{{ Math.round(settings.volume * 100) }}%</span></span>
-          <input v-model.number="settings.volume" class="min-h-12 w-full accent-[#C83E37]" type="range" min="0" max="1" step="0.01" />
+          <span class="mb-2 flex justify-between"><span>音乐音量</span><span>{{ Math.round(settings.bgmVolume * 100) }}%</span></span>
+          <input v-model.number="settings.bgmVolume" class="min-h-12 w-full accent-[#C83E37]" type="range" min="0" max="1" step="0.01" />
+        </label>
+
+        <label class="block font-semibold">
+          <span class="mb-2 flex justify-between"><span>音效音量</span><span>{{ Math.round(settings.sfxVolume * 100) }}%</span></span>
+          <input v-model.number="settings.sfxVolume" class="min-h-12 w-full accent-[#C83E37]" type="range" min="0" max="1" step="0.01" />
         </label>
 
         <button class="min-h-12 w-full rounded-lg border border-[#9C7639] bg-white/60 px-4 font-semibold" @click="emit('toggleFullscreen')">

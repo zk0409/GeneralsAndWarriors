@@ -7,6 +7,7 @@ interface Lod0InstanceSource {
   mesh: THREE.Mesh
   color: THREE.Color
   horsePart: boolean
+  vertexColored: boolean
 }
 
 interface Lod0InstanceBatch {
@@ -21,12 +22,14 @@ export class Lod0InstanceBatches {
   private readonly versionByRig: number[]
   private readonly rigByIndex: Lod0UnitRig[]
   private readonly white = new THREE.Color(0xffffff)
+  private readonly hitFlash = new THREE.Color(2.5, 2.5, 2.5)
 
   constructor(
     private readonly scene: THREE.Scene,
     private readonly units: readonly LodManagedUnit[],
     private readonly rigs: readonly Lod0UnitRig[],
     private readonly lod0Material: THREE.Material,
+    private readonly lod0VertexColorMaterial: THREE.Material,
     private readonly outlineMaterial: THREE.Material,
     private readonly maximumInstances: number,
   ) {
@@ -68,7 +71,9 @@ export class Lod0InstanceBatches {
         ) continue
         batch.mesh.setMatrixAt(count, source.mesh.matrixWorld)
         if (!batch.outline && batch.mesh.instanceColor) {
-          batch.mesh.setColorAt(count, unit.flashTime && unit.flashTime > 0 ? this.white : source.color)
+          batch.mesh.setColorAt(count, unit.flashTime && unit.flashTime > 0
+            ? (source.vertexColored ? this.hitFlash : this.white)
+            : source.color)
         }
         count++
       }
@@ -101,7 +106,9 @@ export class Lod0InstanceBatches {
         const outline = part.parent?.children.find(
           (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.userData.isOutline === true,
         )
-        if (outline) this.addSource(sourcesByKey, unitIndex, rig, outline, true)
+        if (outline && !this.isTinyDecoration(outline.geometry)) {
+          this.addSource(sourcesByKey, unitIndex, rig, outline, true)
+        }
       }
     }
     for (const batch of this.batches) batch.sources.length = 0
@@ -118,7 +125,7 @@ export class Lod0InstanceBatches {
       if (!batch) {
         const mesh = new THREE.InstancedMesh(
           entry.geometry,
-          entry.outline ? this.outlineMaterial : this.lod0Material,
+          entry.outline ? this.outlineMaterial : entry.geometry.hasAttribute('color') ? this.lod0VertexColorMaterial : this.lod0Material,
           capacity,
         )
         mesh.name = entry.outline ? 'LOD0 outline parts' : 'LOD0 articulated parts'
@@ -138,7 +145,7 @@ export class Lod0InstanceBatches {
         batch.mesh.dispose()
         const mesh = new THREE.InstancedMesh(
           entry.geometry,
-          entry.outline ? this.outlineMaterial : this.lod0Material,
+          entry.outline ? this.outlineMaterial : entry.geometry.hasAttribute('color') ? this.lod0VertexColorMaterial : this.lod0Material,
           capacity,
         )
         mesh.name = entry.outline ? 'LOD0 outline parts' : 'LOD0 articulated parts'
@@ -168,6 +175,12 @@ export class Lod0InstanceBatches {
     }
   }
 
+  // 微小装饰在近景实例中省去独立背面描边批次。
+  private isTinyDecoration(geometry: THREE.BufferGeometry): boolean {
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+    return (geometry.boundingSphere?.radius ?? 0) <= 0.12
+  }
+
   // 根据实体父链标记战马部件，以便下马时从批次中隐藏。
   private addSource(
     map: Map<string, { geometry: THREE.BufferGeometry; outline: boolean; sources: Lod0InstanceSource[] }>,
@@ -185,7 +198,12 @@ export class Lod0InstanceBatches {
     // 批次重建可能恰逢受击闪白，必须从原材质表读取持久颜色。
     const material = rig.originalMaterials[rig.meshes.indexOf(mesh)]
       ?? (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material)
-    const color = 'color' in material && material.color instanceof THREE.Color ? material.color.clone() : this.white.clone()
+    const vertexColored = mesh.geometry.hasAttribute('color')
+    const color = vertexColored
+      ? this.white.clone()
+      : 'color' in material && material.color instanceof THREE.Color
+        ? material.color.clone()
+        : this.white.clone()
     let parent: THREE.Object3D | null = mesh
     let horsePart = false
     while (parent && parent !== rig.root) {
@@ -195,6 +213,6 @@ export class Lod0InstanceBatches {
       }
       parent = parent.parent
     }
-    entry.sources.push({ unitIndex, mesh, color, horsePart })
+    entry.sources.push({ unitIndex, mesh, color, horsePart, vertexColored })
   }
 }

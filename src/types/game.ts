@@ -15,6 +15,7 @@ export type HeroOriginId = 'commander' | 'ranger' | 'noble'
 export type QualityLevel = 'low' | 'medium' | 'high'
 export type BiomeType = 'plains' | 'watertown' | 'highland' | 'desert'
 export type JoystickMode = 'fixed' | 'floating'
+export type KingdomFlagColor = 'vermilion' | 'jade' | 'ink' | 'gold'
 
 export interface TroopStack {
   troopId: string
@@ -57,10 +58,26 @@ export interface QuestProgress {
   } | null
 }
 
+export interface KingdomState {
+  name: string
+  flagColor: KingdomFlagColor
+  foundedDay: number
+  coronationHeld?: boolean
+  generals: Array<{
+    id: string
+    name: string
+    trait: 'warrior' | 'strategist' | 'warden'
+    appointment: 'governor' | 'companion' | null
+    townId: string | null
+  }>
+}
+
 export interface UserSettings {
   quality: QualityLevel
   muted: boolean
   volume: number
+  bgmVolume?: number
+  sfxVolume?: number
   cameraSensitivity: number
   joystickMode: JoystickMode
 }
@@ -81,7 +98,18 @@ export interface SaveData {
   playerMapPos: { x: number; z: number }
   // 可选字段兼容未记录胜场的旧存档。
   battlesWon?: number
-  townStates: Record<string, { lastRefreshDay: number; availableRecruits: string[] }>
+  renown?: number
+  kingdom?: KingdomState | null
+  townStates: Record<string, {
+    lastRefreshDay: number
+    availableRecruits: string[]
+    ownerId?: 'player' | 'enemy' | 'neutral'
+    diplomacyStatus?: 'neutral' | 'war' | 'vassal'
+    prosperity?: number
+    treasury?: number
+    foodReserve?: number
+    garrison?: TroopStack[]
+  }>
   worldEnemies: Array<{
     id: string
     templateId: string

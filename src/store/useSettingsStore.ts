@@ -9,6 +9,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const quality = ref<QualityLevel>('high')
   const muted = ref(false)
   const volume = ref(0.7)
+  const bgmVolume = ref(0.7)
+  const sfxVolume = volume
   const cameraSensitivity = ref(1.0)
   const joystickMode = ref<JoystickMode>('fixed')
 
@@ -22,6 +24,14 @@ export const useSettingsStore = defineStore('settings', () => {
       if (typeof saved.muted === 'boolean') muted.value = saved.muted
       if (typeof saved.volume === 'number' && Number.isFinite(saved.volume)) {
         volume.value = Math.min(1, Math.max(0, saved.volume))
+      }
+      if (typeof saved.sfxVolume === 'number' && Number.isFinite(saved.sfxVolume)) {
+        volume.value = Math.min(1, Math.max(0, saved.sfxVolume))
+      }
+      if (typeof saved.bgmVolume === 'number' && Number.isFinite(saved.bgmVolume)) {
+        bgmVolume.value = Math.min(1, Math.max(0, saved.bgmVolume))
+      } else {
+        bgmVolume.value = volume.value
       }
       if (typeof saved.cameraSensitivity === 'number' && Number.isFinite(saved.cameraSensitivity)) {
         cameraSensitivity.value = Math.min(2, Math.max(0.25, saved.cameraSensitivity))
@@ -43,7 +53,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const particleDensity = computed(() => ({ high: 1.0, medium: 0.7, low: 0.4 })[quality.value])
 
   watch(
-    [quality, muted, volume, cameraSensitivity, joystickMode],
+    [quality, muted, volume, bgmVolume, cameraSensitivity, joystickMode],
     () => {
       try {
         localStorage.setItem(
@@ -52,6 +62,8 @@ export const useSettingsStore = defineStore('settings', () => {
             quality: quality.value,
             muted: muted.value,
             volume: volume.value,
+            bgmVolume: bgmVolume.value,
+            sfxVolume: volume.value,
             cameraSensitivity: cameraSensitivity.value,
             joystickMode: joystickMode.value,
           } satisfies UserSettings),
@@ -67,6 +79,8 @@ export const useSettingsStore = defineStore('settings', () => {
     quality,
     muted,
     volume,
+    bgmVolume,
+    sfxVolume,
     cameraSensitivity,
     joystickMode,
     lod0BudgetCap,

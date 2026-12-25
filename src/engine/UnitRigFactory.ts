@@ -1,8 +1,61 @@
 import * as THREE from 'three'
-import { FACTION_COLORS } from './ToonMaterialFactory'
-import { addPart, boxGeometry, coneGeometry, cylinderGeometry, octahedronGeometry } from './ProceduralGeometry'
+import { FACTION_COLORS, getOutlineMaterial, getToonMaterial } from './ToonMaterialFactory'
+import { addPart, boxGeometry, composeGeometry, coneGeometry, cylinderGeometry, octahedronGeometry, type GeometryPart } from './ProceduralGeometry'
 import { createHorse, initializeUnitEquipment } from './UnitEquipment'
 import type { Lod0UnitRig, UnitVisualSpec } from './UnitRigTypes'
+
+// 同一关节内的静态部件烘焙顶点色后合并，装备锚点保留以支持热替换。
+function mergeStaticParts(root: THREE.Object3D, meshes: THREE.Mesh[], outlined: boolean, excludedParents: Set<THREE.Object3D>): void {
+  const parents: THREE.Object3D[] = []
+  root.traverse((object) => {
+    if (object.children.some((child) => child.userData.isProceduralPart === true)) parents.push(object)
+  })
+
+  for (const parent of parents) {
+    if (excludedParents.has(parent)) continue
+    const parts = parent.children.filter((child) => child.userData.isProceduralPart === true) as THREE.Group[]
+    if (parts.length < 2) continue
+    const geometryParts: GeometryPart[] = []
+    const partMeshes: THREE.Mesh[] = []
+    const signatures: string[] = []
+    for (const part of parts) {
+      const mesh = part.children.find((item): item is THREE.Mesh => item instanceof THREE.Mesh && item.userData.isOutline !== true)
+      if (!mesh) continue
+      const sourceMaterial = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+      if (!sourceMaterial) continue
+      const color = sourceMaterial instanceof THREE.MeshToonMaterial ? sourceMaterial.color : undefined
+      part.updateMatrix()
+      geometryParts.push({
+        geometry: mesh.geometry,
+        position: part.position.clone(),
+        rotation: part.rotation.clone(),
+        scale: part.scale.clone(),
+        color,
+      })
+      partMeshes.push(mesh)
+      signatures.push(`${mesh.geometry.uuid}:${color?.getHexString() ?? sourceMaterial.uuid}:${part.matrix.toArray().map((value) => value.toFixed(4)).join(',')}`)
+    }
+    if (geometryParts.length < 2) continue
+
+    const geometry = composeGeometry(`lod0-static:${signatures.join('|')}`, geometryParts)
+    for (const part of parts) parent.remove(part)
+    for (const mesh of partMeshes) {
+      const index = meshes.indexOf(mesh)
+      if (index >= 0) meshes.splice(index, 1)
+    }
+    const merged = new THREE.Group()
+    merged.userData.isProceduralPart = true
+    const body = new THREE.Mesh(geometry, getToonMaterial(0xffffff, { vertexColors: true }))
+    merged.add(body)
+    const outline = new THREE.Mesh(geometry, getOutlineMaterial())
+    outline.scale.setScalar(1.045)
+    outline.visible = outlined
+    outline.userData.isOutline = true
+    merged.add(outline)
+    parent.add(merged)
+    meshes.push(body)
+  }
+}
 
 // 近景拆分关节和装备节点，动画只改节点变换，不分配新网格。
 export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): Lod0UnitRig {
@@ -72,6 +125,7 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
   }
   const horse = spec.mounted || spec.squadType === 'cavalry' ? createHorse(root, meshes, outlineEnabled) : undefined
   if (horse) horse.horseRoot.visible = spec.mounted
+  mergeStaticParts(root, meshes, outlineEnabled, new Set([weaponAnchor, shieldAnchor]))
   const rig: Lod0UnitRig = {
     root,
     bodyPivot,

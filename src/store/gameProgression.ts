@@ -22,6 +22,7 @@ interface ProgressionState {
   quests: Ref<QuestProgress>
   playerMapPos: Ref<{ x: number; z: number }>
   battlesWon: Ref<number>
+  renown: Ref<number>
   lastBountyReward: Ref<number>
 }
 
@@ -50,7 +51,7 @@ export function createGameProgression(
   totalHealthyTroops: () => number,
   hasDefeatedEnemy: (enemyTemplateId: string) => boolean,
 ) {
-  const { hero, gold, morale, party, quests, playerMapPos, battlesWon, lastBountyReward } = state
+  const { hero, gold, morale, party, quests, playerMapPos, battlesWon, renown, lastBountyReward } = state
 
   // 主角经验达到等级门槛时同步升级、加点并恢复气血。
   function grantHeroXp(xp: number): number {
@@ -217,6 +218,7 @@ export function createGameProgression(
     for (const loot of result.loot) addInventory(loot.itemId, loot.quantity)
     if (result.victory) {
       battlesWon.value += 1
+      renown.value += enemyTemplateId === 'heifeng_boss' ? 25 : 10
       recordBountyProgress('hunt', enemyTemplateId)
       checkTutorialProgress({
         type: enemyTemplateId === 'heifeng_boss' ? 'defeatBoss' : 'defeat',

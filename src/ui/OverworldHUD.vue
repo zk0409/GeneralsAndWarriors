@@ -76,7 +76,7 @@ function townTags(townId: string): string[] {
   const town = towns.find((entry) => entry.id === townId)
   const tags = town?.tags ?? []
   const result = tags.slice(0, 2)
-  if (town?.faction === 'enemy') result.unshift('敌对')
+  if ((world.townStates[townId]?.ownerId ?? town?.faction) === 'enemy') result.unshift('敌对')
   return result
 }
 
@@ -134,7 +134,8 @@ function drawMinimap(): void {
   }
   for (const town of towns) {
     const point = toPoint(town.x, town.z)
-    const color = town.faction === 'player' ? '#C83E37' : town.faction === 'neutral' ? '#3A8C7D' : '#51545A'
+    const ownerId = world.townStates[town.id]?.ownerId ?? town.faction
+    const color = ownerId === 'player' ? '#C83E37' : ownerId === 'neutral' ? '#3A8C7D' : '#51545A'
     context.fillStyle = color
     context.beginPath()
     context.arc(point.x, point.y, 4, 0, Math.PI * 2)
@@ -196,7 +197,7 @@ watch(snapshot, drawMinimap)
     <header class="pointer-events-auto absolute left-[max(.5rem,var(--safe-area-left))] right-[max(.5rem,var(--safe-area-right))] top-[max(.5rem,var(--safe-area-top))] flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border border-[#D9A441]/55 bg-[#1F1E1C]/80 px-3 py-2 text-[11px] shadow-lg backdrop-blur-sm sm:gap-x-5 sm:px-4 sm:text-sm">
       <span class="font-semibold text-[#D9A441]">铜钱 {{ game.gold }}</span>
       <span :class="foodDays < 1 ? 'text-[#E06458]' : ''">粮草 {{ game.food }} · {{ Number.isFinite(foodDays) ? `${foodDays.toFixed(1)}日` : '充足' }}</span>
-      <span>士气 {{ game.morale }}</span>
+      <span>士气 {{ game.commandMorale }}</span>
       <span>兵力 {{ game.totalHealthyTroops }}/{{ game.partyCapacity }}<small v-if="game.totalWoundedTroops" class="ml-1 text-[#D9A441]">伤 {{ game.totalWoundedTroops }}</small></span>
       <span class="ml-auto">{{ `第 ${game.day} 日 · ${timePeriod}` }}</span>
       <button class="min-h-12 min-w-12 rounded border border-[#D9A441]/65 px-3 font-bold text-[#D9A441]" @click="cycleTimeScale">
@@ -218,7 +219,7 @@ watch(snapshot, drawMinimap)
       </div>
     </section>
 
-    <aside class="pointer-events-auto absolute right-[max(.5rem,var(--safe-area-right))] top-[calc(max(.5rem,var(--safe-area-top))+4.2rem)] w-[min(15rem,32vw)] border border-[#D9A441]/60 bg-[#1F1E1C]/85 p-1.5 shadow-xl">
+    <aside class="pointer-events-auto absolute right-[max(.5rem,var(--safe-area-right))] top-[calc(max(.5rem,var(--safe-area-top))+4.2rem)] w-[min(12.5rem,27vw)] border border-[#D9A441]/60 bg-[#1F1E1C]/85 p-1.5 shadow-xl">
       <div class="mb-1 flex items-center justify-between px-1 text-[10px] text-[#D9A441]"><span>山河舆图</span><span>活动区块 {{ stats.activeChunks }}</span></div>
       <canvas ref="mapCanvas" width="320" height="220" class="block aspect-[16/11] w-full cursor-crosshair" aria-label="点击定位战略地图" @click="centerFromMap" />
       <div class="px-1 pt-1 text-[9px] text-[#F5EFE2]/70">玄金：主角 · 朱红：敌军</div>

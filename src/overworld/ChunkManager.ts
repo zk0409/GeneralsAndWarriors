@@ -140,9 +140,12 @@ function disposeObject(root: THREE.Object3D): void {
 
 export class ChunkManager {
   private readonly scene: THREE.Scene
+  private terrainTexture: THREE.CanvasTexture
   private config: WorldMapConfig
   private readonly loadedChunks = new Map<string, LoadedChunk>()
   private readonly townAnchors = new Map<string, THREE.Vector3>()
+  private readonly townFactions = new Map<string, TownConfig['faction']>()
+  private playerFlagHex = '#C83E37'
   private readonly wantedChunks = new Set<string>()
   private bounds: WorldBounds
   private focusCx = Number.NaN
@@ -153,10 +156,12 @@ export class ChunkManager {
     this.scene = scene
     this.config = config
     this.bounds = calculateBounds(config)
+    this.terrainTexture = this.createTerrainTexture()
   }
 
   setWorldConfig(config: WorldMapConfig): void {
     this.dispose()
+    this.terrainTexture = this.createTerrainTexture()
     this.config = config
     this.bounds = calculateBounds(config)
     this.townAnchors.clear()
@@ -171,6 +176,7 @@ export class ChunkManager {
     const size = this.config.chunkSize
     const positions: number[] = []
     const colors: number[] = []
+    const uvs: number[] = []
     const indices: number[] = []
     const palette = BIOME_PALETTES[chunk.biome]
     const color = new THREE.Color()
@@ -185,6 +191,7 @@ export class ChunkManager {
         color.set(colorHex)
         positions.push(worldX, height, worldZ)
         colors.push(color.r, color.g, color.b)
+        uvs.push((column / resolution) * 4, (row / resolution) * 4)
       }
     }
     for (let row = 0; row < resolution; row += 1) {
@@ -196,12 +203,54 @@ export class ChunkManager {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
     geometry.setIndex(indices)
     geometry.computeVertexNormals()
     // 顶点地貌色使用同一三阶渐变，材质交由场景统一释放。
-    const material = getToonMaterial(0xffffff, { vertexColors: true, side: THREE.DoubleSide })
+    const material = getToonMaterial(0xffffff, {
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      map: this.terrainTexture,
+    })
     geometry.userData.chunkOwned = true
     return new THREE.Mesh(geometry, material)
+  }
+
+  private createTerrainTexture(): THREE.CanvasTexture {
+    // 以低对比笔触打散纯色地表，颜色仍由地形顶点色控制。
+    const canvas = document.createElement('canvas')
+    canvas.width = 512
+    canvas.height = 512
+    const context = canvas.getContext('2d')
+    if (!context) return new THREE.CanvasTexture(canvas)
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    let seed = 9137
+    const random = (): number => {
+      seed = (seed * 48271) % 2147483647
+      return seed / 2147483647
+    }
+    const pigments = ['#526B50', '#8DA57B', '#C9AB7A', '#E0D0A8']
+    for (let index = 0; index < 2200; index += 1) {
+      const x = random() * canvas.width
+      const y = random() * canvas.height
+      const length = 2 + random() * 13
+      context.globalAlpha = 0.035 + random() * 0.07
+      context.strokeStyle = pigments[Math.floor(random() * pigments.length)]!
+      context.lineWidth = 1 + random() * 3
+      context.lineCap = 'round'
+      context.beginPath()
+      context.moveTo(x, y)
+      context.quadraticCurveTo(x + length * 0.4, y - length * 0.2, x + length, y + length * 0.15)
+      context.stroke()
+    }
+    context.globalAlpha = 1
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.wrapS = THREE.RepeatWrapping
+    texture.wrapT = THREE.RepeatWrapping
+    texture.anisotropy = 4
+    return texture
   }
 
   private createProps(chunk: WorldChunkConfig, root: THREE.Group): { trees: THREE.InstancedMesh; rocks: THREE.InstancedMesh } {
@@ -252,7 +301,10 @@ export class ChunkManager {
     const { trees, rocks } = this.createProps(chunk, root)
     const lights: THREE.PointLight[] = []
     for (const town of defaultTowns.filter((entry) => chunk.townIds.includes(entry.id))) {
-      const townRoot = createMiniatureTown(town.style ?? 'town')
+      const faction = this.townFactions.get(town.id) ?? town.faction
+      const townRoot = createMiniatureTown(town.style ?? 'town', faction)
+      townRoot.name = town.id
+      this.applyTownFlagMaterial(townRoot, faction)
       townRoot.traverse((object) => {
         const mesh = object as THREE.Mesh
         if (!mesh.geometry) return
@@ -318,6 +370,26 @@ export class ChunkManager {
     return this.townAnchors
   }
 
+  setTownFaction(townId: string, faction: TownConfig['faction'], playerFlagHex?: string): void {
+    if (playerFlagHex) this.playerFlagHex = playerFlagHex
+    this.townFactions.set(townId, faction)
+    const townRoot = [...this.loadedChunks.values()]
+      .map((loaded) => loaded.root.getObjectByName(townId))
+      .find((object): object is THREE.Object3D => Boolean(object))
+    if (!townRoot) return
+    this.applyTownFlagMaterial(townRoot, faction)
+  }
+
+  private applyTownFlagMaterial(townRoot: THREE.Object3D, faction: TownConfig['faction']): void {
+    const color = faction === 'player' ? this.playerFlagHex : faction === 'enemy' ? '#4A4E59' : '#3A8C7D'
+    const material = getToonMaterial(color)
+    townRoot.traverse((object) => {
+      if (object instanceof THREE.Mesh && (object.userData.isFactionFlag === true || object.name === 'town-faction-flags')) {
+        object.material = material
+      }
+    })
+  }
+
   setNightLightIntensity(intensity: number): void {
     this.nightLightIntensity = Math.max(0, intensity)
     for (const loaded of this.loadedChunks.values()) {
@@ -336,6 +408,7 @@ export class ChunkManager {
     this.loadedChunks.clear()
     this.townAnchors.clear()
     this.wantedChunks.clear()
+    this.terrainTexture.dispose()
     this.focusCx = Number.NaN
     this.focusCz = Number.NaN
   }

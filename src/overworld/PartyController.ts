@@ -102,9 +102,20 @@ export class PartyController {
   }
 
   moveTo(worldX: number, worldZ: number, targetTownId?: string): boolean {
+    // 已在进城半径内时直接触发，避免单点路径无法进入移动更新。
+    if (targetTownId && Math.hypot(this.position.x - worldX, this.position.z - worldZ) < 4.2) {
+      this.clearPath()
+      this.onEnterTown?.(targetTownId)
+      return true
+    }
     const destination = this.findNearestWalkable(worldX, worldZ)
     const path = this.navGrid.findPath(this.position.x, this.position.z, destination.x, destination.z)
     if (path.length === 0) return false
+    if (targetTownId && path.length <= 1 && Math.hypot(this.position.x - worldX, this.position.z - worldZ) < 4.2) {
+      this.clearPath()
+      this.onEnterTown?.(targetTownId)
+      return true
+    }
     this.pathPoints.length = 0
     for (const point of path) this.pathPoints.push(point)
     this.pathIndex = this.pathPoints.length > 1 ? 1 : 0

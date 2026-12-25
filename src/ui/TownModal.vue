@@ -26,6 +26,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
+  siegeAttack: [townId: string]
+  siegeDefense: [townId: string, enemyId: string]
 }>()
 
 const game = useGameStore()
@@ -40,13 +42,29 @@ const feedback = ref('')
 
 const town = computed(() => towns.find((entry) => entry.id === props.townId) ?? null)
 const townState = computed(() => props.townId ? world.townStates[props.townId] : undefined)
-const isHostile = computed(() => town.value?.hasShop === false || town.value?.faction === 'enemy')
-const recruits = computed(() => (townState.value?.availableRecruits ?? town.value?.recruitIds ?? [])
+const isHostile = computed(() => {
+  const ownerId = townState.value?.ownerId ?? town.value?.faction
+  return ownerId === 'enemy' || (ownerId !== 'player' && town.value?.hasShop === false)
+})
+const isPlayerOwned = computed(() => townState.value?.ownerId === 'player')
+const fallbackRecruitIds = ['militia', 'archer']
+const fallbackShopItemIds = ['dao_common', 'bow_hunter', 'armor_cloth', 'food_ration']
+const recruitIds = computed(() => {
+  const available = townState.value?.availableRecruits ?? town.value?.recruitIds ?? []
+  return props.townId === 'heifeng' && isPlayerOwned.value && available.length === 0 ? fallbackRecruitIds : available
+})
+const recruits = computed(() => recruitIds.value
   .map((id) => troops.find((troop) => troop.id === id))
   .filter((troop): troop is NonNullable<typeof troop> => Boolean(troop)))
-const shopItems = computed(() => (town.value?.shopItemIds ?? [])
+const shopItems = computed(() => {
+  const configured = town.value?.shopItemIds ?? []
+  const available = props.townId === 'heifeng' && isPlayerOwned.value && configured.length === 0
+    ? fallbackShopItemIds
+    : configured
+  return available
   .map((id) => items.find((item) => item.id === id))
-  .filter((item): item is ItemConfig => Boolean(item)))
+    .filter((item): item is ItemConfig => Boolean(item))
+})
 const tradeItems = computed(() => ['salt', 'tea', 'fur']
   .map((id) => items.find((item) => item.id === id))
   .filter((item): item is ItemConfig => Boolean(item)))
@@ -121,10 +139,13 @@ function sellAllLoot(): void {
 }
 
 function refillFood(): void {
-  const result = game.refillFoodFor7Days(town.value?.foodPrice ?? 0)
+  const unitPrice = props.townId
+    ? world.getItemTownPrice(props.townId, 'food_ration', 'buy')
+    : (town.value?.foodPrice || 10)
+  const result = game.refillFoodFor7Days(unitPrice)
   audioSynth.playButton()
   if (result.quantity > 0) audioSynth.playCoin()
-  notify(`补入 ${result.quantity} 份军粮，花费 ${result.spent} 铜钱`)
+  notify(result.quantity > 0 ? `补入 ${result.quantity} 份军粮，花费 ${result.spent} 铜钱` : '粮草已满或铜钱不足')
 }
 
 function acceptBounty(template: BountyTemplate): void {
@@ -159,31 +180,72 @@ function rest(): void {
 function quickSellPrice(item: ItemConfig): number {
   return props.townId ? world.getItemTownPrice(props.townId, item.id, 'sell') : 0
 }
+
+function squadLabel(squadType: string): string {
+  // 将配置中的英文兵种分类映射为面向玩家的中文名称。
+  return ({ infantry: '步兵', archer: '弓弩', ranged: '远程', cavalry: '骑兵' } as Record<string, string>)[squadType] ?? squadType
+}
+
+const hostileDefenderCount = computed(() => (
+  props.townId ? world.getTownDefenseTroops(props.townId).reduce((sum, stack) => sum + stack.count, 0) : 0
+))
+const threateningEnemy = computed(() => (
+  props.townId && isPlayerOwned.value ? world.findThreateningEnemyForTown(props.townId, 32) : undefined
+))
+
+function launchSiegeAttack(): void {
+  if (!props.townId) return
+  audioSynth.playButton()
+  emit('update:modelValue', false)
+  emit('siegeAttack', props.townId)
+}
+
+function launchSiegeDefense(): void {
+  if (!props.townId || !threateningEnemy.value) return
+  audioSynth.playButton()
+  emit('update:modelValue', false)
+  emit('siegeDefense', props.townId, threateningEnemy.value.id)
+}
+
+const townFactionLabel = computed(() => {
+  const ownerId = townState.value?.ownerId ?? town.value?.faction
+  if (ownerId === 'player') return '我方据点'
+  if (ownerId === 'neutral') return '中立据点'
+  return town.value?.style === 'banditCamp' || town.value?.style === 'bandit' ? '敌对山寨' : '敌对城池'
+})
 </script>
 
 <template>
   <Transition name="town-modal">
-    <div v-if="modelValue && town" class="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#171814]/78 pl-[max(.75rem,var(--safe-area-left))] pr-[max(.75rem,var(--safe-area-right))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))] text-[#1F1E1C] backdrop-blur-sm" @click.self="close">
-      <section class="relative my-auto max-h-[calc(100dvh-max(1.5rem,var(--safe-area-top))-max(1.5rem,var(--safe-area-bottom)))] w-full max-w-4xl overflow-y-auto border-2 border-[#9C7639] bg-[#F5EFE2] shadow-2xl" role="dialog" aria-modal="true">
+    <div v-if="modelValue && town" class="fixed inset-0 z-40 flex items-start justify-center overflow-hidden bg-[#171814]/78 pl-[max(.75rem,var(--safe-area-left))] pr-[max(.75rem,var(--safe-area-right))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))] text-[#1F1E1C] backdrop-blur-sm" @click.self="close">
+      <section class="relative my-auto flex max-h-[calc(100dvh-max(1.5rem,var(--safe-area-top))-max(1.5rem,var(--safe-area-bottom)))] w-full max-w-4xl flex-col overflow-hidden border-2 border-[#9C7639] bg-[#F5EFE2] shadow-2xl" role="dialog" aria-modal="true">
         <div class="pointer-events-none absolute inset-1 border border-[#9C7639]/35" />
-        <div class="relative p-4 sm:p-6">
-          <header class="flex items-start justify-between gap-4 border-b border-[#9C7639]/45 pb-3">
+        <div class="relative flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+          <header class="shrink-0 flex items-start justify-between gap-4 border-b border-[#9C7639]/45 pb-3">
             <div>
               <div class="text-[10px] tracking-[.35em] text-[#76613C]">山河纪 · 据点文书</div>
               <h2 class="mt-1 text-2xl font-bold tracking-[.15em]">{{ town.name }}</h2>
-              <p class="mt-1 text-xs text-[#76613C]">{{ town.faction === 'player' ? '我方据点' : town.faction === 'neutral' ? '中立据点' : '敌对山寨' }}</p>
+              <p class="mt-1 text-xs text-[#76613C]">{{ townFactionLabel }}</p>
             </div>
             <button class="min-h-12 min-w-12 text-2xl text-[#76613C]" aria-label="关闭城镇窗口" @click="close">×</button>
           </header>
 
+          <div class="min-h-0 flex-1 overflow-y-auto pr-1">
           <div v-if="isHostile" class="mt-5 border border-[#C83E37]/60 bg-[#C83E37]/10 p-5 text-center">
             <div class="text-3xl text-[#C83E37]">⚔</div>
-            <h3 class="mt-2 text-xl font-bold text-[#C83E37]">敌对山寨 · {{ town.name }}</h3>
-            <p class="mt-2 text-sm text-[#514C43]">此处没有市集、募兵与客栈服务，进入山寨范围将触发敌对情报。</p>
-            <button class="mt-5 min-h-12 border border-[#C83E37] bg-[#C83E37] px-6 font-bold text-[#FFF7E8]" @click="close">关闭离开</button>
+            <h3 class="mt-2 text-xl font-bold text-[#C83E37]">{{ townFactionLabel }} · {{ town.name }}</h3>
+            <p class="mt-2 text-sm text-[#514C43]">城内驻守敌军约 {{ hostileDefenderCount }} 人，攻克后可收归麾下并解锁城池服务。</p>
+            <div class="mt-5 flex flex-wrap justify-center gap-3">
+              <button class="min-h-12 border border-[#C83E37] bg-[#C83E37] px-6 font-bold text-[#FFF7E8]" @click="launchSiegeAttack">⚔ 率军攻城</button>
+              <button class="min-h-12 border border-[#9C7639] bg-white/60 px-6 font-semibold text-[#514C43]" @click="close">暂且退兵</button>
+            </div>
           </div>
 
           <template v-else>
+            <div v-if="threateningEnemy" class="mt-3 flex flex-wrap items-center justify-between gap-2 border border-[#C83E37] bg-[#C83E37]/12 px-3 py-2 text-xs">
+              <span class="font-semibold text-[#8E2925]">警报：敌军正逼近 {{ town.name }}，城内驻军可协同迎击</span>
+              <button class="min-h-10 border border-[#C83E37] bg-[#C83E37] px-3 font-bold text-[#FFF7E8]" @click="launchSiegeDefense">据城迎敌</button>
+            </div>
             <nav class="mt-4 grid grid-cols-4 gap-1 border-b border-[#9C7639]/35">
               <button v-for="tab in [{ id: 'recruit', label: '募兵' }, { id: 'market', label: '市集与铁匠' }, { id: 'bounty', label: '酒馆悬赏' }, { id: 'inn', label: '客栈休整' }]" :key="tab.id" class="min-h-12 border-b-2 px-2 text-xs font-semibold sm:text-sm" :class="activeTab === tab.id ? 'border-[#C83E37] bg-[#C83E37]/10 text-[#C83E37]' : 'border-transparent text-[#76613C]'" @click="audioSynth.playButton(); activeTab = tab.id as typeof activeTab">{{ tab.label }}</button>
             </nav>
@@ -191,7 +253,7 @@ function quickSellPrice(item: ItemConfig): number {
             <div v-if="activeTab === 'recruit'" class="mt-4 grid gap-3 sm:grid-cols-2">
               <article v-for="troop in recruits" :key="troop.id" class="border border-[#9C7639]/35 bg-white/35 p-3">
                 <div class="flex items-start justify-between gap-3">
-                  <div><h3 class="font-bold">{{ troop.name }}</h3><p class="text-xs text-[#76613C]">T{{ troop.tier }} · {{ troop.squadType }}</p></div>
+                  <div><h3 class="font-bold">{{ troop.name }}</h3><p class="text-xs text-[#76613C]">T{{ troop.tier }} · {{ squadLabel(troop.squadType) }}</p></div>
                   <span class="text-sm text-[#9C7639]">{{ troop.recruitCost }} 铜</span>
                 </div>
                 <p class="mt-2 text-xs text-[#514C43]">战力 {{ troop.powerScore }} · 日耗 {{ troop.dailyWage }} 粮饷</p>
@@ -259,6 +321,10 @@ function quickSellPrice(item: ItemConfig): number {
             </div>
             <p v-if="feedback" class="mt-4 border border-[#3A8C7D]/45 bg-[#3A8C7D]/10 px-3 py-2 text-sm text-[#2B6D62]" role="status">{{ feedback }}</p>
           </template>
+          </div>
+          <footer class="shrink-0 border-t border-[#9C7639]/35 pt-3">
+            <button class="min-h-12 w-full border border-[#9C7639] bg-[#1F1E1C]/10 px-4 text-sm font-semibold text-[#514C43]" @click="close">返回大地图</button>
+          </footer>
         </div>
       </section>
     </div>
