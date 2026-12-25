@@ -202,7 +202,7 @@ export class ModelRegistry {
     ids: Set<string>
     battleVisuals: Map<string, ExternalBattleProfile>
   }> {
-    this.manifestPromise ??= fetch('/models/manifest.json')
+    this.manifestPromise ??= fetch(`${import.meta.env.BASE_URL}models/manifest.json`)
       .then(async (response) => {
         const manifest = response.ok
           ? await response.json() as { models?: unknown; battleVisuals?: unknown }
@@ -250,7 +250,7 @@ export class ModelRegistry {
     if (!entry) {
       entry = { promise: Promise.resolve(null), source: null, references: 0, retired: false }
       const loadingEntry = entry
-      loadingEntry.promise = this.loader.loadAsync(`/models/${unitId}.glb`)
+      loadingEntry.promise = this.loader.loadAsync(`${import.meta.env.BASE_URL}models/${unitId}.glb`)
         .then((gltf) => {
           const source = this.prepareSource(gltf)
           loadingEntry.source = source

@@ -1,1 +1,411 @@
-{ "models": [] }
+{
+  "version": 1,
+  "coordinateSystem": "glTF +Y up; Three.js +Z forward",
+  "unitScale": 1,
+  "material": "Shared toon-ready vertex color",
+  "packs": [
+    {
+      "id": "characters",
+      "file": "characters/characters.glb",
+      "bytes": 139560
+    },
+    {
+      "id": "equipment",
+      "file": "equipment/equipment.glb",
+      "bytes": 93408
+    },
+    {
+      "id": "overworld",
+      "file": "overworld/overworld.glb",
+      "bytes": 239644
+    },
+    {
+      "id": "siege",
+      "file": "siege/siege.glb",
+      "bytes": 355436
+    }
+  ],
+  "assets": [
+    {
+      "id": "fantasy-horse",
+      "pack": "characters",
+      "root": "ASSET_fantasy-horse",
+      "pivot": "ground",
+      "triangles": 1350,
+      "nodes": [
+        "Horse_Body",
+        "Horse_Head",
+        "Horse_Leg_0_0",
+        "Horse_Leg_0_1",
+        "Horse_Leg_1_0",
+        "Horse_Leg_1_1",
+        "Horse_Tail"
+      ]
+    },
+    {
+      "id": "head",
+      "pack": "characters",
+      "root": "ASSET_head",
+      "pivot": "attachment",
+      "triangles": 538,
+      "nodes": [
+        "SM_head"
+      ]
+    },
+    {
+      "id": "hair-ponytail",
+      "pack": "characters",
+      "root": "ASSET_hair-ponytail",
+      "pivot": "attachment",
+      "triangles": 344,
+      "nodes": [
+        "SM_hair_ponytail"
+      ]
+    },
+    {
+      "id": "hair-braid",
+      "pack": "characters",
+      "root": "ASSET_hair-braid",
+      "pivot": "attachment",
+      "triangles": 392,
+      "nodes": [
+        "SM_hair_braid"
+      ]
+    },
+    {
+      "id": "hair-bob",
+      "pack": "characters",
+      "root": "ASSET_hair-bob",
+      "pivot": "attachment",
+      "triangles": 352,
+      "nodes": [
+        "SM_hair_bob"
+      ]
+    },
+    {
+      "id": "winged-crown",
+      "pack": "characters",
+      "root": "ASSET_winged-crown",
+      "pivot": "attachment",
+      "triangles": 308,
+      "nodes": [
+        "SM_winged_crown"
+      ]
+    },
+    {
+      "id": "knight-armor",
+      "pack": "characters",
+      "root": "ASSET_knight-armor",
+      "pivot": "attachment",
+      "triangles": 480,
+      "nodes": [
+        "SM_knight_armor"
+      ]
+    },
+    {
+      "id": "pleated-tabard",
+      "pack": "characters",
+      "root": "ASSET_pleated-tabard",
+      "pivot": "attachment",
+      "triangles": 188,
+      "nodes": [
+        "SM_pleated_tabard"
+      ]
+    },
+    {
+      "id": "knight-arm",
+      "pack": "characters",
+      "root": "ASSET_knight-arm",
+      "pivot": "attachment",
+      "triangles": 196,
+      "nodes": [
+        "SM_knight_arm"
+      ]
+    },
+    {
+      "id": "cuffed-boot",
+      "pack": "characters",
+      "root": "ASSET_cuffed-boot",
+      "pivot": "attachment",
+      "triangles": 244,
+      "nodes": [
+        "SM_cuffed_boot"
+      ]
+    },
+    {
+      "id": "swallowtail-cape",
+      "pack": "characters",
+      "root": "ASSET_swallowtail-cape",
+      "pivot": "attachment",
+      "triangles": 412,
+      "nodes": [
+        "SM_swallowtail_cape"
+      ]
+    },
+    {
+      "id": "short-cloak",
+      "pack": "characters",
+      "root": "ASSET_short-cloak",
+      "pivot": "attachment",
+      "triangles": 364,
+      "nodes": [
+        "SM_short_cloak"
+      ]
+    },
+    {
+      "id": "sword",
+      "pack": "equipment",
+      "root": "ASSET_sword",
+      "pivot": "attachment",
+      "triangles": 298,
+      "nodes": [
+        "SM_sword"
+      ]
+    },
+    {
+      "id": "greatsword",
+      "pack": "equipment",
+      "root": "ASSET_greatsword",
+      "pivot": "attachment",
+      "triangles": 338,
+      "nodes": [
+        "SM_greatsword"
+      ]
+    },
+    {
+      "id": "spear",
+      "pack": "equipment",
+      "root": "ASSET_spear",
+      "pivot": "attachment",
+      "triangles": 168,
+      "nodes": [
+        "SM_spear"
+      ]
+    },
+    {
+      "id": "lance",
+      "pack": "equipment",
+      "root": "ASSET_lance",
+      "pivot": "attachment",
+      "triangles": 204,
+      "nodes": [
+        "SM_lance"
+      ]
+    },
+    {
+      "id": "javelin",
+      "pack": "equipment",
+      "root": "ASSET_javelin",
+      "pivot": "attachment",
+      "triangles": 168,
+      "nodes": [
+        "SM_javelin"
+      ]
+    },
+    {
+      "id": "composite-bow",
+      "pack": "equipment",
+      "root": "ASSET_composite-bow",
+      "pivot": "attachment",
+      "triangles": 296,
+      "nodes": [
+        "SM_composite_bow"
+      ]
+    },
+    {
+      "id": "crossbow",
+      "pack": "equipment",
+      "root": "ASSET_crossbow",
+      "pivot": "attachment",
+      "triangles": 164,
+      "nodes": [
+        "SM_crossbow"
+      ]
+    },
+    {
+      "id": "kite-shield",
+      "pack": "equipment",
+      "root": "ASSET_kite-shield",
+      "pivot": "attachment",
+      "triangles": 216,
+      "nodes": [
+        "SM_kite_shield"
+      ]
+    },
+    {
+      "id": "round-shield",
+      "pack": "equipment",
+      "root": "ASSET_round-shield",
+      "pivot": "attachment",
+      "triangles": 264,
+      "nodes": [
+        "SM_round_shield"
+      ]
+    },
+    {
+      "id": "feather-quiver",
+      "pack": "equipment",
+      "root": "ASSET_feather-quiver",
+      "pivot": "attachment",
+      "triangles": 252,
+      "nodes": [
+        "SM_feather_quiver"
+      ]
+    },
+    {
+      "id": "storybook-city",
+      "pack": "overworld",
+      "root": "ASSET_storybook-city",
+      "pivot": "ground",
+      "triangles": 1458,
+      "nodes": [
+        "SM_storybook_city"
+      ]
+    },
+    {
+      "id": "ivory-fortress",
+      "pack": "overworld",
+      "root": "ASSET_ivory-fortress",
+      "pivot": "ground",
+      "triangles": 1458,
+      "nodes": [
+        "SM_ivory_fortress"
+      ]
+    },
+    {
+      "id": "storybook-village",
+      "pack": "overworld",
+      "root": "ASSET_storybook-village",
+      "pivot": "ground",
+      "triangles": 356,
+      "nodes": [
+        "SM_storybook_village"
+      ]
+    },
+    {
+      "id": "windmill-village",
+      "pack": "overworld",
+      "root": "ASSET_windmill-village",
+      "pivot": "ground",
+      "triangles": 382,
+      "nodes": [
+        "SM_windmill_village",
+        "Windmill_Blades"
+      ]
+    },
+    {
+      "id": "tree-round",
+      "pack": "overworld",
+      "root": "ASSET_tree-round",
+      "pivot": "ground",
+      "triangles": 436,
+      "nodes": [
+        "SM_tree_round"
+      ]
+    },
+    {
+      "id": "tree-cherry",
+      "pack": "overworld",
+      "root": "ASSET_tree-cherry",
+      "pivot": "ground",
+      "triangles": 746,
+      "nodes": [
+        "SM_tree_cherry"
+      ]
+    },
+    {
+      "id": "tree-pine",
+      "pack": "overworld",
+      "root": "ASSET_tree-pine",
+      "pivot": "ground",
+      "triangles": 200,
+      "nodes": [
+        "SM_tree_pine"
+      ]
+    },
+    {
+      "id": "faction-banner",
+      "pack": "overworld",
+      "root": "ASSET_faction-banner",
+      "pivot": "ground",
+      "triangles": 204,
+      "nodes": [
+        "Banner_Flag",
+        "Banner_Staff"
+      ]
+    },
+    {
+      "id": "mantlet-18deg",
+      "pack": "siege",
+      "root": "ASSET_mantlet-18deg",
+      "pivot": "ground",
+      "triangles": 622,
+      "nodes": [
+        "SM_mantlet_18deg"
+      ]
+    },
+    {
+      "id": "covered-ram",
+      "pack": "siege",
+      "root": "ASSET_covered-ram",
+      "pivot": "ground",
+      "triangles": 1424,
+      "nodes": [
+        "SM_covered_ram"
+      ]
+    },
+    {
+      "id": "siege-tower",
+      "pack": "siege",
+      "root": "ASSET_siege-tower",
+      "pivot": "ground",
+      "triangles": 1838,
+      "nodes": [
+        "SM_siege_tower"
+      ]
+    },
+    {
+      "id": "ballista",
+      "pack": "siege",
+      "root": "ASSET_ballista",
+      "pivot": "ground",
+      "triangles": 1200,
+      "nodes": [
+        "SM_ballista",
+        "Siege_Arm_ballista"
+      ]
+    },
+    {
+      "id": "onager",
+      "pack": "siege",
+      "root": "ASSET_onager",
+      "pivot": "ground",
+      "triangles": 1104,
+      "nodes": [
+        "SM_onager",
+        "Siege_Arm_onager"
+      ]
+    },
+    {
+      "id": "trebuchet",
+      "pack": "siege",
+      "root": "ASSET_trebuchet",
+      "pivot": "ground",
+      "triangles": 1148,
+      "nodes": [
+        "SM_trebuchet",
+        "Siege_Arm_trebuchet"
+      ]
+    },
+    {
+      "id": "battlement-tower",
+      "pack": "siege",
+      "root": "ASSET_battlement-tower",
+      "pivot": "ground",
+      "triangles": 858,
+      "nodes": [
+        "SM_battlement_tower"
+      ]
+    }
+  ]
+}

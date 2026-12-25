@@ -12,7 +12,7 @@ import {
   type Lod0UnitRig,
   type Lod1Archetype,
 } from '../engine/ProceduralModels'
-import { getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
+import { getOutlineMaterial, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
 import type { BalanceConfig, LodLevel, LodManagedUnit } from '../types/battle'
 import type { QualityLevel } from '../types/game'
 import { Lod0InstanceBatches } from './Lod0InstanceBatches'
@@ -64,11 +64,7 @@ export class LODManager {
   private readonly lod1Material = getToonMaterial(0xffffff)
   private readonly lod0Material = getToonMaterial(0xffffff)
   private readonly lod0VertexColorMaterial = getToonMaterial(0xffffff, { vertexColors: true })
-  private readonly outlineMaterial = new THREE.MeshBasicMaterial({
-    color: 0x29364e,
-    side: THREE.BackSide,
-    toneMapped: false,
-  })
+  private readonly outlineMaterial = getOutlineMaterial()
   private readonly lod1Interval = 1 / balance.lod.lod1UpdateHz
   private readonly lod2Interval = 1 / balance.lod.lod2UpdateHz
   private quality: QualityLevel
@@ -353,7 +349,6 @@ export class LODManager {
     for (const mesh of Object.values(this.lod1Meshes)) this.disposeInstanceMesh(mesh)
     for (const mesh of Object.values(this.lod2Meshes)) this.disposeInstanceMesh(mesh)
     this.healthBars.dispose()
-    this.outlineMaterial.dispose()
     this.lod0Pools.clear()
     modelRegistry.clearCache()
   }

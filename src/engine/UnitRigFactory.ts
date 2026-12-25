@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { getToonMaterial, getUnitFaceTexture, FACTION_COLORS } from './ToonMaterialFactory'
 import { addPart, cachedGeometry, capsuleGeometry, composeGeometry, cylinderGeometry, sphereGeometry, type GeometryPart } from './ProceduralGeometry'
+import { getModularGeometry, getModularNode } from './ModularAssetRegistry'
 import { createHorse, initializeUnitEquipment } from './UnitEquipment'
 import type { Lod0UnitRig, UnitVisualSpec } from './UnitRigTypes'
 
@@ -9,7 +10,29 @@ function mergeStaticParts(key: string, parts: GeometryPart[]): THREE.BufferGeome
   return composeGeometry(`knight:${key}`, parts)
 }
 
-// 人物裸盔高约 1.80 米、头高 0.31 米；全部文化最多共享十八种实体几何。
+function mergeModularHead(hairAsset: string): THREE.BufferGeometry | undefined {
+  const sources = [
+    ['head', 'SM_head'],
+    [hairAsset, `SM_${hairAsset.replaceAll('-', '_')}`],
+  ] as const
+  const parts: GeometryPart[] = []
+  for (const [assetId, nodeName] of sources) {
+    const geometry = getModularGeometry(assetId, nodeName)
+    if (!geometry) return undefined
+    const node = getModularNode(assetId, nodeName)
+    parts.push({
+      geometry,
+      ...(node ? {
+        position: node.position,
+        rotation: node.rotation,
+        scale: node.scale,
+      } : {}),
+    })
+  }
+  return mergeStaticParts(`modular:head:${hairAsset}`, parts)
+}
+
+// 人物裸盔高约 1.80 米、头高 0.31 米；身体挂点兼容模块资产与程序几何。
 export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): Lod0UnitRig {
   const root = new THREE.Group()
   root.userData.outlinesVisible = outlineEnabled
@@ -22,7 +45,7 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
   const steel = new THREE.Color(armorClass === 2 ? '#D9E5ED' : armorClass === 1 ? '#B7CBD7' : '#A7B8C1')
   const leather = new THREE.Color('#785A53')
   const skin = new THREE.Color('#F0C8A9')
-  const torsoParts: GeometryPart[] = [
+  const fallbackTorsoParts: GeometryPart[] = [
     // 胸甲与腰封用椭球和圆柱拼成柔和轮廓，避免方肩与硬直腰线。
     { geometry: cylinderGeometry(0.075, 0.105, 0.17, 12), position: new THREE.Vector3(0, 0.45, 0), color: steel },
     { geometry: sphereGeometry(0.205, 16, 12), position: new THREE.Vector3(0, 0.12, 0), scale: new THREE.Vector3(1.08, 1.26, 0.74), color: steel },
@@ -32,21 +55,32 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
     { geometry: sphereGeometry(0.15, 12, 9), position: new THREE.Vector3(0.25, 0.30, 0), scale: new THREE.Vector3(1.1, 0.68, 0.86), color: steel },
     { geometry: sphereGeometry(0.04, 10, 8), position: new THREE.Vector3(0, -0.20, 0.16), scale: new THREE.Vector3(1, 0.92, 0.48), color: new THREE.Color('#FFE4A0') },
   ]
-  if (armorClass === 2) torsoParts.push({
+  if (armorClass === 2) fallbackTorsoParts.push({
     geometry: sphereGeometry(0.13, 12, 9),
     position: new THREE.Vector3(0, 0.16, 0.214),
     scale: new THREE.Vector3(0.92, 1.12, 0.25),
     color: new THREE.Color('#FFF0C3'),
   })
-  const torso = addPart(bodyPivot, mergeStaticParts(`torso:${armorClass}`, torsoParts), 0xffffff, meshes, outlineEnabled).mesh
+  const torsoGeometry = getModularGeometry('knight-armor', 'SM_knight_armor')
+    ?? mergeStaticParts(`torso:${armorClass}`, fallbackTorsoParts)
+  const torso = addPart(bodyPivot, torsoGeometry, 0xffffff, meshes, outlineEnabled).mesh
 
   // 圆头战袍由材质和 instanceColor 染色，保留旧有阵营识别。
-  const tabard = addPart(bodyPivot, capsuleGeometry(0.105, 0.38, 4, 12), accent, meshes, false,
-    new THREE.Vector3(0, -0.015, 0.158), new THREE.Vector3(1.28, 1, 0.24))
+  const tabardGeometry = getModularGeometry('pleated-tabard', 'SM_pleated_tabard')
+  const tabard = tabardGeometry
+    ? addPart(bodyPivot, tabardGeometry, accent, meshes, false)
+    : addPart(bodyPivot, capsuleGeometry(0.105, 0.38, 4, 12), accent, meshes, false,
+      new THREE.Vector3(0, -0.015, 0.158), new THREE.Vector3(1.28, 1, 0.24))
   tabard.mesh.userData.noOutline = true
   const head = new THREE.Group()
   head.position.set(0, 0.63, 0)
   bodyPivot.add(head)
+  const hairAsset = spec.faction === 'player'
+    ? 'hair-ponytail'
+    : spec.faction === 'bandit'
+      ? 'hair-bob'
+      : 'hair-braid'
+  const modularHead = mergeModularHead(hairAsset)
   const headParts: GeometryPart[] = [
     { geometry: sphereGeometry(0.158, 18, 14), scale: new THREE.Vector3(0.91, 1.04, 0.88), color: skin },
   ]
@@ -66,23 +100,37 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
       { geometry: sphereGeometry(0.066, 12, 9), position: new THREE.Vector3(0.026, 0.065, 0.117), scale: new THREE.Vector3(0.74, 0.72, 0.80), color: new THREE.Color(hair) },
     )
   }
-  addPart(head, mergeStaticParts(`head:${armorClass === 0 ? 'light' : 'closed'}`, headParts), 0xffffff, meshes, outlineEnabled)
-  const faceMaterial = getToonMaterial(0xffffff, {
-    map: getUnitFaceTexture(),
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  })
-  const faceGeometry = cachedGeometry('character:anime-face', () => new THREE.PlaneGeometry(0.205, 0.154))
-  const face = new THREE.Mesh(faceGeometry, faceMaterial)
-  face.name = 'anime-face'
-  face.position.set(0, -0.036, 0.145)
-  face.userData.noOutline = true
-  head.add(face)
-  meshes.push(face)
+  addPart(
+    head,
+    modularHead ?? mergeStaticParts(`head:${armorClass === 0 ? 'light' : 'closed'}`, headParts),
+    0xffffff,
+    meshes,
+    outlineEnabled,
+  )
+  const crownGeometry = armorClass >= 1 ? getModularGeometry('winged-crown', 'SM_winged_crown') : undefined
+  if (crownGeometry) {
+    const crown = addPart(head, crownGeometry, 0xffffff, meshes, false)
+    crown.mesh.userData.noOutline = true
+  }
+  // 导入的头部已有眼睛、眉毛与嘴部，只有程序头部需要旧面贴。
+  if (!modularHead) {
+    const faceMaterial = getToonMaterial(0xffffff, {
+      map: getUnitFaceTexture(),
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+    const faceGeometry = cachedGeometry('character:anime-face', () => new THREE.PlaneGeometry(0.205, 0.154))
+    const face = new THREE.Mesh(faceGeometry, faceMaterial)
+    face.name = 'anime-face'
+    face.position.set(0, -0.036, 0.145)
+    face.userData.noOutline = true
+    head.add(face)
+    meshes.push(face)
+  }
 
   // 双臂共用中性皮革护臂与手掌几何，仅保留肩关节用于动作。
-  const armGeometry = mergeStaticParts('arm', [
+  const armGeometry = getModularGeometry('knight-arm', 'SM_knight_arm') ?? mergeStaticParts('arm', [
     { geometry: capsuleGeometry(0.074, 0.25, 4, 10), position: new THREE.Vector3(0, -0.22, 0), color: leather },
     { geometry: sphereGeometry(0.085, 12, 9), position: new THREE.Vector3(0, -0.35, 0), scale: new THREE.Vector3(1.1, 0.72, 1.1), color: steel },
     { geometry: sphereGeometry(0.066, 12, 9), position: new THREE.Vector3(0, -0.48, 0), color: skin },
@@ -103,7 +151,7 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
   leftArm.add(shieldAnchor)
 
   // 髋部至鞋底约 0.80 米，双腿共享同一份长腿及皮靴几何。
-  const legGeometry = mergeStaticParts('leg', [
+  const legGeometry = getModularGeometry('cuffed-boot', 'SM_cuffed_boot') ?? mergeStaticParts('leg', [
     { geometry: capsuleGeometry(0.073, 0.43, 4, 10), position: new THREE.Vector3(0, -0.30, 0), color: new THREE.Color('#6B7886') },
     { geometry: sphereGeometry(0.09, 12, 9), position: new THREE.Vector3(0, -0.59, 0), scale: new THREE.Vector3(1.1, 0.82, 1.12), color: leather },
     { geometry: capsuleGeometry(0.085, 0.08, 3, 10), position: new THREE.Vector3(0, -0.70, 0.045), scale: new THREE.Vector3(1.15, 1, 1.55), color: leather },
@@ -123,11 +171,20 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
     cape = new THREE.Group()
     cape.position.set(0, 0.34, -0.16)
     bodyPivot.add(cape)
-    const clothGeometry = tabard.mesh.geometry
-    addPart(cape, clothGeometry, accent, meshes, outlineEnabled, new THREE.Vector3(0, -0.34, -0.04), new THREE.Vector3(2.17, 1.30, 1.4), new THREE.Euler(0.10, 0, 0))
-    // 羽饰复用披风几何缩放，不为主角额外创建形制或批次。
-    const plume = addPart(head, clothGeometry, accent, meshes, false, new THREE.Vector3(0, 0.235, -0.015), new THREE.Vector3(0.22, 0.30, 2.8), new THREE.Euler(-0.38, 0, 0))
-    plume.mesh.userData.noOutline = true
+    const capeAsset = spec.isHero ? 'swallowtail-cape' : 'short-cloak'
+    const capeGeometry = getModularGeometry(capeAsset, `SM_${capeAsset.replaceAll('-', '_')}`)
+    if (capeGeometry) {
+      addPart(cape, capeGeometry, accent, meshes, outlineEnabled)
+    } else {
+      addPart(cape, capsuleGeometry(0.105, 0.38, 4, 12), accent, meshes, outlineEnabled,
+        new THREE.Vector3(0, -0.34, -0.04), new THREE.Vector3(2.17, 1.30, 1.4), new THREE.Euler(0.10, 0, 0))
+    }
+    // 饰冠已经带有羽饰，缺失时才沿用旧有胶囊轮廓。
+    if (!crownGeometry) {
+      const plume = addPart(head, capsuleGeometry(0.105, 0.38, 4, 12), accent, meshes, false,
+        new THREE.Vector3(0, 0.235, -0.015), new THREE.Vector3(0.22, 0.30, 2.8), new THREE.Euler(-0.38, 0, 0))
+      plume.mesh.userData.noOutline = true
+    }
   }
   const horse = spec.mounted || spec.squadType === 'cavalry' ? createHorse(root, meshes, outlineEnabled, spec.isHero || spec.tier >= 5, accent) : undefined
   if (horse) horse.horseRoot.visible = spec.mounted
@@ -142,7 +199,7 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
   root.userData.isHero = spec.isHero
   root.userData.training = spec.training ?? false
   shieldAnchor.visible = spec.hasShield && spec.weapon !== 'bow'
-  initializeUnitEquipment(rig, spec.weapon, accent, spec.hasShield)
+  initializeUnitEquipment(rig, spec.weapon, accent, spec.hasShield, spec.weaponSubType)
   rig.originalMaterials = meshes.map((mesh) => mesh.material as THREE.Material)
   return rig
 }

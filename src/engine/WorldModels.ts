@@ -2,6 +2,66 @@ import * as THREE from 'three'
 import type { MiniatureTownStyle } from './UnitRigTypes'
 import { getToonMaterial } from './ToonMaterialFactory'
 import { boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry, type GeometryPart } from './ProceduralGeometry'
+import { getModularGeometry, getModularNode } from './ModularAssetRegistry'
+
+function createModularMesh(assetId: string, nodeName: string, materialColor: string | number = 0xffffff): THREE.Mesh | undefined {
+  const source = getModularNode(assetId, nodeName)
+  const geometry = source instanceof THREE.Mesh ? source.geometry : getModularGeometry(assetId, nodeName)
+  if (!geometry) return undefined
+  const material = getToonMaterial(materialColor, { vertexColors: geometry.hasAttribute('color') })
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.name = nodeName
+  if (source) {
+    mesh.position.copy(source.position)
+    mesh.quaternion.copy(source.quaternion)
+    mesh.scale.copy(source.scale)
+  }
+  mesh.castShadow = true
+  return mesh
+}
+
+function createFactionBanner(x: number, y: number, z: number, color: string, phase: number): THREE.Group {
+  const root = new THREE.Group()
+  root.position.set(x, y - 1.10, z)
+  const staffSource = getModularNode('faction-banner', 'Banner_Staff')
+  const flagSource = getModularNode('faction-banner', 'Banner_Flag')
+  const staffGeometry = staffSource instanceof THREE.Mesh
+    ? staffSource.geometry
+    : getModularGeometry('faction-banner', 'Banner_Staff')
+  const flagGeometry = flagSource instanceof THREE.Mesh
+    ? flagSource.geometry
+    : getModularGeometry('faction-banner', 'Banner_Flag')
+  const staffMaterial = getToonMaterial(0xffffff, { vertexColors: Boolean(staffGeometry?.hasAttribute('color')) })
+  const staff = new THREE.Mesh(staffGeometry ?? cylinderGeometry(0.018, 0.025, 1.1, 5), staffMaterial)
+  staff.name = 'town-faction-banner-staff'
+  staff.userData.isFactionBanner = true
+  staff.castShadow = false
+  if (staffSource) {
+    staff.position.copy(staffSource.position)
+    staff.quaternion.copy(staffSource.quaternion)
+    staff.scale.copy(staffSource.scale)
+  } else staff.position.y = 0.55
+  const flagPivot = new THREE.Group()
+  flagPivot.name = 'town-faction-flags'
+  flagPivot.userData.isFactionFlag = true
+  flagPivot.userData.flagPhase = phase
+  flagPivot.position.y = 1.10
+  const flag = new THREE.Mesh(flagGeometry ?? new THREE.BoxGeometry(0.42, 0.25, 0.03), getToonMaterial(color))
+  flag.name = 'town-faction-banner-cloth'
+  flag.userData.isFactionBanner = true
+  flag.userData.isFactionFlag = true
+  flag.castShadow = false
+  if (flagSource) {
+    // The imported flag mesh is authored around its own hinge; keep that hinge
+    // as the animation pivot and preserve the source's local transform.
+    flag.position.copy(flagSource.position)
+    flag.quaternion.copy(flagSource.quaternion)
+    flag.scale.copy(flagSource.scale)
+  } else flag.position.x = 0.21
+  flagPivot.add(flag)
+  root.add(staff, flagPivot)
+  return root
+}
 
 // 围挡与单位共享基础几何，但不额外创建无用描边。
 export function createPalisadeSegment(): THREE.Group {
@@ -23,13 +83,34 @@ export function createPalisadeSegment(): THREE.Group {
 }
 
 // 松树合并为单个可实例化的共享几何。
-export function createPineTreeGeometry(): THREE.BufferGeometry {
+export function createMiniatureTreeGeometry(kind: 'round' | 'cherry' | 'pine'): THREE.BufferGeometry {
+  const assetId = kind === 'round' ? 'tree-round' : kind === 'cherry' ? 'tree-cherry' : 'tree-pine'
+  const meshName = `SM_${assetId.replaceAll('-', '_')}`
+  const modular = getModularGeometry(assetId, meshName)
+  if (modular) return modular
+  if (kind !== 'pine') {
+    const foliage = new THREE.Color(kind === 'cherry' ? '#ECAFCB' : '#83BD78')
+    return composeGeometry(`prop:${kind}-tree`, [
+      { geometry: cylinderGeometry(0.10, 0.08, 0.86, 6), position: new THREE.Vector3(0, 0.43, 0), color: new THREE.Color('#865E3B') },
+      ...[
+        [-0.29, 1.22, 0], [0.30, 1.28, 0.03], [0, 1.62, 0.02], [-0.20, 1.83, -0.03], [0.22, 1.84, 0.02],
+      ].map(([x, y, z], index) => ({
+        geometry: new THREE.SphereGeometry(kind === 'cherry' ? 0.29 : 0.32, 8, 5),
+        position: new THREE.Vector3(x!, y!, z!),
+        color: kind === 'cherry' && index % 2 === 0 ? foliage.clone().offsetHSL(0.01, 0.04, 0.05) : foliage,
+      })),
+    ])
+  }
   return composeGeometry('prop:pine-tree', [
     { geometry: cylinderGeometry(0.11, 0.16, 0.75, 5), position: new THREE.Vector3(0, 0.38, 0) },
     { geometry: coneGeometry(0.68, 1.05, 6), position: new THREE.Vector3(0, 1.03, 0) },
     { geometry: coneGeometry(0.5, 0.88, 6), position: new THREE.Vector3(0, 1.55, 0) },
     { geometry: coneGeometry(0.31, 0.68, 6), position: new THREE.Vector3(0, 2.02, 0) },
   ])
+}
+
+export function createPineTreeGeometry(): THREE.BufferGeometry {
+  return createMiniatureTreeGeometry('pine')
 }
 
 // 山石缓存保留只读，区块需要独立释放时自行克隆。
@@ -51,6 +132,51 @@ export function createMiniatureTown(
   const fortress = style === 'castle' || style === 'fortress' || style === 'pass'
   const camp = style === 'bandit' || style === 'banditCamp'
   const village = style === 'village'
+  const windmill = style === 'windmill' || style === 'windmill-village' || style === 'windmillVillage'
+  const modularAsset = camp ? undefined : fortress ? 'ivory-fortress'
+    : windmill ? 'windmill-village' : village ? 'storybook-village' : 'storybook-city'
+  if (modularAsset) {
+    const meshName = modularAsset === 'ivory-fortress' ? 'SM_ivory_fortress'
+      : modularAsset === 'windmill-village' ? 'SM_windmill_village'
+        : modularAsset === 'storybook-village' ? 'SM_storybook_village' : 'SM_storybook_city'
+    const buildings = createModularMesh(modularAsset, meshName)
+    if (buildings) {
+      buildings.name = `town-${modularAsset}`
+      root.add(buildings)
+      const flags: [number, number, number][] = fortress ? [[0, 3.03, -0.18]]
+        : village ? [[0.85, 1.38, 0.35]]
+          : [[-0.37, 2.15, -0.12], [0.36, 2.15, -0.12]]
+      const flagColor = bannerHex ?? (faction === 'player' ? '#C83E37' : faction === 'enemy' ? '#2B4C7E' : '#3A8C7D')
+      for (const [x, y, z] of flags) {
+        const flag = createFactionBanner(x, y, z, flagColor, x * 4.73 + z * 2.17 + y)
+        root.add(flag)
+      }
+      if (modularAsset === 'windmill-village') {
+        const bladeSource = getModularNode('windmill-village', 'Windmill_Blades')
+        const bladeGeometry = bladeSource instanceof THREE.Mesh
+          ? bladeSource.geometry
+          : getModularGeometry('windmill-village', 'Windmill_Blades')
+        if (bladeGeometry) {
+          const pivot = new THREE.Group()
+          pivot.name = 'Windmill_Blades'
+          pivot.userData.isWindmillRotor = true
+          if (bladeSource) {
+            pivot.position.copy(bladeSource.position)
+            pivot.quaternion.copy(bladeSource.quaternion)
+            pivot.scale.copy(bladeSource.scale)
+          }
+          const blades = new THREE.Mesh(
+            bladeGeometry,
+            getToonMaterial(0xffffff, { vertexColors: bladeGeometry.hasAttribute('color') }),
+          )
+          blades.name = 'windmill-blade-mesh'
+          pivot.add(blades)
+          root.add(pivot)
+        }
+      }
+      return root
+    }
+  }
   const kind = fortress ? 'fortress' : camp ? 'camp' : village ? 'village' : 'city'
   const stone = new THREE.Color(fortress ? '#E8E6DA' : '#F1E7D2')
   const roof = new THREE.Color(fortress ? '#68C3DA' : '#E9785A')
@@ -163,6 +289,10 @@ export function createMiniatureTown(
 // 可传入单个据点或整个区块，仅更新标记过的旗帜。
 export function animateMiniatureFlags(root: THREE.Object3D, elapsedSeconds: number): void {
   root.traverse((object) => {
+    if (object.userData.isWindmillRotor === true) {
+      object.rotation.z = elapsedSeconds * 1.1
+      return
+    }
     if (object.userData.isFactionFlag !== true) return
     const phase = elapsedSeconds * 3.8 + (object.userData.flagPhase ?? 0)
     object.rotation.y = Math.sin(phase) * 0.28 + Math.sin(phase * 2.13) * 0.08

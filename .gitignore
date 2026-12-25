@@ -1,3 +1,6 @@
 node_modules/
 dist/
 *.local
+assets_src/blender/__pycache__/
+assets_src/blender/*.blend1
+output/playwright/

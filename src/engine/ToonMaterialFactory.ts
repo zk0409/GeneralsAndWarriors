@@ -74,7 +74,7 @@ export interface ToonMaterialOptions {
 }
 
 const toonMaterials = new Map<string, THREE.MeshToonMaterial>()
-const outlineMaterials = new Map<number, THREE.MeshBasicMaterial>()
+const outlineMaterials = new Map<string, THREE.MeshBasicMaterial>()
 const trackedTextures = new Set<THREE.Texture>()
 const proceduralTextures = new Map<string, THREE.Texture>()
 let gradientTexture: THREE.DataTexture | null = null
@@ -248,12 +248,12 @@ export function getToonMaterial(
   const opacity = options.opacity ?? 1
   const alphaTest = options.alphaTest ?? 0
   const depthWrite = options.depthWrite ?? true
-  const rimColor = options.rimColor === undefined ? null : new THREE.Color(options.rimColor)
+  const rimColor = new THREE.Color(options.rimColor ?? '#FFF0D4')
   const rimPower = options.rimPower ?? 2.4
-  const rimIntensity = options.rimIntensity ?? 0.24
+  const rimIntensity = options.rimIntensity ?? 0.14
   const key = [
     color.getHexString(), emissive.getHexString(), emissiveIntensity, side, vertexColors, map?.uuid ?? '',
-    transparent, opacity, alphaTest, depthWrite, rimColor?.getHexString() ?? '', rimPower, rimIntensity,
+    transparent, opacity, alphaTest, depthWrite, rimColor.getHexString(), rimPower, rimIntensity,
   ].join(':')
   const cached = toonMaterials.get(key)
   if (cached) return cached
@@ -271,34 +271,55 @@ export function getToonMaterial(
     ...(map ? { map } : {}),
     gradientMap: getGradientTexture(),
   })
-  if (rimColor) {
-    const rimHex = `vec3(${rimColor.r.toFixed(5)}, ${rimColor.g.toFixed(5)}, ${rimColor.b.toFixed(5)})`
-    material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
+  const rimHex = `vec3(${rimColor.r.toFixed(5)}, ${rimColor.g.toFixed(5)}, ${rimColor.b.toFixed(5)})`
+  material.onBeforeCompile = (shader) => {
+    const toonLighting = THREE.ShaderChunk.lights_toon_pars_fragment
+      .replace(
+        'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;',
+        `float melusineLight = dot(geometryNormal, directLight.direction) * 0.5 + 0.5;
+        vec3 melusineTemperature = mix(vec3(0.82, 0.89, 1.10), vec3(1.06, 1.01, 0.91), smoothstep(0.42, 0.70, melusineLight));
+        vec3 irradiance = getGradientIrradiance(geometryNormal, directLight.direction) * directLight.color * melusineTemperature;`,
+      )
+      .replace(
+        'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+        'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert(material.diffuseColor) * vec3(0.92, 0.96, 1.06);',
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_toon_pars_fragment>', toonLighting)
+      .replace(
         '#include <tonemapping_fragment>',
-        `float codexRimStrength = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), ${rimPower.toFixed(4)});
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, ${rimHex}, clamp(codexRimStrength * ${rimIntensity.toFixed(4)}, 0.0, 1.0));
+        `float melusineRim = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), ${rimPower.toFixed(4)});
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, ${rimHex}, clamp(melusineRim * ${rimIntensity.toFixed(4)}, 0.0, 1.0));
         #include <tonemapping_fragment>`,
       )
-    }
-    material.customProgramCacheKey = () => `codex-rim-${rimColor.getHexString()}-${rimPower}-${rimIntensity}`
   }
+  material.customProgramCacheKey = () => `melusine-toon-v2-${rimColor.getHexString()}-${rimPower}-${rimIntensity}`
+  if (transparent && side === THREE.DoubleSide) material.forceSinglePass = true
   toonMaterials.set(key, material)
   if (map) trackedTextures.add(map)
   return material
 }
 
 // 反面扩壳材质用于轮廓描边。
-export function getOutlineMaterial(colorHex = 0x1f1e1c): THREE.MeshBasicMaterial {
-  const key = new THREE.Color(colorHex).getHex()
+export function getOutlineMaterial(colorHex = 0x29364e, thickness = 0.0105): THREE.MeshBasicMaterial {
+  const color = new THREE.Color(colorHex)
+  const key = `${color.getHexString()}:${thickness}`
   const cached = outlineMaterials.get(key)
   if (cached) return cached
 
   const material = new THREE.MeshBasicMaterial({
-    color: key,
+    color,
     side: THREE.BackSide,
     toneMapped: false,
   })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      transformed += normalize(normal) * ${thickness.toFixed(5)};`,
+    )
+  }
+  material.customProgramCacheKey = () => `melusine-normal-outline-${thickness}`
   outlineMaterials.set(key, material)
   return material
 }
@@ -322,8 +343,7 @@ export function createOutlinedMesh(
   const mesh = new THREE.Mesh(geometry, material)
   group.add(mesh)
 
-  const outline = new THREE.Mesh(geometry, getOutlineMaterial())
-  outline.scale.setScalar(outlineScale)
+  const outline = new THREE.Mesh(geometry, getOutlineMaterial(0x29364e, (outlineScale - 1) * 0.3))
   outline.userData.isOutline = true
   outline.visible = enableOutline
   group.add(outline)

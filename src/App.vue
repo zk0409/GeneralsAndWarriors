@@ -13,6 +13,7 @@ import KingdomModal from './ui/KingdomModal.vue'
 import ClanModal from './ui/ClanModal.vue'
 import { InputManager } from './engine/InputManager'
 import { RendererManager } from './engine/RendererManager'
+import { preloadModularAssets } from './engine/ModularAssetRegistry'
 import { OverworldScene } from './overworld/OverworldScene'
 import { useGameStore } from './store/useGameStore'
 import { prepareBattleResult, type CampaignResult } from './store/gameProgression'
@@ -728,6 +729,7 @@ function initializeRenderer(): boolean {
 
 function disposeActiveScene(): void {
   // 切换场景前清空输入并释放当前场景持有的 GPU 资源。
+  sceneRequestId++
   inputs?.resetTransientInputs()
   inputs?.dispose()
   inputs = null
@@ -735,10 +737,15 @@ function disposeActiveScene(): void {
   scene.value = null
 }
 
-function openOverworld(): void {
+let sceneRequestId = 0
+
+async function openOverworld(): Promise<void> {
   // 每次读档或战后重建大地图，使镜头和棋子从存档坐标同步居中。
   if (!initializeRenderer() || !manager) return
   disposeActiveScene()
+  const requestId = sceneRequestId
+  await preloadModularAssets()
+  if (requestId !== sceneRequestId || !manager) return
   const next = new OverworldScene(manager, window.innerWidth, window.innerHeight)
   setupOverworld(next)
   scene.value = next
@@ -761,11 +768,14 @@ function startNewGame(payload: CharacterCreationPayload): void {
   openOverworld()
 }
 
-function switchToBattle(config: BattleLaunchConfig, isSkirmish = false): void {
+async function switchToBattle(config: BattleLaunchConfig, isSkirmish = false): Promise<void> {
   // 战场装载时先释放大地图，再构建当前编制对应的单位模型。
   appState.value = 'BATTLE_LOADING'
   disposeActiveScene()
   if (!initializeRenderer() || !manager || !canvas.value) return
+  const requestId = sceneRequestId
+  await preloadModularAssets()
+  if (requestId !== sceneRequestId || !manager || !canvas.value) return
   const next = new BattleScene(
     manager,
     window.innerWidth,
@@ -1190,6 +1200,7 @@ watch([showTown, showParty, showEncounter, showSettings, showKingdom, showClan, 
 })
 
 onMounted(() => {
+  void preloadModularAssets()
   startBattleResultRefresh()
   bgmManager.setScene('main_menu')
 })

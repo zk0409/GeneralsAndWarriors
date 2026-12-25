@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { boxGeometry, composeGeometry, cylinderGeometry } from '../engine/ProceduralGeometry'
+import { getModularNode } from '../engine/ModularAssetRegistry'
 import { getToonMaterial } from '../engine/ToonMaterialFactory'
 import type { BattleVFX } from './BattleVFX'
 import type { SiegeActor, SiegeBattleSetup, SiegeEngineKind, SiegeHudSnapshot, SiegeMode, SiegeSide } from './SiegeTypes'
@@ -60,6 +61,12 @@ export class SiegeSystem {
   private readonly impact = new THREE.Vector3()
   private readonly previous = new THREE.Vector3()
   private readonly batches: THREE.InstancedMesh[] = []
+  private readonly modularBatches = new Map<string, THREE.InstancedMesh>()
+  private readonly modularLocal = new THREE.Matrix4()
+  private readonly modularRoot = new THREE.Matrix4()
+  private readonly modularRotation = new THREE.Quaternion()
+  private readonly modularHingeAxis = new THREE.Vector3(1, 0, 0)
+  private readonly modularHinge = new THREE.Quaternion()
   private staticBoxes?: THREE.InstancedMesh
   private rubble?: THREE.InstancedMesh
   private movingBoxes?: THREE.InstancedMesh
@@ -545,8 +552,10 @@ export class SiegeSystem {
         this.box(this.staticBoxes, side * 12, h / 2, -13.75 + step * 0.5, 5, h, 0.5, '#A39E91')
       }
       for (const x of [38, 54]) {
-        this.box(this.staticBoxes, side * x, 2.1, -0.8, 7, 4.2, 5.6, '#8D897F')
-        this.box(this.staticBoxes, side * x, 4.6, 2, 7, 0.8, 0.4, '#B8B09E')
+        if (!this.hasModularBase('battlement-tower', 'SM_battlement_tower')) {
+          this.box(this.staticBoxes, side * x, 2.1, -0.8, 7, 4.2, 5.6, '#8D897F')
+          this.box(this.staticBoxes, side * x, 4.6, 2, 7, 0.8, 0.4, '#B8B09E')
+        }
       }
       for (let row = 0; row < 3; row++) {
         this.box(this.staticBoxes, side * (21 + row * 13), 2, -28 - row % 2 * 8, 8, 4, 8, '#B8A07D')
@@ -571,6 +580,111 @@ export class SiegeSystem {
     if (this.rubble!.instanceColor) this.rubble!.instanceColor.needsUpdate = true
   }
 
+  // Reuse the cached GLB geometry and instance matrix while preserving each
+  // mesh node's authored pivot and vertex palette.
+  private modularBatch(assetId: string, nodeName: string, capacity: number): THREE.InstancedMesh | undefined {
+    const key = `${assetId}/${nodeName}`
+    const cached = this.modularBatches.get(key)
+    if (cached) return cached
+    const node = getModularNode(assetId, nodeName)
+    if (!(node instanceof THREE.Mesh)) return undefined
+    const mesh = new THREE.InstancedMesh(
+      node.geometry,
+      getToonMaterial(0xffffff, { vertexColors: node.geometry.hasAttribute('color') }),
+      capacity,
+    )
+    mesh.name = `Siege GLB ${key}`
+    mesh.count = 0
+    mesh.frustumCulled = false
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    this.modularBatches.set(key, mesh)
+    this.batches.push(mesh)
+    this.root.add(mesh)
+    return mesh
+  }
+
+  private hasModularBase(assetId: string, nodeName: string): boolean {
+    return this.modularBatch(assetId, nodeName, 8) !== undefined
+  }
+
+  private addModularInstance(
+    assetId: string,
+    nodeName: string,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    scaleX: number,
+    scaleY: number,
+    scaleZ: number,
+    hingeAngle = 0,
+  ): void {
+    const batch = this.modularBatch(assetId, nodeName, 8)
+    const node = getModularNode(assetId, nodeName)
+    if (!batch || !(node instanceof THREE.Mesh) || batch.count >= batch.instanceMatrix.count) return
+    this.transform.position.set(x, y, z)
+    this.transform.rotation.set(0, yaw, 0)
+    this.transform.scale.set(scaleX, scaleY, scaleZ)
+    this.transform.updateMatrix()
+    this.modularRotation.copy(node.quaternion)
+    if (hingeAngle !== 0) {
+      this.modularHinge.setFromAxisAngle(this.modularHingeAxis, hingeAngle)
+      this.modularRotation.premultiply(this.modularHinge)
+    }
+    this.modularLocal.compose(node.position, this.modularRotation, node.scale)
+    this.modularRoot.multiplyMatrices(this.transform.matrix, this.modularLocal)
+    batch.setMatrixAt(batch.count++, this.modularRoot)
+  }
+
+  private updateModularVisuals(): void {
+    for (const batch of this.modularBatches.values()) batch.count = 0
+    if (this.hasModularBase('battlement-tower', 'SM_battlement_tower')) {
+      for (const x of [-38, 38]) {
+        this.addModularInstance('battlement-tower', 'SM_battlement_tower', x, 0, -0.8, 0, 1, 0.78, 1)
+      }
+    }
+    if (this.hasModularBase('mantlet-18deg', 'SM_mantlet_18deg')) {
+      for (const x of [-5.2, 5.2]) {
+        this.addModularInstance('mantlet-18deg', 'SM_mantlet_18deg', x, 0, 8.2, 0, 1, 1, 1)
+      }
+    }
+    for (const vehicle of [...this.towers, ...(this.ram ? [this.ram] : [])]) {
+      if (vehicle.hp <= 0) continue
+      if (vehicle === this.ram) {
+        if (this.hasModularBase('covered-ram', 'SM_covered_ram')) {
+          // The authored +Z lion faces back toward the gate as the ram advances.
+          this.addModularInstance(
+            'covered-ram', 'SM_covered_ram', vehicle.x, 0.204,
+            vehicle.z + 1.04 - (this.ramTimer > 1.25 ? 0.20 : 0),
+            Math.PI, 2.4, 2.4, 2.4,
+          )
+        }
+        continue
+      }
+      if (this.hasModularBase('siege-tower', 'SM_siege_tower')) {
+        this.addModularInstance('siege-tower', 'SM_siege_tower', vehicle.x, 0, vehicle.z, Math.PI, 1.65, 1, 1.7)
+      }
+    }
+    for (const engine of this.engines) {
+      if (engine.hp <= 0) continue
+      const yaw = engine.team === this.attackerTeam ? Math.PI : 0
+      const scale = 1.8
+      const rootY = engine.y
+      if (!this.hasModularBase(engine.kind, `SM_${engine.kind}`)) continue
+      this.addModularInstance(engine.kind, `SM_${engine.kind}`, engine.x, rootY, engine.z, yaw, scale, scale, scale)
+      const armName = `Siege_Arm_${engine.kind}`
+      if (this.hasModularBase(engine.kind, armName)) {
+        const hingeAngle = engine.kind === 'ballista' ? 0 : -0.55 + engine.recoil * 1.4
+        this.addModularInstance(engine.kind, armName, engine.x, rootY, engine.z, yaw, scale, scale, scale, hingeAngle)
+      }
+    }
+    for (const batch of this.modularBatches.values()) {
+      batch.instanceMatrix.needsUpdate = true
+    }
+  }
+
   // 箱体统一写入实例矩阵和颜色，禁止为门板、梯级或器械部件额外挂载 Mesh。
   private box(mesh: THREE.InstancedMesh, x: number, y: number, z: number, w: number, h: number, d: number, color: string, angle = 0): void {
     this.transform.position.set(x, y, z)
@@ -584,6 +698,7 @@ export class SiegeSystem {
   // 运动部件逐帧只更新固定实例缓冲；破门与器械损毁直接从下一帧实例中移除。
   updateVisuals(_dt: number): void {
     if (!this.active || !this.movingBoxes) return
+    this.updateModularVisuals()
     const mesh = this.movingBoxes
     mesh.count = this.wheels!.count = this.stones!.count = this.bolts!.count = 0
     for (const [hp, z] of [[this.outerGateHp, 1.8], [this.innerGateHp, -3.6]] as const) {
@@ -594,25 +709,30 @@ export class SiegeSystem {
     for (const vehicle of [...this.towers, ...(this.ram ? [this.ram] : [])]) {
       if (vehicle.hp <= 0) continue
       const tower = vehicle !== this.ram
-      this.box(mesh, vehicle.x, 0.55, vehicle.z, tower ? 4 : 3.2, 0.4, 4.8, '#775130')
-      for (const side of [-1, 1]) {
-        this.box(mesh, vehicle.x + side * (tower ? 1.85 : 1.4), tower ? 2.8 : 1.8, vehicle.z, 0.2, tower ? 5 : 2.6, 4, '#644329')
-        for (const dz of [-1.6, 1.6]) {
-          this.transform.position.set(vehicle.x + side * (tower ? 2.15 : 1.7), 0.48, vehicle.z + dz)
-          this.transform.rotation.set(0, 0, Math.PI / 2)
-          this.transform.scale.setScalar(1)
-          this.transform.updateMatrix()
-          this.wheels!.setMatrixAt(this.wheels!.count, this.transform.matrix)
-          this.wheels!.setColorAt(this.wheels!.count++, this.color.set('#4C3525'))
+      const vehicleModel = tower
+        ? this.hasModularBase('siege-tower', 'SM_siege_tower')
+        : this.hasModularBase('covered-ram', 'SM_covered_ram')
+      if (!vehicleModel) {
+        this.box(mesh, vehicle.x, 0.55, vehicle.z, tower ? 4 : 3.2, 0.4, 4.8, '#775130')
+        for (const side of [-1, 1]) {
+          this.box(mesh, vehicle.x + side * (tower ? 1.85 : 1.4), tower ? 2.8 : 1.8, vehicle.z, 0.2, tower ? 5 : 2.6, 4, '#644329')
+          for (const dz of [-1.6, 1.6]) {
+            this.transform.position.set(vehicle.x + side * (tower ? 2.15 : 1.7), 0.48, vehicle.z + dz)
+            this.transform.rotation.set(0, 0, Math.PI / 2)
+            this.transform.scale.setScalar(1)
+            this.transform.updateMatrix()
+            this.wheels!.setMatrixAt(this.wheels!.count, this.transform.matrix)
+            this.wheels!.setColorAt(this.wheels!.count++, this.color.set('#4C3525'))
+          }
         }
       }
       if (tower) {
-        this.box(mesh, vehicle.x, 4, vehicle.z, 4.1, 0.25, 4.6, '#9A7048')
+        if (!vehicleModel) this.box(mesh, vehicle.x, 4, vehicle.z, 4.1, 0.25, 4.6, '#9A7048')
         // 内梯由十六级木踏板构成，尾端地面与四米平台连续相接。
         for (let i = 0; i < 16; i++) this.box(mesh, vehicle.x, i / 15 * 4, vehicle.z + 9 - i / 15 * 9, 2.8, 0.16, 0.68, '#9A7048')
         const length = vehicle.docked ? Math.max(0.8, vehicle.z + 0.8) : 3.4
         this.box(mesh, vehicle.x, vehicle.docked ? 4.02 : 5.5, vehicle.docked ? (vehicle.z - 0.8) / 2 : vehicle.z - 2, 3.7, 0.18, length, '#AF8150')
-      } else {
+      } else if (!vehicleModel) {
         this.box(mesh, 0, 3, vehicle.z, 3.4, 0.35, 4.9, '#514B43')
         this.box(mesh, 0, 1.45, vehicle.z - (this.ramTimer > 1.25 ? 0.55 : 0), 0.55, 0.55, 4.1, '#A37644')
         this.box(mesh, 0, 1.45, vehicle.z - 2 - (this.ramTimer > 1.25 ? 0.55 : 0), 0.7, 0.7, 0.45, '#61676B')
@@ -630,6 +750,7 @@ export class SiegeSystem {
     }
     for (const engine of this.engines) {
       if (engine.hp <= 0) continue
+      if (this.hasModularBase(engine.kind, `SM_${engine.kind}`)) continue
       this.box(mesh, engine.x, engine.y + 0.5, engine.z, 3, 0.35, 3.6, '#775130')
       for (const dx of [-1, 1]) this.box(mesh, engine.x + dx, engine.y + 1.25, engine.z, 0.2, 1.8, 0.3, '#644329')
       if (engine.kind === 'ballista') {
@@ -663,6 +784,7 @@ export class SiegeSystem {
     this.batches.length = 0
     this.root.removeFromParent()
     this.root.clear()
+    this.modularBatches.clear()
     this.staticBoxes = this.rubble = this.movingBoxes = this.wheels = this.stones = this.bolts = undefined
     this.projectiles.length = 0
   }

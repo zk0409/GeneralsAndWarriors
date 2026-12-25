@@ -8,6 +8,7 @@ import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
 import { getLod2Geometry } from '../engine/ProceduralModels'
 import { getToonMaterial } from '../engine/ToonMaterialFactory'
+import { getModularGeometry, getModularNode } from '../engine/ModularAssetRegistry'
 import { ChunkManager, getWorldHeight } from './ChunkManager'
 import { NavGrid } from './NavGrid'
 import { computeArmyFollowerTargets, stepLordTowardTarget } from './OverworldPoliticsHelper'
@@ -29,6 +30,11 @@ interface EnemyAgent {
   directionZ: number
   lowFrequencyAt: number
   retargetAt: number
+}
+
+interface SandboxVisual {
+  mounted: boolean
+  camp: boolean
 }
 
 const troopConfigs = troopsJson as TroopConfig[]
@@ -61,10 +67,22 @@ export class OverworldAI {
   private readonly markerGeometry = new THREE.RingGeometry(0.7, 0.9, 12)
   private lowFrequencyAccumulator = 0
   private simulationTime = 0
-  private readonly sandboxMeshes = new Map<string, THREE.Group>()
+  private readonly sandboxMeshes = new Map<string, SandboxVisual>()
   private readonly routes = new Map<string, { targetX: number; targetZ: number; points: Array<{ x: number; z: number }> }>()
-  private readonly flagGeometry = new THREE.BoxGeometry(0.8, 0.5, 0.07)
-  private readonly poleGeometry = new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5)
+  private readonly flagGeometry: THREE.BufferGeometry
+  private readonly poleGeometry: THREE.BufferGeometry
+  private readonly sandboxFootTokens: THREE.InstancedMesh
+  private readonly sandboxMountedTokens: THREE.InstancedMesh
+  private readonly sandboxPoles: THREE.InstancedMesh
+  private readonly sandboxFlags: THREE.InstancedMesh
+  private readonly enemyTokens: THREE.InstancedMesh
+  private readonly enemyMarkers: THREE.InstancedMesh
+  private readonly instanceCapacity = 1024
+  private readonly instanceMatrix = new THREE.Matrix4()
+  private readonly instancePosition = new THREE.Vector3()
+  private readonly instanceScale = new THREE.Vector3()
+  private readonly instanceRotation = new THREE.Quaternion()
+  private readonly instanceColor = new THREE.Color()
   private disposed = false
 
   constructor(
@@ -76,6 +94,35 @@ export class OverworldAI {
     this.baseSpeed = options.baseSpeed ?? 3.8
     this.onEncounter = options.onEncounter ?? null
     this.root.name = 'overworld-enemy-parties'
+    const sourceFlag = getModularNode('faction-banner', 'Banner_Flag')
+    const sourcePole = getModularNode('faction-banner', 'Banner_Staff')
+    this.flagGeometry = sourceFlag instanceof THREE.Mesh
+      ? sourceFlag.geometry : getModularGeometry('faction-banner', 'Banner_Flag')
+        ?? new THREE.BoxGeometry(0.42, 0.25, 0.03).translate(0.21, 0, 0)
+    this.poleGeometry = sourcePole instanceof THREE.Mesh
+      ? sourcePole.geometry : getModularGeometry('faction-banner', 'Banner_Staff')
+        ?? new THREE.CylinderGeometry(0.018, 0.025, 1.1, 5)
+    const makeInstances = (name: string, geometry: THREE.BufferGeometry, color: string | number): THREE.InstancedMesh => {
+      const batch = new THREE.InstancedMesh(geometry, getToonMaterial(color, {
+        vertexColors: geometry.hasAttribute('color'),
+      }), this.instanceCapacity)
+      batch.name = name
+      batch.count = 0
+      batch.frustumCulled = false
+      batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      batch.setColorAt(0, new THREE.Color(0xffffff))
+      if (batch.instanceColor) batch.instanceColor.setUsage(THREE.DynamicDrawUsage)
+      batch.castShadow = false
+      return batch
+    }
+    this.sandboxFootTokens = makeInstances('overworld-sandbox-foot-tokens', getLod2Geometry(false), 0xffffff)
+    this.sandboxMountedTokens = makeInstances('overworld-sandbox-mounted-tokens', getLod2Geometry(true), 0xffffff)
+    this.sandboxPoles = makeInstances('overworld-sandbox-banner-poles', this.poleGeometry, '#62472E')
+    this.sandboxFlags = makeInstances('overworld-sandbox-banner-cloth', this.flagGeometry, 0xffffff)
+    this.enemyTokens = makeInstances('overworld-enemy-party-tokens', getLod2Geometry(true), 0xffffff)
+    this.enemyMarkers = makeInstances('overworld-enemy-party-markers', this.markerGeometry, 0xffffff)
+    this.root.add(this.sandboxFootTokens, this.sandboxMountedTokens, this.sandboxPoles,
+      this.sandboxFlags, this.enemyTokens, this.enemyMarkers)
     this.scene.add(this.root)
     this.worldStore.maintainWorldEnemies()
     this.syncEntities()
@@ -207,8 +254,8 @@ export class OverworldAI {
     this.agents.clear()
     this.sandboxMeshes.clear()
     this.routes.clear()
-    this.flagGeometry.dispose()
-    this.poleGeometry.dispose()
+    for (const mesh of [this.sandboxFootTokens, this.sandboxMountedTokens, this.sandboxPoles,
+      this.sandboxFlags, this.enemyTokens, this.enemyMarkers]) mesh.dispose()
     this.root.removeFromParent()
     this.markerGeometry.dispose()
   }
@@ -282,17 +329,48 @@ export class OverworldAI {
 
   private updateMeshes(): void {
     this.updateSandboxMeshes()
+    let enemyCount = 0
     for (const agent of this.agents.values()) {
       const active = !agent.entity.defeated && this.isActive(agent.entity.x, agent.entity.z)
       if (active && !agent.mesh) this.mountAgent(agent)
       else if (!active && agent.mesh) this.unmountAgent(agent)
-      if (agent.mesh) this.updateAgentMesh(agent)
+      if (agent.mesh) {
+        const x = agent.entity.x
+        const z = agent.entity.z
+        const y = getWorldHeight(x, z)
+        this.instancePosition.set(x, y + 0.18, z)
+        this.instanceRotation.setFromEuler(new THREE.Euler(0, Math.atan2(agent.directionX, agent.directionZ), 0))
+        this.instanceScale.setScalar(1.55)
+        this.instanceMatrix.compose(this.instancePosition, this.instanceRotation, this.instanceScale)
+        if (enemyCount < this.instanceCapacity) {
+          this.enemyTokens.setMatrixAt(enemyCount, this.instanceMatrix)
+          this.instanceColor.set(agent.template?.faction === 'bandit' ? '#6B3A32' : '#405C8A')
+          this.enemyTokens.setColorAt(enemyCount, this.instanceColor)
+          this.instancePosition.set(x, y + 0.025, z)
+          this.instanceRotation.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0))
+          this.instanceScale.setScalar(1)
+          this.instanceMatrix.compose(this.instancePosition, this.instanceRotation, this.instanceScale)
+          this.enemyMarkers.setMatrixAt(enemyCount, this.instanceMatrix)
+          this.instanceColor.set(agent.template?.faction === 'bandit' ? '#A63E32' : '#557BB5')
+          this.enemyMarkers.setColorAt(enemyCount, this.instanceColor)
+          enemyCount += 1
+        }
+      }
     }
+    this.enemyTokens.count = enemyCount
+    this.enemyMarkers.count = enemyCount
+    this.enemyTokens.instanceMatrix.needsUpdate = true
+    this.enemyMarkers.instanceMatrix.needsUpdate = true
+    if (this.enemyTokens.instanceColor) this.enemyTokens.instanceColor.needsUpdate = true
+    if (this.enemyMarkers.instanceColor) this.enemyMarkers.instanceColor.needsUpdate = true
   }
 
   // 商队用金色骑乘棋子和家族旗，离开可见范围时只卸载模型。
   private updateSandboxMeshes(): void {
     const current = new Set<string>()
+    let mountedCount = 0
+    let footCount = 0
+    let bannerCount = 0
     const world = this.worldStore
     // 匪巢仅在发现后显示，商队与分队沿用家族旗帜。
     for (const entity of [...world.worldLords, ...world.villagerParties, ...world.playerCaravans, ...world.clanParties,
@@ -304,27 +382,42 @@ export class OverworldAI {
       const color = isCamp ? '#A63E32' : 'factionId' in entity ? factionColors.get(entity.factionId) ?? '#D9A441'
         : this.gameStore.hero.banner.bgColor
       current.add(entity.id)
-      let mesh = this.sandboxMeshes.get(entity.id)
-      if (!mesh) {
-        mesh = new THREE.Group()
-        mesh.name = entity.id
-        const token = new THREE.Mesh(getLod2Geometry(!isCamp && (isLord || isCaravan)), getToonMaterial(isCaravan ? '#E8AC35' : isLord ? color : '#B69D73'))
-        token.scale.setScalar(isLord ? 1.7 : isCaravan ? 1.5 : 1.15)
-        token.position.y = 0.18
-        const pole = new THREE.Mesh(this.poleGeometry, getToonMaterial('#62472E'))
-        pole.position.set(0.55, 1.3, 0)
-        const flag = new THREE.Mesh(this.flagGeometry, getToonMaterial(color))
-        flag.position.set(0.94, 2.25, 0)
-        mesh.add(token, pole, flag)
-        this.root.add(mesh)
-        this.sandboxMeshes.set(entity.id, mesh)
-      }
-      mesh.position.set(entity.x, getWorldHeight(entity.x, entity.z), entity.z)
+      const visual: SandboxVisual = { mounted: !isCamp && (isLord || isCaravan), camp: isCamp }
+      this.sandboxMeshes.set(entity.id, visual)
+      const y = getWorldHeight(entity.x, entity.z)
+      this.instancePosition.set(entity.x, y + 0.18, entity.z)
+      this.instanceRotation.identity()
+      this.instanceScale.setScalar(isLord ? 1.7 : isCaravan ? 1.5 : 1.15)
+      this.instanceMatrix.compose(this.instancePosition, this.instanceRotation, this.instanceScale)
+      const tokenBatch = visual.mounted ? this.sandboxMountedTokens : this.sandboxFootTokens
+      const index = visual.mounted ? mountedCount++ : footCount++
+      if (index >= this.instanceCapacity) continue
+      tokenBatch.setMatrixAt(index, this.instanceMatrix)
+      this.instanceColor.set(isCaravan ? '#E8AC35' : isLord ? color : isCamp ? '#A63E32' : '#B69D73')
+      tokenBatch.setColorAt(index, this.instanceColor)
+      const bannerIndex = bannerCount++
+      if (bannerIndex >= this.instanceCapacity) continue
+      this.instancePosition.set(entity.x, y, entity.z)
+      this.instanceScale.set(1, 1, 1)
+      this.instanceMatrix.compose(this.instancePosition, this.instanceRotation, this.instanceScale)
+      this.sandboxPoles.setMatrixAt(bannerIndex, this.instanceMatrix)
+      this.instancePosition.set(entity.x, y + 1.1, entity.z)
+      this.instanceMatrix.compose(this.instancePosition, this.instanceRotation, this.instanceScale)
+      this.sandboxFlags.setMatrixAt(bannerIndex, this.instanceMatrix)
+      this.instanceColor.set(color)
+      this.sandboxFlags.setColorAt(bannerIndex, this.instanceColor)
     }
-    for (const [id, mesh] of this.sandboxMeshes) {
+    for (const id of this.sandboxMeshes.keys()) {
       if (current.has(id)) continue
-      mesh.removeFromParent()
       this.sandboxMeshes.delete(id)
+    }
+    this.sandboxMountedTokens.count = Math.min(mountedCount, this.instanceCapacity)
+    this.sandboxFootTokens.count = Math.min(footCount, this.instanceCapacity)
+    this.sandboxPoles.count = Math.min(bannerCount, this.instanceCapacity)
+    this.sandboxFlags.count = Math.min(bannerCount, this.instanceCapacity)
+    for (const batch of [this.sandboxMountedTokens, this.sandboxFootTokens, this.sandboxPoles, this.sandboxFlags]) {
+      batch.instanceMatrix.needsUpdate = true
+      if (batch.instanceColor) batch.instanceColor.needsUpdate = true
     }
   }
 
@@ -340,21 +433,11 @@ export class OverworldAI {
 
   private mountAgent(agent: EnemyAgent): void {
     const group = new THREE.Group()
-    const isBandit = agent.template?.faction === 'bandit'
-    const token = new THREE.Mesh(getLod2Geometry(true), getToonMaterial(isBandit ? '#6B3A32' : '#405C8A'))
-    token.scale.setScalar(1.55)
-    token.position.y = 0.18
-    const marker = new THREE.Mesh(this.markerGeometry, getToonMaterial(isBandit ? '#A63E32' : '#557BB5'))
-    marker.rotation.x = -Math.PI / 2
-    group.add(token, marker)
     group.name = `enemy-party-${agent.entity.id}`
     agent.mesh = group
-    this.root.add(group)
-    this.updateAgentMesh(agent)
   }
 
   private unmountAgent(agent: EnemyAgent): void {
-    agent.mesh?.removeFromParent()
     agent.mesh = null
   }
 

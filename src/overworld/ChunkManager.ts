@@ -3,7 +3,7 @@ import worldConfigJson from '../config/worldChunks.json'
 import townsJson from '../config/towns.json'
 import factionsJson from '../config/factions.json'
 import { BIOME_PALETTES, getProceduralWaterTexture, getToonMaterial } from '../engine/ToonMaterialFactory'
-import { animateMiniatureFlags, createMiniatureTown, createPineTreeGeometry, createRockGeometry } from '../engine/WorldModels'
+import { animateMiniatureFlags, createMiniatureTown, createMiniatureTreeGeometry, createRockGeometry } from '../engine/WorldModels'
 import type { TownConfig, WorldBounds, WorldChunkConfig, WorldMapConfig, RoadNode } from '../types/overworld'
 
 const defaultWorldConfig = worldConfigJson as WorldMapConfig
@@ -16,6 +16,14 @@ interface LoadedChunk {
   rocks: THREE.InstancedMesh
   lights: THREE.PointLight[]
   townIds: string[]
+  townBuildings: TownBuildingInstance[]
+}
+
+interface TownBuildingInstance {
+  assetId: string
+  geometry: THREE.BufferGeometry
+  material: THREE.Material
+  matrix: THREE.Matrix4
 }
 
 function hash2d(x: number, z: number): number {
@@ -147,6 +155,7 @@ export class ChunkManager {
   private readonly townAnchors = new Map<string, THREE.Vector3>()
   private readonly townFactions = new Map<string, TownConfig['faction']>()
   private readonly townBanners = new Map<string, string>()
+  private readonly townBuildingBatches = new Map<string, THREE.InstancedMesh>()
   private readonly waterTexture = getProceduralWaterTexture()
   private readonly wantedChunks = new Set<string>()
   private readonly siegeTents: THREE.InstancedMesh
@@ -338,7 +347,9 @@ export class ChunkManager {
   private createProps(chunk: WorldChunkConfig, root: THREE.Group): { trees: THREE.InstancedMesh; rocks: THREE.InstancedMesh } {
     const instanceCount = chunk.terrain === 'forest' ? 48 : chunk.terrain === 'snow_forest' ? 32
       : chunk.terrain === 'desert' || chunk.terrain === 'steppe' ? 6 : 14
-    const treeGeometry = createPineTreeGeometry().clone()
+    const treeKind = chunk.biome === 'watertown' ? 'cherry'
+      : chunk.terrain === 'forest' || chunk.terrain === 'snow_forest' ? 'round' : 'pine'
+    const treeGeometry = createMiniatureTreeGeometry(treeKind).clone()
     const rockGeometry = createRockGeometry().clone()
     const treeMaterial = getToonMaterial(BIOME_PALETTES[chunk.biome].grass)
     const rockMaterial = getToonMaterial(BIOME_PALETTES[chunk.biome].mountain)
@@ -383,20 +394,38 @@ export class ChunkManager {
     root.add(terrain)
     const { trees, rocks } = this.createProps(chunk, root)
     const lights: THREE.PointLight[] = []
+    const townBuildings: TownBuildingInstance[] = []
     for (const town of defaultTowns.filter((entry) => chunk.townIds.includes(entry.id))) {
       const faction = this.townFactions.get(town.id) ?? town.faction
       const bannerHex = this.townBanners.get(town.id) ?? factionsJson.find(entry => entry.id === town.ownerFactionId)?.primaryColor
-      const style = town.settlementType === 'castle' ? 'fortress' : town.settlementType === 'town' ? 'city' : town.settlementType ?? town.style
+      const style = town.style === 'windmill-village' ? town.style
+        : town.settlementType === 'castle' ? 'fortress' : town.settlementType === 'town' ? 'city' : town.settlementType ?? town.style
       const townRoot = createMiniatureTown(style, faction, bannerHex)
       townRoot.name = town.id
       townRoot.traverse((object) => {
         const mesh = object as THREE.Mesh
         if (!mesh.geometry) return
         // 共享建筑几何只在退出场景时统一回收，小旗不增加阴影批次。
-        mesh.castShadow = !mesh.userData.isFactionFlag
+        mesh.castShadow = mesh.userData.isFactionBanner !== true && mesh.userData.isFactionFlag !== true
       })
       const height = getWorldHeight(town.x, town.z)
       townRoot.position.set(town.x, height, town.z)
+      townRoot.updateMatrix()
+      const building = townRoot.children.find((object): object is THREE.Mesh =>
+        object instanceof THREE.Mesh
+        && object.name.startsWith('town-')
+        && typeof object.geometry.userData.modularAssetId === 'string',
+      )
+      if (building && !Array.isArray(building.material)) {
+        building.updateMatrix()
+        townBuildings.push({
+          assetId: building.geometry.userData.modularAssetId,
+          geometry: building.geometry,
+          material: building.material,
+          matrix: townRoot.matrix.clone().multiply(building.matrix),
+        })
+        building.removeFromParent()
+      }
       root.add(townRoot)
       const light = new THREE.PointLight('#FFD27A', this.nightLightIntensity, 14, 2)
       light.position.set(town.x, height + 2.8, town.z)
@@ -406,7 +435,40 @@ export class ChunkManager {
       this.townAnchors.set(town.id, new THREE.Vector3(town.x, height, town.z))
     }
     this.scene.add(root)
-    return { root, terrain, trees, rocks, lights, townIds: chunk.townIds }
+    return { root, terrain, trees, rocks, lights, townIds: chunk.townIds, townBuildings }
+  }
+
+  private rebuildTownBuildingBatches(): void {
+    for (const batch of this.townBuildingBatches.values()) {
+      batch.removeFromParent()
+      batch.dispose()
+    }
+    this.townBuildingBatches.clear()
+
+    const grouped = new Map<string, TownBuildingInstance[]>()
+    for (const loaded of this.loadedChunks.values()) {
+      for (const building of loaded.townBuildings) {
+        const instances = grouped.get(building.assetId) ?? []
+        instances.push(building)
+        grouped.set(building.assetId, instances)
+      }
+    }
+    for (const [assetId, instances] of grouped) {
+      const first = instances[0]
+      if (!first) continue
+      const batch = new THREE.InstancedMesh(first.geometry, first.material, instances.length)
+      batch.name = `overworld-town-batch:${assetId}`
+      batch.castShadow = true
+      batch.receiveShadow = false
+      for (let index = 0; index < instances.length; index += 1) {
+        batch.setMatrixAt(index, instances[index]!.matrix)
+      }
+      batch.instanceMatrix.needsUpdate = true
+      batch.computeBoundingBox()
+      batch.computeBoundingSphere()
+      this.townBuildingBatches.set(assetId, batch)
+      this.scene.add(batch)
+    }
   }
 
   updateActiveChunks(focusX: number, focusZ: number): void {
@@ -434,6 +496,7 @@ export class ChunkManager {
       // 只删除被卸载区块持有的锚点，其他已加载区块仍可投影铭牌。
       for (const townId of loaded.townIds) this.townAnchors.delete(townId)
     }
+    this.rebuildTownBuildingBatches()
   }
 
   getActiveChunkCount(): number {
@@ -496,6 +559,11 @@ export class ChunkManager {
       disposeObject(loaded.root)
     }
     this.loadedChunks.clear()
+    for (const batch of this.townBuildingBatches.values()) {
+      batch.removeFromParent()
+      batch.dispose()
+    }
+    this.townBuildingBatches.clear()
     if (final) {
       this.siegeTents.removeFromParent()
       this.siegeFlags.removeFromParent()

@@ -160,7 +160,7 @@
     "biome": "plains",
     "faction": "neutral",
     "isVisited": false,
-    "style": "village",
+    "style": "windmill-village",
     "chunkId": "chunk_1_1",
     "level": 1,
     "hasShop": true,

@@ -254,7 +254,7 @@ export interface TownConfig {
   biome: BiomeType
   faction: 'player' | 'enemy' | 'neutral'
   isVisited: boolean
-  style?: 'town' | 'city' | 'fortress' | 'pass' | 'banditCamp' | 'bandit' | 'village'
+  style?: 'town' | 'city' | 'fortress' | 'pass' | 'banditCamp' | 'bandit' | 'village' | 'windmill-village'
   chunkId?: string
   level?: number
   ownerId?: string | null

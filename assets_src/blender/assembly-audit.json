@@ -1,0 +1,1755 @@
+{
+  "joints": [
+    {
+      "joint": "knight-armor/head",
+      "axis": "y",
+      "overlapMeters": 0.01
+    },
+    {
+      "joint": "knight-armor/pleated-tabard",
+      "axis": "y",
+      "overlapMeters": 0.36
+    },
+    {
+      "joint": "knight-armor/knight-arm",
+      "axis": "x",
+      "overlapMeters": 0.166
+    },
+    {
+      "joint": "head/hair-ponytail",
+      "axis": "z",
+      "overlapMeters": 0.2829
+    },
+    {
+      "joint": "knight-armor/swallowtail-cape",
+      "axis": "z",
+      "overlapMeters": 0.0919
+    },
+    {
+      "joint": "Horse_Body/Horse_Head",
+      "axis": "z",
+      "overlapMeters": 0.3573
+    },
+    {
+      "joint": "Horse_Body/Horse_Leg_0_0",
+      "axis": "y",
+      "overlapMeters": 0.18
+    },
+    {
+      "joint": "Horse_Body/Horse_Leg_0_1",
+      "axis": "y",
+      "overlapMeters": 0.18
+    },
+    {
+      "joint": "Horse_Body/Horse_Leg_1_0",
+      "axis": "y",
+      "overlapMeters": 0.18
+    },
+    {
+      "joint": "Horse_Body/Horse_Leg_1_1",
+      "axis": "y",
+      "overlapMeters": 0.18
+    },
+    {
+      "joint": "Horse_Body/Horse_Tail",
+      "axis": "z",
+      "overlapMeters": 0.0833
+    }
+  ],
+  "siege": {
+    "coordinateSystem": "engine X right / Y up / +Z forward",
+    "rootPivot": "bottom center",
+    "assets": [
+      {
+        "id": "mantlet-18deg",
+        "rootOriginEngine": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "baseBoundsEngine": {
+          "x": [
+            -0.8065,
+            0.8065
+          ],
+          "y": [
+            0.0,
+            1.81
+          ],
+          "z": [
+            -0.845524,
+            0.211635
+          ]
+        },
+        "triangles": 622
+      },
+      {
+        "id": "covered-ram",
+        "rootOriginEngine": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "baseBoundsEngine": {
+          "x": [
+            -0.8475,
+            0.8475
+          ],
+          "y": [
+            0.0,
+            1.909594
+          ],
+          "z": [
+            -1.073359,
+            1.320622
+          ]
+        },
+        "triangles": 1424
+      },
+      {
+        "id": "siege-tower",
+        "rootOriginEngine": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "baseBoundsEngine": {
+          "x": [
+            -1.249282,
+            1.249282
+          ],
+          "y": [
+            0.0,
+            4.635
+          ],
+          "z": [
+            -1.375,
+            1.375
+          ]
+        },
+        "triangles": 1838
+      },
+      {
+        "id": "ballista",
+        "rootOriginEngine": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "baseBoundsEngine": {
+          "x": [
+            -0.85,
+            0.85
+          ],
+          "y": [
+            0.0,
+            1.445
+          ],
+          "z": [
+            -0.8,
+            0.803301
+          ]
+        },
+        "triangles": 1200
+      },
+      {
+        "id": "onager",
+        "rootOriginEngine": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "baseBoundsEngine": {
+          "x": [
+            -0.85,
+            0.85
+          ],
+          "y": [
+            0.0,
+            1.445
+          ],
+          "z": [
+            -0.8,
+            0.591329
+          ]
+        },
+        "triangles": 1104
+      },
+      {
+        "id": "trebuchet",
+        "rootOriginEngine": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "baseBoundsEngine": {
+          "x": [
+            -0.85,
+            0.85
+          ],
+          "y": [
+            0.0,
+            1.445
+          ],
+          "z": [
+            -0.8,
+            0.591329
+          ]
+        },
+        "triangles": 1148
+      },
+      {
+        "id": "battlement-tower",
+        "rootOriginEngine": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "baseBoundsEngine": {
+          "x": [
+            -1.68,
+            1.68
+          ],
+          "y": [
+            0.0,
+            6.24
+          ],
+          "z": [
+            -1.68,
+            1.68
+          ]
+        },
+        "triangles": 858
+      }
+    ],
+    "articulatedMechanisms": [
+      {
+        "id": "ballista",
+        "activeNode": "Siege_Arm_ballista",
+        "activePivotEngine": [
+          0.0,
+          1.26,
+          -0.03
+        ],
+        "activeArmBoundsEngine": {
+          "x": [
+            -0.954281,
+            0.954281
+          ],
+          "y": [
+            1.226277,
+            1.47
+          ],
+          "z": [
+            -0.63,
+            0.75
+          ]
+        },
+        "baseArmBoundsOverlapY": 0.2187,
+        "verifiedConnections": [
+          {
+            "a": "base_L",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "base_L",
+            "b": "base_front",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "frame_rear_L",
+            "b": "base_L",
+            "overlap": {
+              "x": 0.115008,
+              "y": 0.010471,
+              "z": 0.470329
+            }
+          },
+          {
+            "a": "frame_front_L",
+            "b": "base_L",
+            "overlap": {
+              "x": 0.116026,
+              "y": 0.010471,
+              "z": 0.567946
+            }
+          },
+          {
+            "a": "axle_riser_L",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.064469,
+              "z": 0.117374
+            }
+          },
+          {
+            "a": "spoke_L_0",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_0",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_1",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_1",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_2",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_2",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_3",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_3",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_4",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_4",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_5",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_5",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "base_R",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "base_R",
+            "b": "base_front",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "frame_rear_R",
+            "b": "base_R",
+            "overlap": {
+              "x": 0.120076,
+              "y": 0.013725,
+              "z": 0.470329
+            }
+          },
+          {
+            "a": "frame_front_R",
+            "b": "base_R",
+            "overlap": {
+              "x": 0.120076,
+              "y": 0.015674,
+              "z": 0.567946
+            }
+          },
+          {
+            "a": "axle_riser_R",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.064469,
+              "z": 0.117374
+            }
+          },
+          {
+            "a": "spoke_R_0",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_0",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_1",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_1",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_2",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_2",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_3",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_3",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_4",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_4",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_5",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_5",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "rear_axle",
+            "b": "axle_riser_L",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.081882,
+              "z": 0.106666
+            }
+          },
+          {
+            "a": "rear_axle",
+            "b": "axle_riser_R",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.081882,
+              "z": 0.106666
+            }
+          },
+          {
+            "a": "hub_L",
+            "b": "rear_axle",
+            "overlap": {
+              "x": 0.11,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          },
+          {
+            "a": "hub_L",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.077553,
+              "y": 0.21,
+              "z": 0.21
+            }
+          },
+          {
+            "a": "hub_R",
+            "b": "rear_axle",
+            "overlap": {
+              "x": 0.11,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          },
+          {
+            "a": "hub_R",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.077553,
+              "y": 0.21,
+              "z": 0.21
+            }
+          },
+          {
+            "a": "brace_L",
+            "b": "frame_rear_L",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.160165
+            }
+          },
+          {
+            "a": "brace_L",
+            "b": "frame_front_L",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.188703
+            }
+          },
+          {
+            "a": "brace_R",
+            "b": "frame_rear_R",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.160165
+            }
+          },
+          {
+            "a": "brace_R",
+            "b": "frame_front_R",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.188703
+            }
+          },
+          {
+            "a": "brace_cross_rear",
+            "b": "brace_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_rear",
+            "b": "brace_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_front",
+            "b": "brace_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_front",
+            "b": "brace_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_rear_L",
+            "overlap": {
+              "x": 0.248746,
+              "y": 0.098725,
+              "z": 0.110786
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_rear_R",
+            "overlap": {
+              "x": 0.243679,
+              "y": 0.095471,
+              "z": 0.110786
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_front_L",
+            "overlap": {
+              "x": 0.248746,
+              "y": 0.100674,
+              "z": 0.109595
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_front_R",
+            "overlap": {
+              "x": 0.244697,
+              "y": 0.095471,
+              "z": 0.109595
+            }
+          },
+          {
+            "a": "hinge_ring",
+            "b": "hinge_axle",
+            "overlap": {
+              "x": 0.095263,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          },
+          {
+            "a": "spine",
+            "b": "hinge_axle",
+            "overlap": {
+              "x": 0.114127,
+              "y": 0.114492,
+              "z": 0.121244
+            }
+          },
+          {
+            "a": "medallion",
+            "b": "spine",
+            "overlap": {
+              "x": 0.114127,
+              "y": 0.119486,
+              "z": 0.033924
+            }
+          }
+        ]
+      },
+      {
+        "id": "onager",
+        "activeNode": "Siege_Arm_onager",
+        "activePivotEngine": [
+          0.0,
+          1.26,
+          -0.03
+        ],
+        "activeArmBoundsEngine": {
+          "x": [
+            -0.27,
+            0.27
+          ],
+          "y": [
+            0.926735,
+            2.34
+          ],
+          "z": [
+            -0.319918,
+            1.015
+          ]
+        },
+        "baseArmBoundsOverlapY": 0.5183,
+        "verifiedConnections": [
+          {
+            "a": "base_L",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "base_L",
+            "b": "base_front",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "frame_rear_L",
+            "b": "base_L",
+            "overlap": {
+              "x": 0.115008,
+              "y": 0.010471,
+              "z": 0.470329
+            }
+          },
+          {
+            "a": "frame_front_L",
+            "b": "base_L",
+            "overlap": {
+              "x": 0.116026,
+              "y": 0.010471,
+              "z": 0.567946
+            }
+          },
+          {
+            "a": "axle_riser_L",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.064469,
+              "z": 0.117374
+            }
+          },
+          {
+            "a": "spoke_L_0",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_0",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_1",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_1",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_2",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_2",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_3",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_3",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_4",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_4",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_5",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_5",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "base_R",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "base_R",
+            "b": "base_front",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "frame_rear_R",
+            "b": "base_R",
+            "overlap": {
+              "x": 0.120076,
+              "y": 0.013725,
+              "z": 0.470329
+            }
+          },
+          {
+            "a": "frame_front_R",
+            "b": "base_R",
+            "overlap": {
+              "x": 0.120076,
+              "y": 0.015674,
+              "z": 0.567946
+            }
+          },
+          {
+            "a": "axle_riser_R",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.064469,
+              "z": 0.117374
+            }
+          },
+          {
+            "a": "spoke_R_0",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_0",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_1",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_1",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_2",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_2",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_3",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_3",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_4",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_4",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_5",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_5",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "rear_axle",
+            "b": "axle_riser_L",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.081882,
+              "z": 0.106666
+            }
+          },
+          {
+            "a": "rear_axle",
+            "b": "axle_riser_R",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.081882,
+              "z": 0.106666
+            }
+          },
+          {
+            "a": "hub_L",
+            "b": "rear_axle",
+            "overlap": {
+              "x": 0.11,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          },
+          {
+            "a": "hub_L",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.077553,
+              "y": 0.21,
+              "z": 0.21
+            }
+          },
+          {
+            "a": "hub_R",
+            "b": "rear_axle",
+            "overlap": {
+              "x": 0.11,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          },
+          {
+            "a": "hub_R",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.077553,
+              "y": 0.21,
+              "z": 0.21
+            }
+          },
+          {
+            "a": "brace_L",
+            "b": "frame_rear_L",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.160165
+            }
+          },
+          {
+            "a": "brace_L",
+            "b": "frame_front_L",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.188703
+            }
+          },
+          {
+            "a": "brace_R",
+            "b": "frame_rear_R",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.160165
+            }
+          },
+          {
+            "a": "brace_R",
+            "b": "frame_front_R",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.188703
+            }
+          },
+          {
+            "a": "brace_cross_rear",
+            "b": "brace_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_rear",
+            "b": "brace_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_front",
+            "b": "brace_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_front",
+            "b": "brace_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_rear_L",
+            "overlap": {
+              "x": 0.248746,
+              "y": 0.098725,
+              "z": 0.110786
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_rear_R",
+            "overlap": {
+              "x": 0.243679,
+              "y": 0.095471,
+              "z": 0.110786
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_front_L",
+            "overlap": {
+              "x": 0.248746,
+              "y": 0.100674,
+              "z": 0.109595
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_front_R",
+            "overlap": {
+              "x": 0.244697,
+              "y": 0.095471,
+              "z": 0.109595
+            }
+          },
+          {
+            "a": "hinge_ring",
+            "b": "hinge_axle",
+            "overlap": {
+              "x": 0.095263,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          }
+        ]
+      },
+      {
+        "id": "trebuchet",
+        "activeNode": "Siege_Arm_trebuchet",
+        "activePivotEngine": [
+          0.0,
+          1.26,
+          -0.03
+        ],
+        "activeArmBoundsEngine": {
+          "x": [
+            -0.27,
+            0.27
+          ],
+          "y": [
+            0.73,
+            2.34
+          ],
+          "z": [
+            -0.523,
+            1.015
+          ]
+        },
+        "baseArmBoundsOverlapY": 0.715,
+        "verifiedConnections": [
+          {
+            "a": "base_L",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "base_L",
+            "b": "base_front",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "frame_rear_L",
+            "b": "base_L",
+            "overlap": {
+              "x": 0.115008,
+              "y": 0.010471,
+              "z": 0.470329
+            }
+          },
+          {
+            "a": "frame_front_L",
+            "b": "base_L",
+            "overlap": {
+              "x": 0.116026,
+              "y": 0.010471,
+              "z": 0.567946
+            }
+          },
+          {
+            "a": "axle_riser_L",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.064469,
+              "z": 0.117374
+            }
+          },
+          {
+            "a": "spoke_L_0",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_0",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_1",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_1",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_2",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_2",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_3",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_3",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_L_4",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_4",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_L_5",
+            "b": "wheel_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_L_5",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "base_R",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "base_R",
+            "b": "base_front",
+            "overlap": {
+              "x": 0.111329,
+              "y": 0.105172,
+              "z": 0.071329
+            }
+          },
+          {
+            "a": "frame_rear_R",
+            "b": "base_R",
+            "overlap": {
+              "x": 0.120076,
+              "y": 0.013725,
+              "z": 0.470329
+            }
+          },
+          {
+            "a": "frame_front_R",
+            "b": "base_R",
+            "overlap": {
+              "x": 0.120076,
+              "y": 0.015674,
+              "z": 0.567946
+            }
+          },
+          {
+            "a": "axle_riser_R",
+            "b": "base_rear",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.064469,
+              "z": 0.117374
+            }
+          },
+          {
+            "a": "spoke_R_0",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_0",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_1",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_1",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_2",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_2",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_3",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.24,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_3",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.12,
+              "z": 0.045
+            }
+          },
+          {
+            "a": "spoke_R_4",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_4",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "spoke_R_5",
+            "b": "wheel_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.230346
+            }
+          },
+          {
+            "a": "spoke_R_5",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.158971,
+              "z": 0.131329
+            }
+          },
+          {
+            "a": "rear_axle",
+            "b": "axle_riser_L",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.081882,
+              "z": 0.106666
+            }
+          },
+          {
+            "a": "rear_axle",
+            "b": "axle_riser_R",
+            "overlap": {
+              "x": 0.090451,
+              "y": 0.081882,
+              "z": 0.106666
+            }
+          },
+          {
+            "a": "hub_L",
+            "b": "rear_axle",
+            "overlap": {
+              "x": 0.11,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          },
+          {
+            "a": "hub_L",
+            "b": "wheel_inner_L",
+            "overlap": {
+              "x": 0.077553,
+              "y": 0.21,
+              "z": 0.21
+            }
+          },
+          {
+            "a": "hub_R",
+            "b": "rear_axle",
+            "overlap": {
+              "x": 0.11,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          },
+          {
+            "a": "hub_R",
+            "b": "wheel_inner_R",
+            "overlap": {
+              "x": 0.077553,
+              "y": 0.21,
+              "z": 0.21
+            }
+          },
+          {
+            "a": "brace_L",
+            "b": "frame_rear_L",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.160165
+            }
+          },
+          {
+            "a": "brace_L",
+            "b": "frame_front_L",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.188703
+            }
+          },
+          {
+            "a": "brace_R",
+            "b": "frame_rear_R",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.160165
+            }
+          },
+          {
+            "a": "brace_R",
+            "b": "frame_front_R",
+            "overlap": {
+              "x": 0.09,
+              "y": 0.09,
+              "z": 0.188703
+            }
+          },
+          {
+            "a": "brace_cross_rear",
+            "b": "brace_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_rear",
+            "b": "brace_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_front",
+            "b": "brace_L",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "brace_cross_front",
+            "b": "brace_R",
+            "overlap": {
+              "x": 0.045,
+              "y": 0.081406,
+              "z": 0.042798
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_rear_L",
+            "overlap": {
+              "x": 0.248746,
+              "y": 0.098725,
+              "z": 0.110786
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_rear_R",
+            "overlap": {
+              "x": 0.243679,
+              "y": 0.095471,
+              "z": 0.110786
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_front_L",
+            "overlap": {
+              "x": 0.248746,
+              "y": 0.100674,
+              "z": 0.109595
+            }
+          },
+          {
+            "a": "hinge_axle",
+            "b": "frame_front_R",
+            "overlap": {
+              "x": 0.244697,
+              "y": 0.095471,
+              "z": 0.109595
+            }
+          },
+          {
+            "a": "hinge_ring",
+            "b": "hinge_axle",
+            "overlap": {
+              "x": 0.095263,
+              "y": 0.14,
+              "z": 0.121244
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -61,6 +61,8 @@ export class RendererManager {
       alpha: true,
       powerPreference: 'high-performance',
     })
+    // Include the shadow pass in the same per-frame statistics snapshot.
+    this.renderer.info.autoReset = false
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.12
@@ -218,6 +220,7 @@ export class RendererManager {
     const dt = Math.min(Math.max((now - this.lastFrameAt) / 1000, 0), 0.05)
     this.lastFrameAt = now
     this.onUpdate?.(dt)
+    this.renderer.info.reset()
     this.onRender?.()
     this.stats.drawCalls = this.renderer.info.render.calls
     this.stats.triangles = this.renderer.info.render.triangles

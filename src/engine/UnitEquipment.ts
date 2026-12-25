@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { WeaponType } from '../types/game'
 import type { Lod0UnitRig, WeaponSubType } from './UnitRigTypes'
 import { addPart, boxGeometry, cachedGeometry, capsuleGeometry, composeGeometry, coneGeometry, cylinderGeometry, octahedronGeometry, sphereGeometry, type GeometryPart, type MeshRecord } from './ProceduralGeometry'
+import { getModularGeometry, getModularNode } from './ModularAssetRegistry'
 
 // 换装状态只保存当前网格；visualVersion 使实例批次及时重建。
 interface UnitEquipmentState {
@@ -9,16 +10,28 @@ interface UnitEquipmentState {
   weaponSubType?: WeaponSubType
   color: string
   hasShield: boolean
+  mounted: boolean
   weaponRecords: MeshRecord[]
   shieldRecords: MeshRecord[]
 }
 
 const equipmentStates = new WeakMap<Lod0UnitRig, UnitEquipmentState>()
 
-// 剑、骑枪与复合弓分别合为单几何，固定金属木材色不随阵营复制。
-function createWeapon(rig: Lod0UnitRig, weapon: WeaponType, style?: WeaponSubType): MeshRecord[] {
-  // 演武器械只替换刃部与枪头，仍保留与实战一致的持握点和长度。
-  const training = rig.root.userData.training && weapon !== 'bow'
+function normalizeWeaponStyle(style?: WeaponSubType): WeaponSubType | undefined {
+  return style === 'two_handed' || style === 'crossbow' || style === 'throwing' ? style : undefined
+}
+
+function weaponAssetId(rig: Lod0UnitRig, weapon: WeaponType, style?: WeaponSubType): string {
+  if (style === 'two_handed') return 'greatsword'
+  if (style === 'crossbow') return 'crossbow'
+  if (style === 'throwing') return 'javelin'
+  if (weapon === 'dao') return 'sword'
+  if (weapon === 'spear') return rig.horse?.horseRoot.visible ? 'lance' : 'spear'
+  return 'composite-bow'
+}
+
+// 演武器械和未就绪的资源沿用原有持握点、长度与缓存几何。
+function proceduralWeaponGeometry(weapon: WeaponType, style: WeaponSubType | undefined, training: boolean): THREE.BufferGeometry {
   const wood = new THREE.Color('#70503A')
   const metal = new THREE.Color('#C8D1D7')
   const gold = new THREE.Color('#B99A59')
@@ -69,17 +82,30 @@ function createWeapon(rig: Lod0UnitRig, weapon: WeaponType, style?: WeaponSubTyp
     ]
   }
   const key = style === 'two_handed' || style === 'crossbow' || style === 'throwing' ? style : weapon
-  const record = addPart(rig.weaponAnchor, composeGeometry(`equipment:weapon:${key}${training ? ':training' : ''}`, parts), 0xffffff, rig.meshes, false)
+  return composeGeometry(`equipment:weapon:${key}${training ? ':training' : ''}`, parts)
+}
+
+// 剑、骑枪与复合弓各用共享几何，换装记录仍包含随身箭囊。
+function createWeapon(rig: Lod0UnitRig, weapon: WeaponType, style?: WeaponSubType): MeshRecord[] {
+  const training = Boolean(rig.root.userData.training)
+  const assetId = weaponAssetId(rig, weapon, style)
+  const geometry = (training ? undefined : getModularGeometry(assetId, `SM_${assetId.replaceAll('-', '_')}`))
+    ?? proceduralWeaponGeometry(weapon, style, training && weapon !== 'bow')
+  const record = addPart(rig.weaponAnchor, geometry, 0xffffff, rig.meshes, false)
   record.mesh.userData.noOutline = true
   if (weapon === 'bow' && style !== 'throwing') {
     // 箭囊跟随躯干，弓与箭囊分属不同关节，换装时一起回收。
-    const quiverParts: GeometryPart[] = [
-      { geometry: cylinderGeometry(0.085, 0.071, 0.42, 7), color: wood },
-    ]
-    for (const x of [-0.042, 0, 0.042]) {
-      quiverParts.push({ geometry: cylinderGeometry(0.009, 0.009, 0.38, 4), position: new THREE.Vector3(x, 0.20, 0), color: gold })
+    let quiverGeometry = getModularGeometry('feather-quiver', 'SM_feather_quiver')
+    if (!quiverGeometry) {
+      const quiverParts: GeometryPart[] = [
+        { geometry: cylinderGeometry(0.085, 0.071, 0.42, 7), color: new THREE.Color('#70503A') },
+      ]
+      for (const x of [-0.042, 0, 0.042]) {
+        quiverParts.push({ geometry: cylinderGeometry(0.009, 0.009, 0.38, 4), position: new THREE.Vector3(x, 0.20, 0), color: new THREE.Color('#B99A59') })
+      }
+      quiverGeometry = composeGeometry('equipment:quiver', quiverParts)
     }
-    const quiver = addPart(rig.bodyPivot, composeGeometry('equipment:quiver', quiverParts), 0xffffff, rig.meshes, false, new THREE.Vector3(0.13, 0.16, -0.23), undefined, new THREE.Euler(0, 0, -0.29))
+    const quiver = addPart(rig.bodyPivot, quiverGeometry, 0xffffff, rig.meshes, false, new THREE.Vector3(0.13, 0.16, -0.23), undefined, new THREE.Euler(0, 0, -0.29))
     quiver.mesh.userData.noOutline = true
     return [record, quiver]
   }
@@ -90,6 +116,9 @@ function createWeapon(rig: Lod0UnitRig, weapon: WeaponType, style?: WeaponSubTyp
 function createShield(rig: Lod0UnitRig, state: UnitEquipmentState, outlined: boolean): MeshRecord[] {
   if (!state.hasShield || state.weapon === 'bow') return []
   const round = state.weapon === 'dao' && !rig.root.userData.isHero
+  const shieldAsset = round ? 'round-shield' : 'kite-shield'
+  const modularGeometry = getModularGeometry(shieldAsset, `SM_${shieldAsset.replaceAll('-', '_')}`)
+  if (modularGeometry) return [addPart(rig.shieldAnchor, modularGeometry, state.color, rig.meshes, outlined)]
   const surface = round
     ? cylinderGeometry(0.285, 0.285, 0.065, 12)
     : cachedGeometry('shield:kite', () => {
@@ -112,9 +141,16 @@ function createShield(rig: Lod0UnitRig, state: UnitEquipmentState, outlined: boo
 }
 
 // 首次装备完成后由骨架工厂统一保存原材质。
-export function initializeUnitEquipment(rig: Lod0UnitRig, weapon: WeaponType, color: string, hasShield: boolean): void {
-  const state: UnitEquipmentState = { weapon, color, hasShield, weaponRecords: [], shieldRecords: [] }
-  state.weaponRecords = createWeapon(rig, weapon)
+export function initializeUnitEquipment(rig: Lod0UnitRig, weapon: WeaponType, color: string, hasShield: boolean, style?: WeaponSubType): void {
+  style = normalizeWeaponStyle(style)
+  if (style === 'two_handed') hasShield = false
+  const state: UnitEquipmentState = {
+    weapon, weaponSubType: style, color, hasShield,
+    mounted: rig.horse?.horseRoot.visible ?? false,
+    weaponRecords: [], shieldRecords: [],
+  }
+  rig.shieldAnchor.visible = hasShield && weapon !== 'bow'
+  state.weaponRecords = createWeapon(rig, weapon, style)
   state.shieldRecords = createShield(rig, state, rig.root.userData.outlinesVisible !== false)
   equipmentStates.set(rig, state)
 }
@@ -131,9 +167,11 @@ export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType, hasShield?: 
   const state = equipmentStates.get(rig)
   if (!state) return
   // 同大类切换细分武器也需刷新实例来源，普通刀枪弓沿用原几何键。
-  if (style === 'one_handed' || style === 'polearm' || style === 'bow') style = undefined
+  style = normalizeWeaponStyle(style)
   if (style === 'two_handed' || weapon === 'bow') hasShield = false
+  const mounted = rig.horse?.horseRoot.visible ?? false
   const changeWeapon = state.weapon !== weapon || state.weaponSubType !== style
+    || (weapon === 'spear' && !style && state.mounted !== mounted)
   if (!changeWeapon && (hasShield === undefined || state.hasShield === hasShield)) return
   for (const record of changeWeapon ? [...state.weaponRecords, ...state.shieldRecords] : state.shieldRecords) {
     record.object.removeFromParent()
@@ -145,6 +183,7 @@ export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType, hasShield?: 
   state.weapon = weapon
   state.weaponSubType = style
   state.hasShield = hasShield ?? state.hasShield
+  state.mounted = mounted
   rig.shieldAnchor.visible = state.hasShield && weapon !== 'bow'
   if (changeWeapon) {
     state.weaponRecords = createWeapon(rig, weapon, style)
@@ -153,6 +192,23 @@ export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType, hasShield?: 
   state.shieldRecords = createShield(rig, state, rig.root.userData.outlinesVisible !== false)
   for (const record of state.shieldRecords) rig.originalMaterials.push(record.mesh.material as THREE.Material)
   rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
+}
+
+function modularHorseNodes() {
+  const body = getModularNode('fantasy-horse', 'Horse_Body')
+  const head = getModularNode('fantasy-horse', 'Horse_Head')
+  const tail = getModularNode('fantasy-horse', 'Horse_Tail')
+  const legs = ['Horse_Leg_0_0', 'Horse_Leg_0_1', 'Horse_Leg_1_0', 'Horse_Leg_1_1']
+    .map((name) => getModularNode('fantasy-horse', name))
+  if (!(body instanceof THREE.Mesh) || !(head instanceof THREE.Mesh) || !(tail instanceof THREE.Mesh)
+    || !legs.every((leg): leg is THREE.Mesh => leg instanceof THREE.Mesh)) return undefined
+  return { body, head, legs, tail }
+}
+
+function copyLocalTransform(target: THREE.Object3D, source: THREE.Object3D): void {
+  target.position.copy(source.position)
+  target.quaternion.copy(source.quaternion)
+  target.scale.copy(source.scale)
 }
 
 // 马身、马头、四蹄和马尾各用一种跨阵营几何，鞍具与马铠并入马身。
@@ -168,7 +224,9 @@ export function createHorse(
   const coat = new THREE.Color('#B97A5A')
   const mane = new THREE.Color('#6B5066')
   const leather = new THREE.Color('#9B6941')
-  const bodyGeometry = composeGeometry('horse:body', [
+  // 任一关键节点缺失时整匹马回退，避免混用不同尺寸的身体与关节。
+  const modularHorse = modularHorseNodes()
+  const bodyGeometry = modularHorse?.body.geometry ?? composeGeometry('horse:body', [
     { geometry: sphereGeometry(0.55, 18, 12), position: new THREE.Vector3(0, 1.05, -0.02), scale: new THREE.Vector3(0.64, 0.82, 1.65), color: coat },
     { geometry: sphereGeometry(0.31, 16, 12), position: new THREE.Vector3(0, 1.35, 0.54), scale: new THREE.Vector3(0.72, 1.03, 0.72), color: coat },
     { geometry: capsuleGeometry(0.075, 0.31, 4, 9), position: new THREE.Vector3(0, 1.45, 0.40), rotation: new THREE.Euler(0.43, 0, 0), color: mane },
@@ -176,7 +234,8 @@ export function createHorse(
     { geometry: sphereGeometry(0.23, 14, 10), position: new THREE.Vector3(0, 1.53, -0.34), scale: new THREE.Vector3(1.12, 0.62, 0.55), color: leather },
     { geometry: capsuleGeometry(0.045, 0.34, 3, 9), position: new THREE.Vector3(0, 1.43, 0.13), scale: new THREE.Vector3(1, 0.8, 1), color: new THREE.Color('#F0D591') },
   ])
-  addPart(horseRoot, bodyGeometry, 0xffffff, meshes, outlined)
+  addPart(horseRoot, bodyGeometry, 0xffffff, meshes, outlined,
+    modularHorse?.body.position, modularHorse?.body.scale, modularHorse?.body.rotation)
   if (barded) {
     // 马衣复用战袍几何；高阶马铠由实例色与固定鞍具形成层次。
     for (const side of [-1, 1]) {
@@ -186,9 +245,10 @@ export function createHorse(
     }
   }
   const horseHead = new THREE.Group()
-  horseHead.position.set(0, 1.69, 0.75)
+  if (modularHorse) copyLocalTransform(horseHead, modularHorse.head)
+  else horseHead.position.set(0, 1.69, 0.75)
   horseRoot.add(horseHead)
-  addPart(horseHead, composeGeometry('horse:head', [
+  addPart(horseHead, modularHorse?.head.geometry ?? composeGeometry('horse:head', [
     { geometry: sphereGeometry(0.19, 16, 12), position: new THREE.Vector3(0, -0.01, 0.12), scale: new THREE.Vector3(0.86, 1.04, 1.28), color: coat },
     { geometry: sphereGeometry(0.115, 14, 10), position: new THREE.Vector3(0, -0.15, 0.32), scale: new THREE.Vector3(1.0, 0.8, 1.08), color: new THREE.Color('#D59473') },
     { geometry: sphereGeometry(0.05, 10, 8), position: new THREE.Vector3(-0.065, 0.19, 0.05), scale: new THREE.Vector3(0.72, 1.85, 0.78), color: coat },
@@ -200,15 +260,17 @@ export function createHorse(
     { geometry: capsuleGeometry(0.055, 0.20, 3, 9), position: new THREE.Vector3(0, 0.10, 0.21), rotation: new THREE.Euler(0.15, 0, 0), color: mane },
     { geometry: capsuleGeometry(0.12, 0.035, 3, 10), position: new THREE.Vector3(0, -0.16, 0.32), scale: new THREE.Vector3(1.2, 0.8, 0.6), color: leather },
   ]), 0xffffff, meshes, outlined)
-  const legGeometry = composeGeometry('horse:leg', [
+  const legGeometry = modularHorse?.legs[0].geometry ?? composeGeometry('horse:leg', [
     { geometry: capsuleGeometry(0.064, 0.36, 4, 9), position: new THREE.Vector3(0, -0.36, 0), color: coat },
     { geometry: sphereGeometry(0.075, 10, 8), position: new THREE.Vector3(0, -0.65, 0.035), scale: new THREE.Vector3(1, 0.7, 1.25), color: mane },
   ])
   const horseLegs: THREE.Object3D[] = []
-  for (const z of [-0.53, 0.48]) {
-    for (const x of [-0.225, 0.225]) {
+  for (const [front, z] of [-0.53, 0.48].entries()) {
+    for (const [side, x] of [-0.225, 0.225].entries()) {
       const leg = new THREE.Group()
-      leg.position.set(x, 0.84, z)
+      const source = modularHorse?.legs[front * 2 + side]
+      if (source) copyLocalTransform(leg, source)
+      else leg.position.set(x, 0.84, z)
       horseRoot.add(leg)
       const record = addPart(leg, legGeometry, 0xffffff, meshes, false)
       record.mesh.userData.noOutline = true
@@ -216,9 +278,10 @@ export function createHorse(
     }
   }
   const horseTail = new THREE.Group()
-  horseTail.position.set(0, 1.28, -0.75)
+  if (modularHorse) copyLocalTransform(horseTail, modularHorse.tail)
+  else horseTail.position.set(0, 1.28, -0.75)
   horseRoot.add(horseTail)
-  const tail = addPart(horseTail, composeGeometry('horse:tail', [
+  const tail = addPart(horseTail, modularHorse?.tail.geometry ?? composeGeometry('horse:tail', [
     { geometry: coneGeometry(0.085, 0.64, 5), position: new THREE.Vector3(0, -0.28, -0.12), rotation: new THREE.Euler(-0.35, 0, Math.PI), color: mane },
   ]), 0xffffff, meshes, false)
   tail.mesh.userData.noOutline = true
@@ -234,4 +297,6 @@ export function setUnitMounted(rig: Lod0UnitRig, mounted: boolean): void {
   rig.rightLeg.position.x = mounted ? 0.20 : 0.11
   rig.leftLeg.rotation.z = mounted ? -0.20 : 0
   rig.rightLeg.rotation.z = mounted ? 0.20 : 0
+  const state = equipmentStates.get(rig)
+  if (state?.weapon === 'spear') setUnitWeapon(rig, state.weapon, state.hasShield, state.weaponSubType)
 }
