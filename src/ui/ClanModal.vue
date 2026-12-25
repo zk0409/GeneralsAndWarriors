@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import settlements from '../config/settlements.json'
 import workshops from '../config/workshops.json'
 import troops from '../config/troops.json'
+import { assetRegistry, createFallbackPortraitUrl } from '../engine/AssetRegistry'
 import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
 
@@ -10,6 +11,8 @@ const visible = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ openMarriage: [] }>()
 const game = useGameStore()
 const world = useWorldStore()
+const memberPortraits = ref<Record<string, string>>({})
+const defaultPortraitUrl = createFallbackPortraitUrl('commander')
 const tabs = ['成员与军职', '部队与商队', '领地与工坊', '每日财政明细']
 const tab = ref(0)
 const notice = ref('')
@@ -43,6 +46,17 @@ const members = computed(() => [
   }).sort((a,b) => b.level - a.level).slice(0,3).map(s => `${s.name} ${s.level}`).join(' · ')
   return { ...member, status, core, away: !!(group || member.governorTownId) }
 }))
+let portraitRequest = 0
+watch(() => members.value.map(member => `${member.id}:${member.id === 'hero' ? game.hero.originId : member.id}`).join('|'), async () => {
+  const request = ++portraitRequest
+  for (const member of members.value) {
+    const portraitId = member.id === 'hero' ? game.hero.originId : member.id
+    memberPortraits.value[member.id] = createFallbackPortraitUrl(member.id === 'hero' ? portraitId : 'commander')
+    const portrait = await assetRegistry.getPortraitUrl(portraitId)
+    if (request !== portraitRequest || !members.value.some(current => current.id === member.id)) continue
+    memberPortraits.value[member.id] = portrait
+  }
+}, { immediate: true })
 
 // 拨兵按兵种合并健康人数，商店统一检验并按比例转移经验。
 const stances = { aggressive: '进攻', defensive: '防守', balanced: '均衡' }
@@ -94,10 +108,10 @@ const finance = computed(() => {
         <b class="shrink-0">T{{ game.clanTier }}/6</b>
         <div class="max-w-60 min-w-32 flex-1 text-xs tabular-nums">
           声望 {{ game.renown }} / {{ nextTier ?? '满级' }}
-          <div class="mt-1 h-1.5 bg-black/40"><div class="h-full bg-[#efbf67]" :style="{width: `${renownProgress}%`}" /></div>
+          <div class="mt-1 h-1.5 rounded-full bg-[#dbe8ea]"><div class="h-full rounded-full bg-[#efbf67]" :style="{width: `${renownProgress}%`}" /></div>
         </div>
         <div class="flex flex-wrap gap-x-3 text-xs">
-          <span v-for="(rank,tier) in {1:'雇佣兵',2:'封臣',4:'自立为王'}" :key="tier" :class="game.clanTier >= Number(tier) ? 'text-[#ffe3a8]' : 'text-[#c1bbb1]'">{{ game.clanTier >= Number(tier) ? '✓' : '锁' }} T{{ tier }} {{ rank }}</span>
+          <span v-for="(rank,tier) in {1:'雇佣兵',2:'封臣',4:'自立为王'}" :key="tier" :class="game.clanTier >= Number(tier) ? 'text-[#8a672a]' : 'text-[#8c9aa6]'">{{ game.clanTier >= Number(tier) ? '✓' : '锁' }} T{{ tier }} {{ rank }}</span>
         </div>
         <button aria-label="关闭家族面板" @click="visible = false">×</button>
       </header>
@@ -121,7 +135,8 @@ const finance = computed(() => {
               </select>
             </label>
           </div>
-          <article v-for="m in members" :key="m.id" class="ledger flex items-center gap-3">
+          <article v-for="m in members" :key="m.id" class="ledger clan-member flex items-center gap-3">
+            <img class="clan-member-portrait" :src="memberPortraits[m.id] ?? defaultPortraitUrl" :alt="`${m.name}立绘`" />
             <div class="min-w-0 flex-1"><b class="text-sm">{{ m.name }}</b> · {{ m.trait }}<p>{{ m.core }}</p></div>
             <span v-if="game.woundedCompanionIds.includes(m.id)" class="text-[#8d3026]">负伤 · 次日归队</span>
             <b class="text-[#305748]">{{ m.status }}</b>
@@ -200,3 +215,16 @@ const finance = computed(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.clan-member-portrait {
+  width: 42px;
+  height: 52px;
+  flex: none;
+  border: 1px solid #e3c27a;
+  border-radius: 12px;
+  object-fit: cover;
+  background: linear-gradient(145deg, #f4fbff, #f5e8c8);
+  box-shadow: 0 2px 6px rgba(56, 76, 91, .15);
+}
+</style>

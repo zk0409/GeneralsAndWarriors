@@ -59,10 +59,10 @@ function governorValue(): string {
     <header class="shrink-0">
       <div class="min-w-0">
         <h2 class="truncate">{{ fiefName }} · 封地治理</h2>
-        <p class="truncate text-xs text-[#f3ddb0]">{{ fiefType === 'town' ? '繁荣城镇' : '边境城堡' }} · {{ cultureName }}文化</p>
+        <p class="truncate text-xs text-[#69798d]">{{ fiefType === 'town' ? '繁荣城镇' : '边境城堡' }} · {{ cultureName }}文化</p>
       </div>
       <span class="hidden text-xs sm:block">政务与工程簿</span>
-      <span class="shrink-0 text-xs text-[#f3ddb0]">{{ playerGold }} 第纳尔</span>
+      <span class="shrink-0 text-xs text-[#946319]">{{ playerGold }} 第纳尔</span>
     </header>
 
     <!-- 仪表与政务置于上方，建筑队列位于可独立滚动的正文中。 -->
@@ -91,7 +91,7 @@ function governorValue(): string {
           </article>
         </section>
 
-        <div v-if="stats.loyalty < 25 || stats.rebellionRisk" class="flex min-h-12 items-center gap-2 border-2 border-[#a52f25] bg-gradient-to-r from-[#8d3026] to-[#5d201d] px-3 py-2 font-extrabold text-[#fff0d4] shadow-[0_2px_10px_#8d302655]" role="alert">
+        <div v-if="stats.loyalty < 25 || stats.rebellionRisk" class="flex min-h-12 items-center gap-2 rounded-xl border border-[#e6b29f] bg-gradient-to-r from-[#ffeadf] to-[#fff6ed] px-3 py-2 font-extrabold text-[#a54c3f] shadow-sm" role="alert">
           <span class="text-xl" aria-hidden="true">⚠</span>
           <span class="text-sm">民变叛乱高危：建议任命同文化总督并开启集市日</span>
         </div>
@@ -127,15 +127,15 @@ function governorValue(): string {
                   class="min-h-12 px-2 py-1 text-left text-xs"
                   :class="activeDailyProjectId === project.id
                     ? 'ring-2 ring-[#d7ae67] ring-offset-1'
-                    : project.name.includes('集市') ? 'border-[#547451] bg-gradient-to-br from-[#40664d] to-[#253f36] text-[#fff1d6]' : ''"
+                    : project.name.includes('集市') ? 'border-[#a9d2bc] bg-gradient-to-br from-[#f5fff7] to-[#bce6cf] text-[#35654f]' : ''"
                   :aria-pressed="activeDailyProjectId === project.id"
                   @click="emit('selectDailyProject', project.id)"
                 >
                   <b class="block">
                     {{ project.name }}
-                    <span v-if="project.name.includes('集市')" class="ml-1 font-extrabold text-[#ffdc91]">+3 忠诚</span>
+                    <span v-if="project.name.includes('集市')" class="ml-1 font-extrabold text-[#35654f]">+3 忠诚</span>
                   </b>
-                  <span class="mt-0.5 block text-[#f6ddad]">{{ project.effectLabel }}</span>
+                  <span class="mt-0.5 block text-[#526b7d]">{{ project.effectLabel }}</span>
                 </button>
               </div>
               <p v-if="dailyProjects.some((project) => project.name.includes('集市') || project.effectLabel.includes('忠诚'))" class="mt-2 text-xs font-bold text-[#305748]">

@@ -9,10 +9,10 @@ const expanded = ref(false)
 
 <template>
   <!-- 地图让出资源栏，战斗让出两侧状态区；调试操作始终保持单行。 -->
-  <aside class="debug-strip fixed left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap text-[10px] text-[#fff1da]" :class="{ overworld }">
+  <aside class="debug-strip fixed left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap text-[10px] text-[#42536a]" :class="{ overworld }">
     <button class="shrink-0 px-1" :aria-expanded="expanded" @click="expanded = !expanded">{{ stats.fps }} FPS · {{ stats.drawCalls }} 批 {{ expanded ? '−' : '＋' }}</button>
     <template v-if="expanded">
-      <span class="bg-[#14181be6] p-1 font-mono" :title="`三角形 ${stats.triangles} · 剔除 ${stats.culled} · 区块 ${stats.activeChunks}`">{{ (stats.triangles / 1000).toFixed(1) }}k · {{ stats.lod0 }}/{{ stats.lod1 }}/{{ stats.lod2 }} · {{ stats.culled }}/{{ stats.activeChunks }}</span>
+      <span class="rounded-lg border border-[#d6e0e0] bg-[#fffaf0]/95 p-1 font-mono" :title="`三角形 ${stats.triangles} · 剔除 ${stats.culled} · 区块 ${stats.activeChunks}`">{{ (stats.triangles / 1000).toFixed(1) }}k · {{ stats.lod0 }}/{{ stats.lod1 }}/{{ stats.lod2 }} · {{ stats.culled }}/{{ stats.activeChunks }}</span>
       <button @click="emit('spawnSkirmish')">演武</button>
       <button v-if="!overworld" @click="emit('gatherUnits')">聚拢</button>
       <button v-else @click="emit('addCopper')">+1000 第纳尔</button>

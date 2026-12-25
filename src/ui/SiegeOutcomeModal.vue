@@ -48,7 +48,7 @@ function confirmChoice(): void {
 <template>
   <div v-if="modelValue" class="siege-veil" @click.self="closeModal">
     <section class="siege-scroll" role="dialog" aria-modal="true" aria-labelledby="siege-title">
-      <!-- 固定铁甲题首标示城池归属与封锁战况。 -->
+      <!-- 固定题首标示城池归属与封锁战况。 -->
       <header class="siege-header">
         <div class="siege-heading">
           <span class="siege-kicker">围城已破 · 战后处置</span>
@@ -99,36 +99,37 @@ function confirmChoice(): void {
 <style scoped>
 .siege-veil {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-  overflow: hidden; background: radial-gradient(ellipse at 50% 42%, #303039db, #101115f2 78%);
-  color: #2c271f; font-family: "Noto Serif SC", "Songti SC", serif;
+  padding: max(8px, var(--safe-area-top)) max(10px, var(--safe-area-right)) max(8px, var(--safe-area-bottom)) max(10px, var(--safe-area-left));
+  overflow: hidden; background: radial-gradient(ellipse at 50% 35%, #b7e4f545, #334d6d73); backdrop-filter: blur(3px);
+  color: #34445b; font-family: "Noto Serif SC", "Songti SC", serif;
 }
 .siege-scroll {
   display: flex; flex-direction: column; width: min(844px, 100%); height: min(390px, 100%);
-  min-height: 0; overflow: hidden; border: 2px solid #a98042;
-  background: repeating-linear-gradient(122deg, #704a1808 0 1px, transparent 1px 5px), radial-gradient(ellipse at 50% 40%, #fff5de, #e9d9b5 76%, #d5bd91);
-  box-shadow: inset 0 0 30px #8f641a35, 0 18px 62px #000b;
+  min-height: 0; overflow: hidden; border: 1px solid #e3c27a; border-radius: 20px;
+  background: linear-gradient(135deg, #fffefaf5, #fcf8f0eb 60%, #edf6faf0); backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 3px #ffffff9c, 0 18px 48px #29364840;
 }
 .siege-header {
   position: relative; display: flex; flex: 0 0 82px; align-items: center; gap: 12px;
-  padding: 8px 18px; border-bottom: 2px solid #b38a4c;
-  background: repeating-linear-gradient(104deg, #ffffff06 0 1px, transparent 1px 4px), linear-gradient(135deg, #30333a, #17191d 65%, #252327);
-  color: #f3dbab;
+  padding: 8px 18px; border-bottom: 1px solid #e3c27a;
+  background: linear-gradient(105deg, #f1f9ff, #fff8e8);
+  color: #344b65;
 }
 .siege-heading { min-width: 0; flex: 1; }
-.siege-kicker, .siege-origin, .siege-card-index { display: block; color: #cfb88c; font-size: 10px; letter-spacing: .12em; }
+.siege-kicker, .siege-origin, .siege-card-index { display: block; color: #946c2d; font-size: 10px; letter-spacing: .12em; }
 .siege-heading h2 { overflow: hidden; margin: 0; font-size: 22px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .siege-origin { margin-top: 2px; }
-.siege-seal { display: grid; width: 48px; height: 48px; place-items: center; border: 1px solid #c39b59; border-radius: 50%; color: #e8c77e; font-size: 27px; }
-.siege-close { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #b08c59; background: #211f20; color: #f2dfbb; font-size: 26px; }
+.siege-seal { display: grid; width: 48px; height: 48px; place-items: center; border: 1px solid #e3c27a; border-radius: 50%; background: #fff8e8; color: #a87422; font-size: 27px; }
+.siege-close { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #b8d5df; background: linear-gradient(#fff, #e8f5fa); color: #3f718c; font-size: 26px; }
 .siege-body { box-sizing: border-box; min-width: 0; overflow-x: auto; padding: 12px 16px; overscroll-behavior: contain; scrollbar-color: #96703e #ad8a512c; scrollbar-width: thin; }
 .siege-options { display: grid; min-width: 612px; height: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .siege-card {
   display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: 7px;
-  padding: 10px 12px; border: 1px solid #9e804f; border-top: 2px solid #dec68e; border-radius: 3px;
-  background: linear-gradient(155deg, #fff9e9c9, #e5d5b4d9); color: #31271d; text-align: left;
-  box-shadow: inset 0 0 16px #8b641a12, 0 2px 5px #38240d20; transition: transform .14s, box-shadow .14s, border-color .14s;
+  padding: 10px 12px; border: 1px solid #e1dac9; border-top: 2px solid #e3c27a; border-radius: 16px;
+  background: linear-gradient(155deg, #fffefa, #f2f6f5); color: #3d4e64; text-align: left;
+  box-shadow: inset 0 1px #fff, 0 2px 8px #657e8e14; transition: transform .14s, box-shadow .14s, border-color .14s;
 }
-.siege-card:hover, .siege-card--selected { transform: translateY(-2px); border-color: #d2a455; box-shadow: inset 0 0 0 1px #d0aa63, 0 4px 12px #38240d35; }
+.siege-card:hover, .siege-card--selected { transform: translateY(-2px); border-color: #dbab50; background: linear-gradient(#fffefa, #fff0cf); color: #3d4e64; box-shadow: inset 0 0 0 1px #eacb86, 0 4px 12px #765a2629; text-shadow: none; }
 .siege-card-top { display: flex; align-items: center; justify-content: space-between; }
 .siege-emblem { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 17px; font-weight: 800; }
 .siege-card--jade .siege-emblem, .siege-card--jade .siege-card-index { color: #35644e; }
@@ -139,10 +140,10 @@ function confirmChoice(): void {
 .siege-rule { height: 1px; background: linear-gradient(90deg, #9c763983, transparent); }
 .siege-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; color: #726047; font-size: 11px; }
 .siege-preview b { color: #36291c; font-variant-numeric: tabular-nums; }
-.siege-footer { display: flex; min-height: 58px; flex: 0 0 58px; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 16px; border-top: 1px solid #aa814b; background: #c1a16a47; }
+.siege-footer { display: flex; min-height: 58px; flex: 0 0 58px; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 16px; border-top: 1px solid #e3c27a; background: #f3f7f4d9; }
 .siege-footer-note { overflow: hidden; color: #756044; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.siege-confirm { min-width: 160px; min-height: 44px; padding: 0 18px; border: 1px solid #dfba72; background: linear-gradient(#963c2e, #60251f); color: #ffe9bc; font-size: 14px; font-weight: 800; letter-spacing: .08em; }
-.siege-confirm:disabled { opacity: .48; cursor: not-allowed; }
+.siege-confirm { min-width: 160px; min-height: 44px; padding: 0 18px; border: 1px solid #df9e3c; border-radius: 999px; background: linear-gradient(#ffcf70, #e88b28); color: #684417; font-size: 14px; font-weight: 800; letter-spacing: .08em; }
+.siege-confirm:disabled { border-color: #d3dee4; background: #eaf0f3; color: #80909d; opacity: .76; cursor: not-allowed; }
 @media (max-width: 560px) {
   .siege-header { flex-basis: 72px; padding-inline: 10px; }
   .siege-seal { width: 40px; height: 40px; }

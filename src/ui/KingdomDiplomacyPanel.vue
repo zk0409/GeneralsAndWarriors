@@ -63,7 +63,7 @@ const rankLabel = {
         <button v-if="politicalRank === 'mercenary'" class="min-h-11 px-3 text-xs" @click="emit('leaveKingdom', false)">和平解约</button>
         <template v-else-if="politicalRank === 'vassal'">
           <button class="min-h-11 px-3 text-xs" @click="emit('leaveKingdom', false)">交还封地和平脱离</button>
-          <button class="min-h-11 border-[#B8322A] px-3 text-xs text-[#ffe3dc]" @click="emit('leaveKingdom', true)">携封地叛乱独立</button>
+          <button class="min-h-11 border-[#e1aa9b] bg-[#fff0e8] px-3 text-xs text-[#a54c3f]" @click="emit('leaveKingdom', true)">携封地叛乱独立</button>
         </template>
         <button
           v-if="canFoundKingdom && politicalRank !== 'ruler'"

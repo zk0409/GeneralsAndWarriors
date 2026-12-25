@@ -81,7 +81,7 @@ function downloadExport(): void {
     >
       <header class="shrink-0">
         <h2 id="save-transfer-title">存档 JSON 转移</h2>
-        <span class="shrink-0 rounded border border-[#d9b979] px-2 py-1 text-xs text-[#ffdc96]">版本 {{ currentVersion }}</span>
+        <span class="shrink-0 rounded-full border border-[#e3c27a] bg-[#fff9e9] px-2 py-1 text-xs text-[#946319]">版本 {{ currentVersion }}</span>
         <button aria-label="关闭存档转移" @click="emit('update:modelValue', false)">×</button>
       </header>
 

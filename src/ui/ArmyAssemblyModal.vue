@@ -54,7 +54,7 @@ const cohesionPct = computed(() => {
       <header class="shrink-0">
         <div class="min-w-0">
           <h2 id="army-assembly-title">大军团集结</h2>
-          <p class="truncate text-xs text-[#f3ddb0]">{{ kingdomName }} · 影响力 {{ playerInfluence }} · 粮草 {{ playerFood }}</p>
+          <p class="truncate text-xs text-[#69798d]">{{ kingdomName }} · 影响力 {{ playerInfluence }} · 粮草 {{ playerFood }}</p>
         </div>
         <span class="hidden text-xs sm:block">诸侯会盟 · 共赴王命</span>
         <button class="min-h-11 min-w-11" aria-label="关闭军团集结" @click="emit('update:modelValue', false)">×</button>

@@ -108,7 +108,7 @@ const politicalRankLabel: Record<typeof props.politicalRank, string> = {
             <button
               v-if="!clan.isPlayer && playerInfluence >= 20"
               type="button"
-              class="mt-1 min-h-11 w-full border border-[#9c7639]/60 px-2 text-[10px] text-[#f9e9ca]"
+              class="mt-1 min-h-11 w-full border border-[#b9d1db] px-2 text-[10px] text-[#386d8c]"
               :title="`消耗 20 影响力，提升 ${clan.name} 关系 10 点`"
               @click="emit('grantFiefBonus', clan.id)"
             >赏赐影响力 (+10 关系)</button>

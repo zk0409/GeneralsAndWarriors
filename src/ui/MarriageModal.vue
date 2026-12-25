@@ -45,7 +45,7 @@ function closeModal(): void {
       <header class="shrink-0">
         <div class="min-w-0">
           <h2 id="marriage-title">贵族联姻</h2>
-          <p class="truncate text-xs text-[#f3ddb0]">家族姻亲簿 · 魅力 {{ playerCharm }} · 金库 {{ playerGold }} 第纳尔</p>
+          <p class="truncate text-xs text-[#69798d]">家族姻亲簿 · 魅力 {{ playerCharm }} · 金库 {{ playerGold }} 第纳尔</p>
         </div>
         <span class="hidden text-xs sm:block">盟誓、彩礼与家族荣誉</span>
         <button class="min-h-11 min-w-11" aria-label="关闭联姻簿" @click="closeModal">×</button>
@@ -55,7 +55,7 @@ function closeModal(): void {
       <div class="scroll-body min-h-0 flex-1 overflow-y-auto">
         <section v-if="currentSpouse" class="mx-auto grid max-w-3xl gap-3 md:grid-cols-[minmax(13rem,0.8fr)_minmax(0,1.2fr)]">
           <div class="ledger flex min-h-52 flex-col items-center justify-center border-[#c5a162] bg-gradient-to-br from-[#fff7e2] via-[#ead7ad] to-[#c6a36a] text-center">
-            <div class="grid h-24 w-24 place-items-center rounded-full border-4 border-[#b18a4a] bg-[#313338] text-4xl text-[#e8c780] shadow-[0_5px_16px_#38230c44]" aria-hidden="true">♔</div>
+            <div class="grid h-24 w-24 place-items-center rounded-full border-4 border-[#e3c27a] bg-gradient-to-br from-[#fffdf4] to-[#f7e4b5] text-4xl text-[#a87422] shadow-[0_5px_16px_#657e8e29]" aria-hidden="true">♔</div>
             <p class="mt-3 text-xs tracking-[0.2em] text-[#76522a]">王室配偶</p>
             <h3 class="mt-1 text-xl font-extrabold">{{ currentSpouse.name }}</h3>
             <p class="text-sm text-[#59462d]">{{ currentSpouse.clanName }} · {{ currentSpouse.cultureName }}</p>
@@ -87,7 +87,7 @@ function closeModal(): void {
           <div class="grid gap-3 md:grid-cols-2">
             <article v-for="candidate in candidates" :key="candidate.id" class="flex min-w-0 flex-col border border-[#96703e]/45 bg-gradient-to-br from-[#fff9e9] to-[#e8d6b1] p-3 shadow-[0_2px_8px_#5c3d1815]">
               <div class="flex items-start gap-3">
-                <div class="grid h-14 w-14 shrink-0 place-items-center border-2 border-[#b89155] bg-[#343438] text-2xl text-[#e8c780]" aria-hidden="true">✦</div>
+                <div class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 border-[#e3c27a] bg-gradient-to-br from-[#fffdf4] to-[#f7e4b5] text-2xl text-[#a87422]" aria-hidden="true">✦</div>
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-baseline justify-between gap-x-2">
                     <h4 class="text-base font-extrabold">{{ candidate.name }}</h4>

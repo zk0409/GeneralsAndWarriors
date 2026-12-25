@@ -111,45 +111,47 @@ function castVote(): void {
 <style scoped>
 .fief-veil {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow: hidden;
-  background: radial-gradient(ellipse at 50% 40%, #30313bdc, #111216f2 78%); color: #30281f;
+  padding: max(8px, var(--safe-area-top)) max(10px, var(--safe-area-right)) max(8px, var(--safe-area-bottom)) max(10px, var(--safe-area-left));
+  background: radial-gradient(ellipse at 50% 35%, #b7e4f545, #334d6d73); color: #34445b; backdrop-filter: blur(3px);
   font-family: "Noto Serif SC", "Songti SC", serif;
 }
 .fief-scroll {
   display: flex; width: min(844px, 100%); height: min(390px, 100%); min-height: 0; flex-direction: column; overflow: hidden;
-  border: 2px solid #a8834d; background: repeating-linear-gradient(122deg, #714d1a08 0 1px, transparent 1px 5px), radial-gradient(ellipse at 50% 35%, #fff6e0, #eadbbd 75%, #d1b88b);
-  box-shadow: inset 0 0 28px #8a611a35, 0 18px 62px #000b;
+  border: 1px solid #e3c27a; border-radius: 20px; background: linear-gradient(135deg, #fffefaf5, #fcf8f0eb 60%, #edf6faf0); backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 3px #ffffff9c, 0 18px 48px #29364840;
 }
-.fief-header { display: flex; min-width: 0; flex: 0 0 78px; align-items: center; gap: 12px; padding: 7px 16px; border-bottom: 2px solid #ad8851; background: linear-gradient(135deg, #30333a, #191a1e 67%, #272329); color: #f3dfb6; }
-.fief-seal { display: grid; width: 47px; height: 47px; flex: 0 0 47px; place-items: center; border: 1px solid #c7a267; color: #ebd393; font-size: 20px; box-shadow: inset 0 0 0 3px #c7a26724; }
+.fief-header { display: flex; min-width: 0; flex: 0 0 78px; align-items: center; gap: 12px; padding: 7px 16px; border-bottom: 1px solid #e3c27a; background: linear-gradient(105deg, #f1f9ff, #fff8e8); color: #344b65; }
+.fief-seal { display: grid; width: 47px; height: 47px; flex: 0 0 47px; place-items: center; border: 1px solid #e3c27a; border-radius: 14px; background: #fff8e8; color: #a87422; font-size: 20px; box-shadow: inset 0 0 0 3px #fffdf7; }
 .fief-heading { min-width: 0; flex: 1; }
-.fief-kicker { display: block; color: #d0bb91; font-size: 10px; letter-spacing: .14em; }
+.fief-kicker { display: block; color: #9a681f; font-size: 10px; letter-spacing: .14em; }
 .fief-heading h2 { overflow: hidden; margin: 1px 0; font-size: 21px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.fief-type { color: #cbbd9f; font-size: 10px; }
-.fief-influence { display: grid; min-width: 83px; grid-template-columns: auto auto; align-items: baseline; gap: 0 5px; padding: 5px 9px; border: 1px solid #b99c675c; background: #fff7dc0b; }
-.fief-influence span { color: #ddccaa; font-size: 9px; }.fief-influence b { color: #f4da93; font-size: 18px; font-variant-numeric: tabular-nums; }
-.fief-influence small { grid-column: 1 / -1; color: #b9aa8e; font-size: 8px; }
-.fief-close { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #ac8958; background: #201f20; color: #f3e0bd; font-size: 25px; }
+.fief-type { color: #66758a; font-size: 10px; }
+.fief-influence { display: grid; min-width: 83px; grid-template-columns: auto auto; align-items: baseline; gap: 0 5px; padding: 5px 9px; border: 1px solid #e4cc91; border-radius: 12px; background: #fffdf4d9; }
+.fief-influence span { color: #7e6a44; font-size: 9px; }.fief-influence b { color: #9a681f; font-size: 18px; font-variant-numeric: tabular-nums; }
+.fief-influence small { grid-column: 1 / -1; color: #788599; font-size: 8px; }
+.fief-close { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #b8d5df; background: linear-gradient(#fff, #e8f5fa); color: #3f718c; font-size: 25px; }
 .fief-body { box-sizing: border-box; min-width: 0; overflow-x: auto; padding: 10px 14px; overscroll-behavior: contain; scrollbar-color: #96703e #ad8a512c; scrollbar-width: thin; }
 .fief-candidates { display: grid; min-width: 590px; height: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.fief-candidate { display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: 5px; padding: 8px 10px; border: 1px solid #af9465; border-top: 2px solid #d0b578; background: linear-gradient(154deg, #fff9e8d9, #e7d8b9dc); color: #332a20; text-align: left; transition: border-color .12s, box-shadow .12s, transform .12s; }
-.fief-candidate:hover:not(:disabled), .fief-candidate--selected { transform: translateY(-1px); border-color: #bd9147; box-shadow: inset 0 0 0 1px #cba76185, 0 2px 7px #55350c24; }
+.fief-candidate { display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: 5px; padding: 8px 10px; border: 1px solid #e0d9c7; border-top: 2px solid #e3c27a; border-radius: 14px; background: linear-gradient(154deg, #fffefa, #f2f6f5); color: #3d4e64; text-align: left; transition: border-color .12s, box-shadow .12s, transform .12s; }
+.fief-candidate:hover:not(:disabled), .fief-candidate--selected { transform: translateY(-1px); border-color: #d7a34d; background: linear-gradient(#fffefa, #fff0cf); color: #3d4e64; box-shadow: inset 0 0 0 1px #eacb86, 0 3px 9px #765a2620; text-shadow: none; }
 .fief-candidate:disabled { cursor: default; }.fief-candidate--winner { border-color: #688655; box-shadow: inset 0 0 0 1px #6886556e; }
 .fief-candidate-top { display: flex; min-height: 17px; align-items: center; justify-content: space-between; gap: 4px; }
 .fief-rank { color: #8b744e; font-size: 9px; letter-spacing: .1em; }.fief-player, .fief-winner-mark { color: #53724c; font-size: 9px; font-weight: 700; }
 .fief-clan { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }.fief-leader { color: #75664f; font-size: 10px; }
 .fief-support-label, .fief-domain { display: flex; align-items: center; justify-content: space-between; color: #78684f; font-size: 10px; }
 .fief-support-label b { color: #795b32; font-variant-numeric: tabular-nums; }.fief-track { height: 7px; overflow: hidden; border: 1px solid #9d835460; background: #79644624; }
-.fief-track-fill { display: block; height: 100%; background: linear-gradient(90deg, #68774f, #bc9b52); box-shadow: inset 0 1px #ffffff55; transition: width .2s; }
+.fief-track { border-color: #d4dfdf; border-radius: 999px; background: #e4edef; }
+.fief-track-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #72c798, #efc56b); box-shadow: inset 0 1px #ffffff88; transition: width .2s; }
 .fief-domain { padding-top: 2px; border-top: 1px solid #a3875c39; }.fief-domain b { color: #493927; }
 .fief-supporters-title { margin-top: auto; color: #826c49; font-size: 9px; }.fief-supporters { display: -webkit-box; min-height: 29px; overflow: hidden; color: #544735; font-size: 10px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .fief-empty { display: grid; height: 100%; place-items: center; color: #806b4a; font-size: 13px; }
-.fief-footer { display: flex; min-height: 65px; flex: 0 0 65px; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 14px; border-top: 1px solid #aa814b; background: #c1a16a47; }
+.fief-footer { display: flex; min-height: 65px; flex: 0 0 65px; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 14px; border-top: 1px solid #e3c27a; background: #f3f7f4d9; }
 .fief-spending { display: flex; min-width: 0; align-items: center; gap: 6px; }.fief-spending-label { flex: 0 0 auto; margin-right: 2px; color: #756147; font-size: 10px; }
-.fief-spend { display: flex; min-width: 56px; min-height: 44px; flex-direction: column; align-items: center; justify-content: center; padding: 2px 7px; border: 1px solid #aa8856; background: linear-gradient(#44464b, #25262a); color: #eee0c3; font-size: 9px; line-height: 1.15; }
-.fief-spend b { color: #f1d58f; font-size: 12px; font-variant-numeric: tabular-nums; }.fief-spend--active { border-color: #e0bd76; background: linear-gradient(#82663c, #574329); box-shadow: inset 0 0 0 1px #f0d18d5c; }
-.fief-spend:disabled { opacity: .4; cursor: not-allowed; }.fief-final-winner { overflow: hidden; color: #426241; font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.fief-primary { min-width: 137px; min-height: 46px; padding: 0 14px; border: 1px solid #ddba77; background: linear-gradient(#963e30, #60241f); color: #ffebc2; font-size: 12px; font-weight: 800; }
-.fief-primary:disabled { opacity: .44; cursor: not-allowed; }
+.fief-spend { display: flex; min-width: 56px; min-height: 44px; flex-direction: column; align-items: center; justify-content: center; padding: 2px 7px; border: 1px solid #c2d8df; background: linear-gradient(#fff, #eaf4f7); color: #48647a; font-size: 9px; line-height: 1.15; }
+.fief-spend b { color: #90621b; font-size: 12px; font-variant-numeric: tabular-nums; }.fief-spend--active { border-color: #dca13e; background: linear-gradient(#ffe8ac, #f3bb57); color: #684817; box-shadow: inset 0 1px #fff9df, 0 3px 8px #ba8c352b; text-shadow: none; }
+.fief-spend:disabled { border-color: #d3dee4; background: #eaf0f3; color: #80909d; opacity: .76; cursor: not-allowed; }.fief-spend:disabled b { color: inherit; }.fief-final-winner { overflow: hidden; color: #426241; font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.fief-primary { min-width: 137px; min-height: 46px; padding: 0 14px; border: 1px solid #df9e3c; border-radius: 999px; background: linear-gradient(#ffcf70, #e88b28); color: #684417; font-size: 12px; font-weight: 800; }
+.fief-primary:disabled { border-color: #d3dee4; background: #eaf0f3; color: #80909d; opacity: .76; cursor: not-allowed; }
 @media (max-width: 620px) {
   .fief-header { flex-basis: 70px; gap: 7px; padding-inline: 8px; }.fief-seal { width: 38px; height: 38px; flex-basis: 38px; }
   .fief-influence { min-width: 68px; padding-inline: 5px; }.fief-body { padding-inline: 8px; }.fief-candidates { min-width: 550px; gap: 7px; }

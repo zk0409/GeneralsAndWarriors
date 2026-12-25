@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import culturesJson from '../config/cultures.json'
 import items from '../config/items.json'
 import towns from '../config/towns.json'
 import troops from '../config/troops.json'
 import quests from '../config/quests.json'
+import { assetRegistry, createFallbackPortraitUrl } from '../engine/AssetRegistry'
 import type { CharacterCreationPayload, ClanBanner, CultureId } from '../types/game'
 import type { CultureConfig, LifeBackgroundOption } from '../types/overworld'
 
@@ -16,6 +17,7 @@ const steps = ['文化', '经历', '姓名', '战旗']
 const step = ref(0)
 const stageIndex = ref(0)
 const culture = ref(cultures[0]!)
+const culturePortraitUrl = ref(createFallbackPortraitUrl(culture.value.id))
 const backgrounds = ref<LifeBackgroundOption[]>(stages.map(stage => stage.options[0]!))
 const heroName = ref('')
 const clanName = ref('')
@@ -53,6 +55,13 @@ function chooseCulture(next: CultureConfig): void {
   culture.value = next
   banner.value = { bgColor: next.primaryColor, sigilColor: next.secondaryColor, iconId: next.bannerIconId }
 }
+let portraitRequest = 0
+watch(() => culture.value.id, async (cultureId) => {
+  const request = ++portraitRequest
+  culturePortraitUrl.value = createFallbackPortraitUrl(cultureId)
+  const portraitUrl = await assetRegistry.getPortraitUrl(cultureId)
+  if (request === portraitRequest) culturePortraitUrl.value = portraitUrl
+}, { immediate: true })
 // 按实际穿戴顺序覆盖同槽装备，并计入达到初次募兵目标后自动发放的赏金。
 const preview = computed(() => {
   const base = culture.value
@@ -97,7 +106,7 @@ function nextStep(): void {
       <header class="shrink-0">
         <h2>建立家族</h2>
         <ol class="flex gap-2 text-xs sm:gap-5">
-          <li v-for="(title,i) in steps" :key="title" :aria-current="step === i ? 'step' : undefined" :class="step === i ? 'font-bold text-white' : step < i ? 'opacity-55' : ''">{{ i + 1 }} · {{ title }}</li>
+          <li v-for="(title,i) in steps" :key="title" :aria-current="step === i ? 'step' : undefined" :class="step === i ? 'origin-step-current font-bold' : step < i ? 'opacity-55' : ''">{{ i + 1 }} · {{ title }}</li>
         </ol>
         <button aria-label="取消创建" @click="emit('cancel')">×</button>
       </header>
@@ -111,12 +120,15 @@ function nextStep(): void {
                 {{ entry.name }}
               </button>
             </div>
-            <article class="ledger space-y-2 leading-relaxed">
-              <h3 class="text-lg font-bold" :style="{ color: culture.primaryColor }">{{ culture.name }} · {{ home }}</h3>
-              <p>{{ culture.description }}</p>
-              <p class="text-xs"><b>特色兵种</b>　{{ champions }}</p>
-              <div class="flex flex-wrap gap-2 text-xs font-bold text-[#76401b]">
-                <span v-for="(value, key) in culture.passives" :key="key">{{ passives[key] }}{{ Math.round((value ?? 0) * 100) }}%</span>
+            <article class="ledger culture-preview leading-relaxed">
+              <img class="origin-portrait" :src="culturePortraitUrl" :alt="`${culture.name}将领立绘`" />
+              <div class="min-w-0 space-y-2">
+                <h3 class="text-lg font-bold" :style="{ color: culture.primaryColor }">{{ culture.name }} · {{ home }}</h3>
+                <p>{{ culture.description }}</p>
+                <p class="text-xs"><b>特色兵种</b>　{{ champions }}</p>
+                <div class="flex flex-wrap gap-2 text-xs font-bold text-[#76401b]">
+                  <span v-for="(value, key) in culture.passives" :key="key">{{ passives[key] }}{{ Math.round((value ?? 0) * 100) }}%</span>
+                </div>
               </div>
             </article>
           </template>
@@ -192,6 +204,25 @@ function nextStep(): void {
 /* 纹章选择器每格保留完整触摸热区，窄屏时整列换行。 */
 .creation-grid { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); }
 .banner-step { grid-template-columns: minmax(420px,1.7fr) minmax(0,1fr); }
+.origin-step-current { color: #a36d22; text-shadow: 0 1px rgba(255,255,255,.9); }
+.culture-preview { display: flex; align-items: center; gap: 12px; }
+.origin-portrait {
+  width: clamp(64px, 10vw, 96px);
+  height: clamp(82px, 16dvh, 126px);
+  flex: none;
+  border: 1px solid #e3c27a;
+  border-radius: 14px;
+  object-fit: cover;
+  background: linear-gradient(145deg, #f4fbff, #f5e8c8);
+  box-shadow: 0 3px 8px rgba(56, 76, 91, .16);
+}
 .swatches { display: grid; grid-template-columns: 32px repeat(8,minmax(44px,1fr)); gap: 4px; align-items: center; }
 @media (max-width: 620px) { .creation-grid { grid-template-columns: 1fr; } .swatches { grid-template-columns: repeat(4,1fr); } .swatches b { grid-column: 1/-1; } }
+@media (orientation: landscape) and (max-height: 430px) {
+  .creation-grid { gap: 8px; }
+  .banner-step { grid-template-columns: minmax(400px,1.7fr) minmax(0,1fr); }
+  .origin-portrait { width: 58px; height: 76px; }
+  .culture-preview { gap: 8px; }
+  .swatches { gap: 2px; }
+}
 </style>

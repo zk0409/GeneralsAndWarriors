@@ -153,12 +153,13 @@ function promote(stack: TroopStack, target: TroopConfig): void {
   notify(success ? `晋升成功：${target.name}` : '经验或第纳尔不足，暂不能晋升')
 }
 
-watch(() => game.hero.originId, (originId) => {
-  // 存档切换出身时先更新占位图，再异步加载对应立绘。
-  portraitUrl.value = createFallbackPortraitUrl(originId)
-  void assetRegistry.getPortraitUrl(originId).then((url) => {
-    if (game.hero.originId === originId) portraitUrl.value = url
-  })
+let portraitRequest = 0
+watch(() => ({ portraitId: companion.value?.id ?? game.hero.originId, fallbackId: companion.value ? 'commander' : game.hero.originId }), async ({ portraitId, fallbackId }) => {
+  // 切换将领时先显示内置立绘，再异步替换成 public/art/portraits 下的 PNG。
+  const request = ++portraitRequest
+  portraitUrl.value = createFallbackPortraitUrl(fallbackId)
+  const url = await assetRegistry.getPortraitUrl(portraitId)
+  if (request === portraitRequest) portraitUrl.value = url
 }, { immediate: true })
 </script>
 
@@ -227,6 +228,7 @@ watch(() => game.hero.originId, (originId) => {
             <option v-for="c in game.companions" :key="c.id" :value="c.id">{{ c.name }} · {{ c.nickname }}</option>
           </select>
           <div v-if="companion" class="space-y-2 text-xs">
+            <img class="hero-portrait companion-portrait" :src="portraitUrl" :alt="`${companion.name}立绘`" />
             <h3 class="text-base font-bold">{{ companion.name }} · {{ companion.nickname }}</h3>
             <p>{{ companion.personality }} · {{ away ? '外派中，归队后可换装' : game.woundedCompanionIds.includes(companion.id) ? '负伤休养' : '在队副将' }}</p>
             <p class="text-left">{{ companion.biography }}</p>
@@ -235,7 +237,7 @@ watch(() => game.hero.originId, (originId) => {
           <template v-else>
           <!-- 立绘与家族战旗同列并排，保留装备与属性的可视空间。 -->
           <div class="flex items-center justify-center gap-3">
-            <img class="h-[min(24dvh,150px)] w-1/2 object-contain" :src="portraitUrl" :alt="`${game.hero.name}立绘`" />
+            <img class="hero-portrait h-[min(24dvh,150px)] w-1/2 object-contain" :src="portraitUrl" :alt="`${game.hero.name}立绘`" />
             <svg class="w-14" viewBox="0 0 72 90" role="img" aria-label="家族旗帜">
               <path d="M2 2H70V68L36 88 2 68Z" :fill="game.hero.banner.bgColor" stroke="#ad8042" stroke-width="3"/>
               <use :href="`#clan-${game.hero.banner.iconId}`" :fill="game.hero.banner.sigilColor" transform="translate(10 12) scale(.81)"/>
@@ -342,4 +344,11 @@ watch(() => game.hero.originId, (originId) => {
 /* 锁定后保留已选专长的朱印，未解锁选项仍可阅读。 */
 .perk:disabled { opacity: .75; }
 .perk[aria-pressed=true] { opacity: 1; filter: none; }
+.hero-portrait {
+  border: 1px solid #e3c27a;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #f4fbff, #f5e8c8);
+  box-shadow: 0 3px 9px rgba(56, 76, 91, .16);
+}
+.companion-portrait { width: min(44%, 100px); height: 92px; object-fit: cover; }
 </style>

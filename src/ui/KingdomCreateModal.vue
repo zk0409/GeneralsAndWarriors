@@ -115,7 +115,7 @@ function confirmFounding(): void {
                   @click="cultureId = culture.id"
                 >
                   <span class="block font-semibold">{{ culture.name }}</span>
-                  <span class="block text-[11px] text-[#f4dfba]">{{ culture.bonusSummary }}</span>
+                  <span class="block text-[11px] text-[#526b7d]">{{ culture.bonusSummary }}</span>
                 </button>
               </div>
             </fieldset>
@@ -135,10 +135,10 @@ function confirmFounding(): void {
                 :disabled="!selectedPolicyIds.includes(policy.id) && selectedPolicyIds.length >= 4"
                 @click="togglePolicy(policy.id)"
               >
-                <span class="grid h-5 w-5 shrink-0 place-items-center border border-[#d6b66f] text-[#ffe3a8]">{{ selectedPolicyIds.includes(policy.id) ? '✓' : '' }}</span>
+                <span class="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-[#c8af72] bg-[#fffdf4] text-[#8d621d]">{{ selectedPolicyIds.includes(policy.id) ? '✓' : '' }}</span>
                 <span class="min-w-0">
                   <span class="block font-semibold">{{ policy.name }}</span>
-                  <span class="block text-[11px] text-[#f4dfba]">{{ policy.summary }}</span>
+                  <span class="block text-[11px] text-[#526b7d]">{{ policy.summary }}</span>
                 </span>
               </button>
               <p v-if="!policies.length" class="ledger text-xs text-[#76613C]">暂无可选法案</p>

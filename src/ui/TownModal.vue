@@ -400,7 +400,7 @@ function raid(): void {
           <article v-for="person in notables" :key="person.id" class="ledger space-y-1.5 text-xs">
             <div class="flex items-center gap-2">
               <h3 class="text-sm font-bold">{{ person.name }}</h3>{{ person.occupation }}
-              <span class="rounded-sm bg-[#305748] px-2 py-0.5 text-[#fff4d4]">好感 {{ person.relation }}</span>
+              <span class="rounded-full border border-[#a9d2bc] bg-[#e6f5eb] px-2 py-0.5 text-[#35654f]">好感 {{ person.relation }}</span>
               <span v-if="!person.quest" class="ml-auto text-[#73562e]">{{ game.questCooldowns[person.id] > game.day ? `第 ${game.questCooldowns[person.id]} 日可再访` : '暂无委托' }}</span>
             </div>
             <div class="grid grid-cols-4 gap-1.5">
@@ -411,7 +411,7 @@ function raid(): void {
                 <span v-if="slot.locked">🔒 好感 ≥ {{ slot.requiredRelation }} 解锁</span>
                 <template v-else>
                   <span class="block">{{ slot.troop.tier }} 阶 · {{ slot.troop.isHorseArcher ? '骑射' : groups[slot.troop.squadType] }} · 日饷 {{ slot.troop.dailyWage }}</span>
-                  <span class="text-[#f9d694]">{{ slot.stock ? `招募 ${slot.troop.price} 第纳尔 · 余 ${slot.stock}` : '兵源已尽' }}</span>
+                  <span class="text-[#8d621d]">{{ slot.stock ? `招募 ${slot.troop.price} 第纳尔 · 余 ${slot.stock}` : '兵源已尽' }}</span>
                 </template>
               </button>
             </div>
@@ -623,7 +623,7 @@ function raid(): void {
               <article v-if="tournament && round" class="ledger space-y-2">
                 <h3 class="font-bold text-[#8d3026]">🏆 比武大会正在举行 · 冠军奖品 {{ game.getItem(tournament.prizeItemId)?.name }} + {{ tournament.prizeGold }} 第纳尔</h3>
                 <ol class="grid grid-cols-3 gap-1">
-                  <li v-for="(match,i) in tournament.rounds" :key="match.format" class="border border-[#96703e66] p-1.5" :class="i+1 === tournament.round ? 'bg-[#305748] text-[#fff6de]' : 'bg-[#fff8e380]'">
+                  <li v-for="(match,i) in tournament.rounds" :key="match.format" class="rounded-xl border border-[#d5cfba] p-1.5" :class="i+1 === tournament.round ? 'bg-[#e6f5eb] text-[#35654f]' : 'bg-[#fffdf5]'">
                     <b>{{ i < tournament.round-1 ? '✓' : `第 ${i+1} 轮` }} · {{ formats[match.format] }}</b>
                     <p v-if="match.ally">队友：{{ match.ally }}</p>
                     <p>{{ match.opponents.join('、') }}</p>
@@ -690,8 +690,8 @@ function raid(): void {
       <footer class="shrink-0">
         <span class="min-w-0 flex-1 text-xs break-all" role="status">{{ feedback || (activeTab === '铁匠铺' ? '城内等待每小时恢复 10 体力，客栈休息回满。熔炼可解锁部件。' : threateningEnemy ? '敌军正逼近据点' : `第 ${game.day} 日 · ${town.name}`) }}</span>
         <button v-if="threateningEnemy && kind !== 'village'" class="primary" @click="launchSiegeDefense">据城迎敌</button>
-        <button v-if="canStartSiege && activeTab !== '围城'" class="min-h-11 border border-[#A64234] bg-[#8D3026] px-4 font-bold text-[#FFF2DE] shadow-md" @click="launchSiegeAttack">围攻此城</button>
-        <button v-if="activeTab === '围城'" class="min-h-11 border border-[#A64234] bg-[#8D3026] px-4 font-bold text-[#FFF2DE] shadow-md" @click="launchSiegeAttack">围攻此城</button>
+        <button v-if="canStartSiege && activeTab !== '围城'" class="siege-action min-h-11 px-4 font-bold shadow-md" @click="launchSiegeAttack">围攻此城</button>
+        <button v-if="activeTab === '围城'" class="siege-action min-h-11 px-4 font-bold shadow-md" @click="launchSiegeAttack">围攻此城</button>
         <button v-else-if="kind === 'village' && isHostile && !recovery" class="primary" @click="raid">劫掠村庄</button>
         <template v-else-if="activeTab === '竞技场'">
           <button @click="train">开始演武</button>
@@ -707,5 +707,6 @@ function raid(): void {
 
 <style scoped>
 /* 封锁兵源仍保留可读的招募条件。 */
-.recruit-slot.locked { opacity: 1; filter: none; background: #e2d1af; color: #684629; text-shadow: none; box-shadow: inset 0 0 6px #67450c26; }
+.recruit-slot.locked { opacity: 1; filter: none; background: #eaf0f3; color: #708194; text-shadow: none; box-shadow: inset 0 1px #fff; }
+.siege-action { border-color: #e79a84; border-radius: 999px; background: linear-gradient(#ffb29c, #ed7769); color: #753e32; }
 </style>

@@ -219,9 +219,9 @@ function drawMinimap(): void {
     y: offsetY + (z - bounds.minZ) * scale,
   })
   context.clearRect(0, 0, width, height)
-  context.fillStyle = '#E8DFC9'
+  context.fillStyle = '#e3f2e5'
   context.fillRect(0, 0, width, height)
-  context.strokeStyle = '#9C763955'
+  context.strokeStyle = '#a4c7b66e'
   context.lineWidth = 1
   for (const chunk of data.chunks) {
     const size = world.worldConfig.chunkSize
@@ -229,7 +229,7 @@ function drawMinimap(): void {
     context.strokeRect(topLeft.x, topLeft.y, size * scale, size * scale)
   }
   const roadNodes = new Map(world.worldConfig.roadNodes.map((node) => [node.id, node]))
-  context.strokeStyle = '#B6986A'
+  context.strokeStyle = '#d7bd85'
   context.lineWidth = 2
   for (const road of data.roads) {
     const from = roadNodes.get(road.from)
@@ -361,16 +361,16 @@ onMounted(refreshSnapshot)
 onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
 </script>
 <template>
-  <div class="world-hud pointer-events-none absolute inset-0 z-10 overflow-hidden text-xs text-[#fff1db]">
+  <div class="world-hud pointer-events-none absolute inset-0 z-10 overflow-hidden text-xs text-[#42536a]">
     <!-- 资源分两行，时间与等待按钮不随数值长度换行。 -->
     <header class="gilt-bar pointer-events-auto absolute flex items-center gap-1 px-1">
       <div class="grid min-w-0 flex-1 grid-cols-2 gap-x-1 pl-1 leading-5 tabular-nums">
-        <b class="truncate text-[#f4ca7d]">{{ game.gold }} 第纳尔</b><span class="truncate" :class="{ 'text-red-300': foodDays < 1 }">粮草 {{ game.food }} · {{ foodDays.toFixed(1) }} 日</span>
+        <b class="truncate text-[#946319]">{{ game.gold }} 第纳尔</b><span class="truncate" :class="{ 'text-red-700': foodDays < 1 }">粮草 {{ game.food }} · {{ foodDays.toFixed(1) }} 日</span>
         <span class="truncate">士气 {{ game.commandMorale }}</span><span class="truncate">兵力 {{ game.totalHealthyTroops }}/{{ game.partyCapacity }} <small v-if="game.totalWoundedTroops">伤 {{ game.totalWoundedTroops }}</small></span>
       </div>
       <div class="mr-1 text-center leading-5">
         <p>第 {{ game.day }} 日 · {{ timePeriod }} {{ Math.floor(game.timeOfDay) }} 时</p>
-        <b class="text-[#f4ca7d]">{{ !timeScale ? '时间暂停' : waitingCamp ? '埋伏至 20 时' : waiting ? '等待中' : moving ? '行军中' : '静止暂停' }}</b>
+        <b class="text-[#946319]">{{ !timeScale ? '时间暂停' : waitingCamp ? '埋伏至 20 时' : waiting ? '等待中' : moving ? '行军中' : '静止暂停' }}</b>
       </div>
       <button class="px-2" :aria-pressed="waiting" @click="scene.setWaiting(!scene.isWaiting); if (scene.isWaiting && !scene.timeScale) scene.togglePause()">{{ waiting ? '停止等待' : '原地等待' }}</button>
       <button :aria-pressed="!timeScale" @click="scene.togglePause()">{{ timeScale ? '暂停' : '继续' }}</button>
@@ -391,43 +391,43 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
       @dismiss-rebellion-alert="(id) => { game.rebellionAlerts = game.rebellionAlerts.filter(alert => alert.townId !== id) }"
     />
     <section v-if="game.urgentDefenseAlerts.length" class="siege-alert pointer-events-auto absolute z-30 space-y-1" :style="{ top: `calc(var(--t) + ${politicsBannerAlertOffset}px)` }" role="alert" aria-label="紧急守城军情">
-      <article v-for="alert in game.urgentDefenseAlerts" :key="alert.id" class="flex min-h-11 items-center gap-2 border border-[#D45A45] bg-[#421E1D]/95 px-2 text-[#FFF0DB] shadow-lg">
+      <article v-for="alert in game.urgentDefenseAlerts" :key="alert.id" class="flex min-h-11 items-center gap-2 rounded-xl border border-[#e6b29f] bg-[#fff2e8]/95 px-2 text-[#a54c3f] shadow-lg">
         <span class="min-w-0 flex-1 truncate text-[10px] font-semibold">{{ alert.townName }} 遭 {{ alert.besiegerName }} 围攻！（进度 {{ Math.round(alert.progress * 100) }}% · 断粮倒计时 {{ alert.defenderFoodDays.toFixed(1) }} 天）</span>
-        <button class="min-h-11 shrink-0 border border-[#E08A67] bg-[#A53A2D] px-2 font-bold text-[#FFF5E5]" @click="emit('respondSiegeAlert', alert)">驰援解围</button>
+        <button class="siege-relief min-h-11 shrink-0 px-2 font-bold" @click="emit('respondSiegeAlert', alert)">驰援解围</button>
       </article>
     </section>
     <section class="missions gilt-bar pointer-events-auto absolute flex w-52 flex-col">
       <button class="flex w-full shrink-0 items-center justify-between px-2" :aria-expanded="!objectivesCollapsed" @click="objectivesCollapsed = !objectivesCollapsed">
-        <span class="truncate text-[#ffdc96]">任务 {{ trackedQuests.length }}/3 · {{ currentObjective.title }}</span><span>{{ objectivesCollapsed ? '＋' : '−' }}</span>
+        <span class="truncate text-[#795a22]">任务 {{ trackedQuests.length }}/3 · {{ currentObjective.title }}</span><span>{{ objectivesCollapsed ? '＋' : '−' }}</span>
       </button>
       <div v-if="!objectivesCollapsed" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1 leading-5">
         <button v-for="q in trackedQuests" :key="q.id" class="block w-full px-1.5 py-1 text-left leading-4" @click="travel(q.target.id)">
-          <span class="flex justify-between gap-1"><b class="min-w-0">{{ q.name }}</b><span class="shrink-0" :class="q.expiresDay - game.day <= 1 ? 'text-red-300' : 'text-[#ffd28a]'">余 {{ q.expiresDay - game.day }} 日</span></span>
-          <span class="my-1 block h-1 bg-white/20"><i class="block h-full bg-[#77ccab]" :style="{width: `${q.progress}%`}" /></span>
-          <span class="block text-[#ffdc96]">⌖ {{ q.hint }}</span>
+          <span class="flex justify-between gap-1"><b class="min-w-0">{{ q.name }}</b><span class="shrink-0" :class="q.expiresDay - game.day <= 1 ? 'text-red-700' : 'text-[#90651f]'">余 {{ q.expiresDay - game.day }} 日</span></span>
+          <span class="my-1 block h-1 overflow-hidden rounded-full bg-slate-200"><i class="block h-full rounded-full bg-[#64b991]" :style="{width: `${q.progress}%`}" /></span>
+          <span class="block text-[#527285]">⌖ {{ q.hint }}</span>
         </button>
         <p>{{ currentObjective.progress }}</p>
         <p v-if="activeBounty">悬赏 · {{ activeBounty.type === 'hunt' ? '清剿' : '运粮' }} {{ activeBounty.current }}/{{ activeBounty.required }}</p>
       </div>
     </section>
     <aside class="world-map gilt-bar pointer-events-auto absolute w-36">
-      <button class="flex w-full items-center justify-between px-2 text-[#ffdc96]" :aria-expanded="!mapCollapsed" @click="mapCollapsed = !mapCollapsed">大陆舆图 <span>{{ mapCollapsed ? '展开' : '收起' }}</span></button>
+      <button class="flex w-full items-center justify-between px-2 text-[#795a22]" :aria-expanded="!mapCollapsed" @click="mapCollapsed = !mapCollapsed">大陆舆图 <span>{{ mapCollapsed ? '展开' : '收起' }}</span></button>
       <canvas v-show="!mapCollapsed" ref="mapCanvas" width="288" height="176" class="block h-[88px] w-full cursor-crosshair" aria-label="点击定位战略地图" @click="centerFromMap" />
     </aside>
     <div ref="labelArea" class="label-area absolute" :style="{ top: game.urgentDefenseAlerts.length ? `calc(var(--t) + ${politicsBannerAlertOffset}px)` : undefined }" aria-hidden="true" />
     <template v-for="label in labels" :key="label.id">
       <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="pointer-events-auto absolute h-11 w-[132px] px-1 text-[11px] leading-4" :class="{ primary: label.hostile || label.kind === 'hideout' }" :style="{ left: `${label.left}px`, top: `${label.top}px` }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
         <i v-if="label.kind !== 'hideout'" class="mr-1 inline-block size-2.5 rounded-full border border-[#f6deab]" :style="{ backgroundColor: label.flag }" />{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
-        <b v-if="label.kind === 'town' && world.townStates[label.id]?.hasTournament" class="block text-[#ffd56c]">🏆 比武</b>
-        <b v-if="label.kind === 'hideout'" class="block text-[#ffd56c]">{{ night ? '夜袭' : '入夜突袭 · 20 时' }}</b>
+        <b v-if="label.kind === 'town' && world.townStates[label.id]?.hasTournament" class="block text-[#795118]">🏆 比武</b>
+        <b v-if="label.kind === 'hideout'" class="block text-[#795118]">{{ night ? '夜袭' : '入夜突袭 · 20 时' }}</b>
       </button>
-      <span v-else-if="label.kind === 'caravan'" class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px] text-[#ffda7b]" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.text }}</span>
-      <span v-else class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px]" :class="{ 'text-[#ff9f8a]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span>
+      <span v-else-if="label.kind === 'caravan'" class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px] text-[#946319]" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.text }}</span>
+      <span v-else class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px]" :class="{ 'text-[#a64c40]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span>
     </template>
     <button class="clan-entry pointer-events-auto absolute min-h-12 px-2 font-bold" @click="emit('openClan')">家族 · T{{ game.clanTier }}</button>
     <aside v-if="game.playerCaravans.length || latestReport" class="gilt-bar absolute bottom-[var(--b)] left-[calc(var(--l)+228px)] right-[calc(var(--r)+174px)] px-2 py-1 text-center text-[11px]" role="status">
-      <p class="text-[#ffda7b]">家族商队 {{ game.playerCaravans.length }} 支 · 昨日汇入 +{{ caravanProfit }} 第纳尔</p>
-      <p v-if="latestReport" class="truncate text-[#ffac8f]">{{ latestReport }}</p>
+      <p class="text-[#946319]">家族商队 {{ game.playerCaravans.length }} 支 · 昨日汇入 +{{ caravanProfit }} 第纳尔</p>
+      <p v-if="latestReport" class="truncate text-[#a45742]">{{ latestReport }}</p>
     </aside>
     <nav class="map-tools pointer-events-auto absolute grid grid-cols-2 gap-1.5">
       <button @click="scene.camera.centerOn(game.playerMapPos.x, game.playerMapPos.z)">回中主角</button>
@@ -446,7 +446,9 @@ header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 5
 .siege-alert { top: calc(var(--t) + 110px); left: 50%; width: min(400px, 48vw); transform: translateX(-50%); max-height: 100px; overflow-y: auto; }
 .missions { top: calc(var(--t) + 60px); left: var(--l); max-height: calc(100% - var(--t) - var(--b) - 118px); }
 /* 左下依次为暂停、朝政、家族，商队简报从安全区后第 228 像素开始。 */
-.clan-entry { left: calc(max(12px,var(--safe-area-left)) + 128px); bottom: var(--b); width: 90px; height: 48px; --face: linear-gradient(#416b59,#193d35); color: #ffdf9e; }
+.clan-entry { left: calc(max(12px,var(--safe-area-left)) + 128px); bottom: var(--b); width: 90px; height: 48px; border-color: #a9d2bc; background: linear-gradient(#f5fff7, #bce6cf); color: #35654f; }
+.siege-relief { border-color: #e79a84; background: linear-gradient(#ffb29c, #ed7769); color: #753e32; }
+.world-map { overflow: hidden; }
 .world-map { right: var(--r); top: var(--t); }
 .map-tools { right: var(--r); bottom: var(--b); width: 168px; }
 .label-area { inset: calc(var(--t) + 60px + var(--debug-space,0px)) var(--r) var(--b) var(--l); }

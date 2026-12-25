@@ -1265,18 +1265,18 @@ onBeforeUnmount(() => {
         ? 'bottom-[max(.75rem,var(--safe-area-bottom))]'
         : 'top-[max(.5rem,var(--safe-area-top))]'"
     >
-      <button class="pointer-events-auto grid min-h-12 min-w-12 place-items-center rounded-full border border-[#D9A441] bg-[#1F1E1C]/75 text-lg text-[#F5EFE2]" aria-label="暂停游戏" title="暂停游戏" @click="pauseGame">Ⅱ</button>
+      <button class="pointer-events-auto grid min-h-12 min-w-12 place-items-center rounded-full border border-[#e3c27a] bg-[#fffaf0]/95 text-lg text-[#52647a]" aria-label="暂停游戏" title="暂停游戏" @click="pauseGame">Ⅱ</button>
     </div>
     <button
       v-if="appState === 'OVERWORLD'"
       class="primary absolute bottom-[max(.75rem,var(--safe-area-bottom))] left-[calc(max(.75rem,var(--safe-area-left))+56px)] z-20 min-h-12 min-w-16 px-3"
       @click="openKingdomModal()"
     >朝政</button>
-    <div v-if="appState === 'BATTLE_LOADING'" class="absolute inset-0 z-30 grid place-items-center bg-[#1F1E1C]/75 text-xl font-bold tracking-[.2em] text-[#F5EFE2]">
-      正在整军布阵
+    <div v-if="appState === 'BATTLE_LOADING'" class="scene-message absolute inset-0 z-30 grid place-items-center text-xl font-bold tracking-[.2em] text-[#42536a]">
+      <div class="rounded-3xl border border-[#e3c27a] bg-[#fffaf0]/95 px-8 py-5 shadow-xl">✦ 正在整军布阵</div>
     </div>
-    <div v-if="isPortrait && appState !== 'MAIN_MENU' && appState !== 'ORIGIN_SELECT'" class="absolute inset-0 z-30 grid place-items-center bg-[#1F1E1C]/90 px-8 text-center text-[#F5EFE2]">
-      <div><div class="mb-4 text-6xl text-[#D9A441]">↻</div><h1 class="text-2xl font-bold tracking-[.2em]">请旋转至横屏游玩</h1><p class="mt-3 text-sm opacity-80">山河辽阔，请横持设备进入战场</p></div>
+    <div v-if="isPortrait && appState !== 'MAIN_MENU' && appState !== 'ORIGIN_SELECT'" class="scene-message absolute inset-0 z-30 grid place-items-center px-8 text-center text-[#42536a]">
+      <div><div class="mb-4 text-6xl text-[#b88023]">↻</div><h1 class="text-2xl font-bold tracking-[.2em]">请旋转至横屏游玩</h1><p class="mt-3 text-sm opacity-80">山河辽阔，请横持设备进入战场</p></div>
     </div>
     <PauseMenu
       v-else-if="showPause"
@@ -1290,7 +1290,7 @@ onBeforeUnmount(() => {
       @retreat="retreatFromBattle"
     />
     <Transition name="notice">
-      <div v-if="toast && !showPause && !modalOpen && !showBattleResult" role="status" class="pointer-events-none absolute bottom-[max(1.5rem,var(--safe-area-bottom))] left-1/2 z-20 max-w-[34vw] -translate-x-1/2 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/85 px-3 py-2 text-center text-xs text-[#F5EFE2] shadow-xl">{{ toast }}</div>
+      <div v-if="toast && !showPause && !modalOpen && !showBattleResult" role="status" class="pointer-events-none absolute bottom-[max(1.5rem,var(--safe-area-bottom))] left-1/2 z-20 max-w-[34vw] -translate-x-1/2 rounded-2xl border border-[#e3c27a] bg-[#fffaf0]/95 px-3 py-2 text-center text-xs text-[#42536a] shadow-xl">{{ toast }}</div>
     </Transition>
     <TownModal v-model="showTown" :town-id="townId" :arena-notice="arenaNotice" @tournament="enterTournament" @siege-attack="startSiegeCampForTown" @siege-defense="openSiegeDefenseEncounter"
       @wait="overworldScene?.setMoveSpeedScale(2); overworldScene?.setWaiting(true)"
@@ -1409,6 +1409,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.scene-message { background: radial-gradient(ellipse at 50% 35%, #f5fcffe6, #cce8f4e6); backdrop-filter: blur(10px); }
 .notice-enter-active,.notice-leave-active{transition:opacity .15s,transform .15s}
 .notice-enter-from,.notice-leave-to{opacity:0;transform:translate(-50%,6px)}
 </style>

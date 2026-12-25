@@ -45,22 +45,22 @@ const rankLabel = {
   <div class="politics-banner pointer-events-none absolute z-20 flex flex-col items-start gap-1.5 text-xs">
     <div class="flex flex-wrap items-center gap-1.5">
       <button
-        class="pointer-events-auto flex min-h-11 items-center gap-2 rounded border border-[#cba367] bg-[#171b20eF] px-3 text-left text-[#f9e9ca]"
+        class="politics-summary pointer-events-auto flex min-h-11 items-center gap-2 rounded-2xl border border-[#e3c27a] bg-[#fffaf0]/95 px-3 text-left text-[#42536a]"
         :aria-label="`${rankLabel[politicalRank]}，影响力 ${influence.toFixed(1)}，打开王国事务`"
         @click="emit('openKingdom')"
       >
-        <span class="font-bold text-[#ffdc96]">{{ kingdomName && politicalRank === 'ruler' ? kingdomName : rankLabel[politicalRank] }}</span>
+        <span class="font-bold text-[#946319]">{{ kingdomName && politicalRank === 'ruler' ? kingdomName : rankLabel[politicalRank] }}</span>
         <span class="tabular-nums">影响力 {{ influence.toFixed(1) }}</span>
         <span
           v-if="dailyTributeNet !== 0"
           class="rounded border px-1.5 py-0.5 font-bold tabular-nums"
-          :class="dailyTributeNet > 0 ? 'border-emerald-400/50 text-emerald-300' : 'border-red-400/50 text-red-300'"
+          :class="dailyTributeNet > 0 ? 'border-emerald-500/40 bg-emerald-50 text-emerald-700' : 'border-red-400/40 bg-red-50 text-red-700'"
         >日贡 {{ dailyTributeNet > 0 ? '+' : '-' }}{{ Math.round(Math.abs(dailyTributeNet)) }}</span>
       </button>
 
       <section
         v-if="activeArmy"
-        class="pointer-events-auto flex min-h-11 flex-wrap items-center gap-1.5 rounded border border-[#cba367] bg-[#171b20eF] px-2 text-[#f9e9ca]"
+        class="army-summary pointer-events-auto flex min-h-11 flex-wrap items-center gap-1.5 rounded-2xl border border-[#e3c27a] bg-[#fffaf0]/95 px-2 text-[#42536a]"
         aria-label="大军团凝聚力管理"
         :title="`已集结 ${activeArmy.daysAssembled} 天`"
       >
@@ -68,7 +68,7 @@ const rankLabel = {
           <p class="truncate tabular-nums">
             大军团 {{ activeArmy.lordCount }}将/{{ activeArmy.totalTroops }}兵 · 凝聚力 {{ Math.round(activeArmy.cohesion) }}%
           </p>
-          <div class="mt-0.5 h-1 overflow-hidden rounded bg-black/50">
+          <div class="mt-0.5 h-1 overflow-hidden rounded bg-slate-200">
             <i
               class="block h-full transition-[width] duration-200"
               :class="activeArmy.cohesion < 25 ? 'bg-[#dc4937]' : 'bg-[#69b88a]'"
@@ -83,7 +83,7 @@ const rankLabel = {
 
     <div
       v-if="rebellionAlerts.length"
-      class="pointer-events-auto flex max-h-24 w-full flex-col overflow-y-auto rounded border border-[#e6a344] bg-[#57251eeF] text-[#fff0cb] shadow-lg"
+      class="pointer-events-auto flex max-h-24 w-full flex-col overflow-y-auto rounded-2xl border border-[#e6b29f] bg-[#fff2e8]/95 text-[#a54c3f] shadow-lg"
       role="alert"
       aria-live="assertive"
     >
@@ -108,13 +108,20 @@ const rankLabel = {
   right: calc(max(10px, var(--safe-area-right)) + 154px);
 }
 
+.politics-summary, .army-summary {
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px #fff, 0 4px 12px rgb(65 83 105 / 12%);
+}
+
+.politics-summary { background: linear-gradient(110deg, #fffdf6f2, #edf8fcf2); }
+
 .rebellion-row {
   animation: alert-glow 1.25s ease-in-out infinite alternate;
 }
 
 @keyframes alert-glow {
-  from { background-color: #8d30261a; }
-  to { background-color: #e5a12450; }
+  from { background-color: #ffe2d92b; }
+  to { background-color: #ffe5b678; }
 }
 
 @media (prefers-reduced-motion: reduce) {
