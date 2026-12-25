@@ -1,4 +1,9 @@
 import * as THREE from 'three'
+import {
+  modelRegistry,
+  type AnimatedModelInstance,
+  type ModelAnimationState,
+} from '../assets/ModelRegistry'
 import balanceData from '../config/balance.json'
 import {
   createLod0Unit,
@@ -47,11 +52,20 @@ export class LODManager {
   private readonly lod1Meshes: Record<Lod1Archetype, THREE.InstancedMesh>
   private readonly lod2Meshes: { foot: THREE.InstancedMesh; mounted: THREE.InstancedMesh }
   private readonly healthBars: LodHealthBars
+  private readonly animatedActors = new Map<number, {
+    instance: AnimatedModelInstance
+    state: ModelAnimationState
+    modelId: 'hero' | 'cavalry'
+    registryRevision: number
+  }>()
+  private readonly pendingActorLoads = new Map<number, 'hero' | 'cavalry'>()
+  private readonly unavailableActorModels = new Map<number, { modelId: 'hero' | 'cavalry'; revision: number }>()
+  private modelRegistryRevision = modelRegistry.revision
   private readonly lod1Material = getToonMaterial(0xffffff)
   private readonly lod0Material = getToonMaterial(0xffffff)
   private readonly lod0VertexColorMaterial = getToonMaterial(0xffffff, { vertexColors: true })
   private readonly outlineMaterial = new THREE.MeshBasicMaterial({
-    color: 0x1f1e1c,
+    color: 0x29364e,
     side: THREE.BackSide,
     toneMapped: false,
   })
@@ -115,11 +129,31 @@ export class LODManager {
       foot: this.createInstanceMesh(getLod2Geometry(false), this.lod1Material, capacity),
       mounted: this.createInstanceMesh(getLod2Geometry(true), this.lod1Material, capacity),
     }
+    // 外部骨骼资产只接到双方将领，保留士兵静态 InstancedMesh 的 draw-call 预算。
+    let actorBudget = 2
+    for (let index = 0; index < units.length && actorBudget > 0; index++) {
+      const unit = units[index]!
+      if (!unit.isHero) continue
+      actorBudget--
+      void this.loadAnimatedActor(index, unit, unit.mounted ? 'cavalry' : 'hero')
+    }
   }
 
   // 每帧更新可见性和低模选择；低模矩阵按配置频率刷新。
   update(camera: THREE.Camera, focus: THREE.Vector3, deltaSeconds: number): void {
     if (this.disposed) return
+    if (this.modelRegistryRevision !== modelRegistry.revision) {
+      this.modelRegistryRevision = modelRegistry.revision
+      this.unavailableActorModels.clear()
+    }
+    for (let index = 0; index < this.units.length; index++) {
+      const unit = this.units[index]!
+      if (!unit.isHero || this.animatedActors.has(index)) continue
+      const modelId = unit.mounted ? 'cavalry' : 'hero'
+      const unavailable = this.unavailableActorModels.get(index)
+      if (unavailable?.modelId === modelId || this.pendingActorLoads.has(index)) continue
+      void this.loadAnimatedActor(index, unit, modelId)
+    }
     camera.updateMatrixWorld()
     this.frustumMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.frustumMatrix)
@@ -268,6 +302,7 @@ export class LODManager {
       this.updateLod2()
       this.lod2Elapsed = 0
     }
+    this.updateAnimatedActors(deltaSeconds)
     this.lod0Instances.update(this.desiredLods, this.outlineEnabled)
     this.healthBars.update(camera)
   }
@@ -303,6 +338,16 @@ export class LODManager {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    for (const [index, actor] of this.animatedActors) {
+      actor.instance.dispose()
+      const rig = this.lod0Rigs[index]
+      if (rig) {
+        rig.root.userData.externalVisual = false
+        rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
+      }
+    }
+    this.animatedActors.clear()
+    this.pendingActorLoads.clear()
     for (const rig of this.lod0Rigs) rig.root.removeFromParent()
     this.lod0Instances.dispose()
     for (const mesh of Object.values(this.lod1Meshes)) this.disposeInstanceMesh(mesh)
@@ -310,6 +355,172 @@ export class LODManager {
     this.healthBars.dispose()
     this.outlineMaterial.dispose()
     this.lod0Pools.clear()
+    modelRegistry.clearCache()
+  }
+
+  private async loadAnimatedActor(
+    index: number,
+    unit: LodManagedUnit,
+    modelId: 'hero' | 'cavalry',
+  ): Promise<void> {
+    this.pendingActorLoads.set(index, modelId)
+    const requestRevision = modelRegistry.revision
+    const instance = await modelRegistry.loadAnimatedModel(modelId)
+    if (this.pendingActorLoads.get(index) === modelId) this.pendingActorLoads.delete(index)
+    if (requestRevision !== modelRegistry.revision) {
+      instance?.dispose()
+      return
+    }
+    if (!instance) {
+      this.unavailableActorModels.set(index, { modelId, revision: requestRevision })
+      return
+    }
+    if (this.disposed || this.units[index] !== unit
+      || (unit.mounted ? 'cavalry' : 'hero') !== modelId
+      || this.animatedActors.has(index)) {
+      instance.dispose()
+      return
+    }
+    const rig = this.lod0Rigs[index]!
+    rig.root.userData.externalVisual = true
+    rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
+    instance.root.name = `GLB ${modelId} animated actor`
+    instance.root.visible = false
+    this.scene.add(instance.root)
+    this.animatedActors.set(index, { instance, state: 'Idle', modelId, registryRevision: requestRevision })
+  }
+
+  private updateAnimatedActors(deltaSeconds: number): void {
+    for (const [index, actor] of this.animatedActors) {
+      const unit = this.units[index]!
+      const desiredModelId = unit.mounted ? 'cavalry' : 'hero'
+      const unavailable = this.unavailableActorModels.get(index)
+      const unavailableForDesiredModel = unavailable?.modelId === desiredModelId
+        && unavailable.revision === modelRegistry.revision
+      if ((actor.modelId !== desiredModelId || actor.registryRevision !== modelRegistry.revision)
+        && !unavailableForDesiredModel
+        && this.pendingActorLoads.get(index) !== desiredModelId) {
+        void this.replaceAnimatedActor(index, unit, desiredModelId)
+      }
+      const compatible = actor.modelId === desiredModelId && this.isActorCompatible(index, unit, actor)
+      this.setExternalVisual(index, compatible)
+      const visible = (this.desiredLods[index] === 0 && unit.hp > 0) || (unit.isHero && unit.hp <= 0)
+      actor.instance.root.visible = compatible && visible
+      if (!actor.instance.root.visible) continue
+      actor.instance.root.position.copy(unit.position)
+      actor.instance.root.rotation.y = unit.facing
+      actor.instance.root.updateMatrixWorld(true)
+      const state = this.animationState(unit)
+      if (state !== actor.state) {
+        actor.instance.setState(state)
+        actor.state = state
+      }
+      actor.instance.update(deltaSeconds)
+    }
+  }
+
+  private async replaceAnimatedActor(
+    index: number,
+    unit: LodManagedUnit,
+    modelId: 'hero' | 'cavalry',
+  ): Promise<void> {
+    this.pendingActorLoads.set(index, modelId)
+    const requestRevision = modelRegistry.revision
+    const instance = await modelRegistry.loadAnimatedModel(modelId)
+    if (this.pendingActorLoads.get(index) === modelId) this.pendingActorLoads.delete(index)
+    if (requestRevision !== modelRegistry.revision) {
+      instance?.dispose()
+      return
+    }
+    if (!instance) {
+      this.unavailableActorModels.set(index, { modelId, revision: requestRevision })
+      return
+    }
+    if (this.disposed || this.units[index] !== unit
+      || (unit.mounted ? 'cavalry' : 'hero') !== modelId) {
+      instance.dispose()
+      return
+    }
+    const actor = this.animatedActors.get(index)
+    if (!actor) {
+      instance.dispose()
+      return
+    }
+    const previous = actor.instance
+    instance.root.name = `GLB ${modelId} animated actor`
+    instance.root.position.copy(unit.position)
+    instance.root.rotation.y = unit.facing
+    instance.root.visible = false
+    this.scene.add(instance.root)
+    actor.instance = instance
+    actor.modelId = modelId
+    actor.state = 'Idle'
+    actor.registryRevision = requestRevision
+    previous.dispose()
+    this.unavailableActorModels.delete(index)
+  }
+
+  private isActorCompatible(
+    index: number,
+    unit: LodManagedUnit,
+    actor: { instance: AnimatedModelInstance; modelId: 'hero' | 'cavalry' },
+  ): boolean {
+    const profile = actor.instance.battleProfile
+    if (!profile || !actor.instance.hasAnimation('Idle')) return false
+    const animatedUnit = unit as LodManagedUnit & {
+      weaponSubType?: string
+      attackTime?: number
+      blocking?: boolean
+      dodgeTime?: number
+      stagger?: number
+      couchedLance?: boolean
+      velocity?: THREE.Vector3
+      speed?: number
+    }
+    const training = this.lod0Rigs[index]?.root.userData.training === true
+    if (
+      profile.mounted !== unit.mounted
+      || profile.weapon !== unit.weapon
+      || profile.weaponSubType !== animatedUnit.weaponSubType
+      || profile.hasShield !== unit.hasShield
+      || (profile.training ?? false) !== training
+    ) return false
+    if (unit.hp <= 0) return actor.instance.hasAnimation('Death')
+    if (
+      unit.flashTime && unit.flashTime > 0
+      || animatedUnit.blocking
+      || animatedUnit.couchedLance
+      || (animatedUnit.attackTime ?? 0) > 0
+      || (animatedUnit.dodgeTime ?? 0) > 0
+      || (animatedUnit.stagger ?? 0) > 0
+    ) return false
+    const speed = animatedUnit.velocity
+      ? Math.hypot(animatedUnit.velocity.x, animatedUnit.velocity.z)
+      : animatedUnit.speed ?? 0
+    return speed <= 0.55 || actor.instance.hasAnimation('Run')
+  }
+
+  private setExternalVisual(index: number, enabled: boolean): void {
+    const rig = this.lod0Rigs[index]
+    if (!rig || rig.root.userData.externalVisual === enabled) return
+    rig.root.userData.externalVisual = enabled
+    rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
+  }
+
+  private animationState(unit: LodManagedUnit): ModelAnimationState {
+    const animatedUnit = unit as LodManagedUnit & {
+      attackTime?: number
+      blocking?: boolean
+      speed?: number
+      velocity?: THREE.Vector3
+    }
+    if (unit.hp <= 0) return 'Death'
+    if (animatedUnit.blocking) return 'Block'
+    if ((animatedUnit.attackTime ?? 0) > 0) return 'Attack'
+    const speed = animatedUnit.velocity
+      ? Math.hypot(animatedUnit.velocity.x, animatedUnit.velocity.z)
+      : animatedUnit.speed ?? 0
+    return speed > 0.55 ? 'Run' : 'Idle'
   }
 
   // 初始化时预热 instanceColor，避免第一次渲染产生延迟分配。

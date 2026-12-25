@@ -11,45 +11,45 @@ export const FACTION_COLORS = {
 // 默认青绿山水配色，并为不同地貌调整草地、土地与河流色值。
 export const BIOME_PALETTES = {
   plains: {
-    grass: '#7FA67C',
-    land: '#B89A72',
-    mountain: '#3D5B6B',
+    grass: '#8FCB7C',
+    land: '#D6BE8F',
+    mountain: '#839EBA',
     snowPeak: '#E8EEF2',
-    river: '#4A90A4',
-    road: '#C9B28B',
+    river: '#73C5DF',
+    road: '#E7D4AD',
   },
   watertown: {
-    grass: '#7FA67C',
-    land: '#A99B7B',
-    mountain: '#3D5B6B',
+    grass: '#83C995',
+    land: '#D9C59A',
+    mountain: '#8BA6BA',
     snowPeak: '#E8EEF2',
-    river: '#4A90A4',
-    road: '#C9B28B',
+    river: '#6FC9E3',
+    road: '#E8D7B5',
   },
   highland: {
-    grass: '#7D9674',
-    land: '#A58C70',
-    mountain: '#3D5B6B',
+    grass: '#91C883',
+    land: '#D4B88C',
+    mountain: '#8B9EB0',
     snowPeak: '#E8EEF2',
-    river: '#4A90A4',
-    road: '#C9B28B',
+    river: '#78BED2',
+    road: '#E4D0A8',
   },
   desert: {
-    grass: '#A9A16E',
-    land: '#C9AA79',
-    mountain: '#766C5E',
+    grass: '#C5BD75',
+    land: '#E6C47D',
+    mountain: '#AD9678',
     snowPeak: '#E8EEF2',
-    river: '#4A90A4',
-    road: '#C9B28B',
+    river: '#75C2D9',
+    road: '#F0D9A2',
   },
   forest: {
-    grass: '#547B52', land: '#8A8061', mountain: '#385352', snowPeak: '#DCE5E4', river: '#417D87', road: '#A9956E',
+    grass: '#72B879', land: '#BBA77F', mountain: '#79949A', snowPeak: '#E5F0EC', river: '#64B9C5', road: '#E0CCA0',
   },
   steppe: {
-    grass: '#A5A86E', land: '#BBA071', mountain: '#6A7669', snowPeak: '#E6E9DF', river: '#618E98', road: '#CDB38A',
+    grass: '#C1C778', land: '#DCC28E', mountain: '#8F9A85', snowPeak: '#EEF0E8', river: '#75AFBC', road: '#E7D3AA',
   },
   snow: {
-    grass: '#DCE4E3', land: '#B9C4C9', mountain: '#596C80', snowPeak: '#F4F8FA', river: '#78A8BF', road: '#AAA99D',
+    grass: '#D9E9E5', land: '#C9D9E0', mountain: '#8199B5', snowPeak: '#F6FBFE', river: '#83CBE1', road: '#DDD9CE',
   },
 } as const
 
@@ -64,6 +64,13 @@ export interface ToonMaterialOptions {
   side?: THREE.Side
   vertexColors?: boolean
   map?: THREE.Texture
+  transparent?: boolean
+  opacity?: number
+  alphaTest?: number
+  depthWrite?: boolean
+  rimColor?: string | number
+  rimPower?: number
+  rimIntensity?: number
 }
 
 const toonMaterials = new Map<string, THREE.MeshToonMaterial>()
@@ -72,6 +79,7 @@ const trackedTextures = new Set<THREE.Texture>()
 const proceduralTextures = new Map<string, THREE.Texture>()
 let gradientTexture: THREE.DataTexture | null = null
 let hitFlashMaterial: THREE.MeshBasicMaterial | null = null
+let faceTexture: THREE.Texture | null = null
 
 // 统一创建可平铺的程序纹理；无 DOM 时使用白色占位，保持材质底色。
 function proceduralTexture(key: 'ground' | 'stone' | 'water'): THREE.Texture {
@@ -141,6 +149,73 @@ export function getProceduralGroundTexture(): THREE.Texture { return proceduralT
 export function getProceduralStoneWallTexture(): THREE.Texture { return proceduralTexture('stone') }
 export function getProceduralWaterTexture(): THREE.Texture { return proceduralTexture('water') }
 
+// 单张共享面部贴图让百人阵列保留清晰五官，而不为每个角色创建纹理。
+export function getUnitFaceTexture(): THREE.Texture {
+  if (faceTexture) return faceTexture
+  const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas')
+  if (!canvas) {
+    faceTexture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 0]), 1, 1, THREE.RGBAFormat)
+  } else {
+    canvas.width = 256
+    canvas.height = 192
+    const context = canvas.getContext('2d')
+    if (!context) {
+      faceTexture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 0]), 1, 1, THREE.RGBAFormat)
+    } else {
+      context.clearRect(0, 0, canvas.width, canvas.height)
+      for (const x of [78, 178]) {
+        context.fillStyle = 'rgba(231, 126, 145, 0.28)'
+        context.beginPath()
+        context.ellipse(x, 139, 18, 8, 0, 0, Math.PI * 2)
+        context.fill()
+        context.strokeStyle = '#573b4c'
+        context.lineWidth = 5
+        context.lineCap = 'round'
+        context.beginPath()
+        context.moveTo(x - 21, 78)
+        context.quadraticCurveTo(x, 62, x + 20, 78)
+        context.stroke()
+        context.fillStyle = '#fffdf7'
+        context.beginPath()
+        context.ellipse(x, 103, 16, 22, 0, 0, Math.PI * 2)
+        context.fill()
+        const iris = context.createRadialGradient(x - 3, 99, 2, x, 106, 13)
+        iris.addColorStop(0, '#79d9ee')
+        iris.addColorStop(0.55, '#4c8dd7')
+        iris.addColorStop(1, '#44528f')
+        context.fillStyle = iris
+        context.beginPath()
+        context.ellipse(x, 107, 11, 16, 0, 0, Math.PI * 2)
+        context.fill()
+        context.fillStyle = '#252c4b'
+        context.beginPath()
+        context.ellipse(x, 109, 5.6, 9.5, 0, 0, Math.PI * 2)
+        context.fill()
+        context.fillStyle = '#ffffff'
+        context.beginPath()
+        context.arc(x - 4, 100, 4.4, 0, Math.PI * 2)
+        context.arc(x + 4, 114, 2.4, 0, Math.PI * 2)
+        context.fill()
+      }
+      context.strokeStyle = '#9e5260'
+      context.lineWidth = 4
+      context.lineCap = 'round'
+      context.beginPath()
+      context.moveTo(113, 149)
+      context.quadraticCurveTo(128, 160, 143, 149)
+      context.stroke()
+      faceTexture = new THREE.CanvasTexture(canvas)
+    }
+  }
+  faceTexture.colorSpace = THREE.SRGBColorSpace
+  faceTexture.magFilter = THREE.LinearFilter
+  faceTexture.minFilter = THREE.LinearMipmapLinearFilter
+  faceTexture.generateMipmaps = true
+  faceTexture.needsUpdate = true
+  trackedTextures.add(faceTexture)
+  return faceTexture
+}
+
 // 三个灰度像素为卡通材质提供硬边三阶明暗渐变。
 function getGradientTexture(): THREE.DataTexture {
   if (gradientTexture) return gradientTexture
@@ -169,7 +244,17 @@ export function getToonMaterial(
   const side = options.side ?? THREE.FrontSide
   const vertexColors = options.vertexColors ?? false
   const map = options.map
-  const key = `${color.getHexString()}:${emissive.getHexString()}:${emissiveIntensity}:${side}:${vertexColors}:${map?.uuid ?? ''}`
+  const transparent = options.transparent ?? false
+  const opacity = options.opacity ?? 1
+  const alphaTest = options.alphaTest ?? 0
+  const depthWrite = options.depthWrite ?? true
+  const rimColor = options.rimColor === undefined ? null : new THREE.Color(options.rimColor)
+  const rimPower = options.rimPower ?? 2.4
+  const rimIntensity = options.rimIntensity ?? 0.24
+  const key = [
+    color.getHexString(), emissive.getHexString(), emissiveIntensity, side, vertexColors, map?.uuid ?? '',
+    transparent, opacity, alphaTest, depthWrite, rimColor?.getHexString() ?? '', rimPower, rimIntensity,
+  ].join(':')
   const cached = toonMaterials.get(key)
   if (cached) return cached
 
@@ -179,9 +264,25 @@ export function getToonMaterial(
     emissiveIntensity,
     side,
     vertexColors,
+    transparent,
+    opacity,
+    alphaTest,
+    depthWrite,
     ...(map ? { map } : {}),
     gradientMap: getGradientTexture(),
   })
+  if (rimColor) {
+    const rimHex = `vec3(${rimColor.r.toFixed(5)}, ${rimColor.g.toFixed(5)}, ${rimColor.b.toFixed(5)})`
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <tonemapping_fragment>',
+        `float codexRimStrength = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), ${rimPower.toFixed(4)});
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, ${rimHex}, clamp(codexRimStrength * ${rimIntensity.toFixed(4)}, 0.0, 1.0));
+        #include <tonemapping_fragment>`,
+      )
+    }
+    material.customProgramCacheKey = () => `codex-rim-${rimColor.getHexString()}-${rimPower}-${rimIntensity}`
+  }
   toonMaterials.set(key, material)
   if (map) trackedTextures.add(map)
   return material
@@ -252,4 +353,5 @@ export function disposeAll(): void {
   hitFlashMaterial = null
   gradientTexture?.dispose()
   gradientTexture = null
+  faceTexture = null
 }

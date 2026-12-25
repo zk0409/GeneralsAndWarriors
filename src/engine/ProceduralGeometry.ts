@@ -56,6 +56,26 @@ export function octahedronGeometry(radius: number): THREE.BufferGeometry {
   return cachedGeometry(`octahedron:${radius}`, () => new THREE.OctahedronGeometry(radius, 0))
 }
 
+// 平滑球与胶囊用于圆润盔甲、四肢和马匹轮廓。
+export function sphereGeometry(radius: number, widthSegments = 14, heightSegments = 10): THREE.BufferGeometry {
+  return cachedGeometry(
+    `sphere:${radius}:${widthSegments}:${heightSegments}`,
+    () => new THREE.SphereGeometry(radius, widthSegments, heightSegments),
+  )
+}
+
+export function capsuleGeometry(
+  radius: number,
+  length: number,
+  capSegments = 4,
+  radialSegments = 10,
+): THREE.BufferGeometry {
+  return cachedGeometry(
+    `capsule:${radius}:${length}:${capSegments}:${radialSegments}`,
+    () => new THREE.CapsuleGeometry(radius, length, capSegments, radialSegments),
+  )
+}
+
 // 四面体用于远景剪影。
 export function tetrahedronGeometry(radius: number): THREE.BufferGeometry {
   return cachedGeometry(`tetrahedron:${radius}`, () => new THREE.TetrahedronGeometry(radius, 0))

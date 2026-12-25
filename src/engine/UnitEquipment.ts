@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { WeaponType } from '../types/game'
 import type { Lod0UnitRig, WeaponSubType } from './UnitRigTypes'
-import { addPart, boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry, octahedronGeometry, type GeometryPart, type MeshRecord } from './ProceduralGeometry'
+import { addPart, boxGeometry, cachedGeometry, capsuleGeometry, composeGeometry, coneGeometry, cylinderGeometry, octahedronGeometry, sphereGeometry, type GeometryPart, type MeshRecord } from './ProceduralGeometry'
 
 // 换装状态只保存当前网格；visualVersion 使实例批次及时重建。
 interface UnitEquipmentState {
@@ -165,22 +165,23 @@ export function createHorse(
 ): NonNullable<Lod0UnitRig['horse']> {
   const horseRoot = new THREE.Group()
   root.add(horseRoot)
-  const coat = new THREE.Color('#735544')
-  const mane = new THREE.Color('#302A27')
-  const leather = new THREE.Color('#4B3729')
+  const coat = new THREE.Color('#B97A5A')
+  const mane = new THREE.Color('#6B5066')
+  const leather = new THREE.Color('#9B6941')
   const bodyGeometry = composeGeometry('horse:body', [
-    { geometry: cachedGeometry('horse:barrel', () => new THREE.IcosahedronGeometry(0.55, 1)), position: new THREE.Vector3(0, 1.05, -0.02), scale: new THREE.Vector3(0.64, 0.82, 1.65), color: coat },
-    { geometry: boxGeometry(0.36, 0.60, 0.34), position: new THREE.Vector3(0, 1.35, 0.55), rotation: new THREE.Euler(0.43, 0, 0), color: coat },
-    { geometry: boxGeometry(0.10, 0.57, 0.19), position: new THREE.Vector3(0, 1.48, 0.40), rotation: new THREE.Euler(0.43, 0, 0), color: mane },
-    { geometry: boxGeometry(0.43, 0.13, 0.55), position: new THREE.Vector3(0, 1.49, -0.12), color: leather },
-    { geometry: boxGeometry(0.46, 0.24, 0.12), position: new THREE.Vector3(0, 1.56, -0.36), color: leather },
-    { geometry: boxGeometry(0.49, 0.055, 0.14), position: new THREE.Vector3(0, 1.43, 0.15), color: new THREE.Color('#8F989A') },
+    { geometry: sphereGeometry(0.55, 18, 12), position: new THREE.Vector3(0, 1.05, -0.02), scale: new THREE.Vector3(0.64, 0.82, 1.65), color: coat },
+    { geometry: sphereGeometry(0.31, 16, 12), position: new THREE.Vector3(0, 1.35, 0.54), scale: new THREE.Vector3(0.72, 1.03, 0.72), color: coat },
+    { geometry: capsuleGeometry(0.075, 0.31, 4, 9), position: new THREE.Vector3(0, 1.45, 0.40), rotation: new THREE.Euler(0.43, 0, 0), color: mane },
+    { geometry: sphereGeometry(0.24, 14, 10), position: new THREE.Vector3(0, 1.47, -0.12), scale: new THREE.Vector3(1.12, 0.55, 1.38), color: leather },
+    { geometry: sphereGeometry(0.23, 14, 10), position: new THREE.Vector3(0, 1.53, -0.34), scale: new THREE.Vector3(1.12, 0.62, 0.55), color: leather },
+    { geometry: capsuleGeometry(0.045, 0.34, 3, 9), position: new THREE.Vector3(0, 1.43, 0.13), scale: new THREE.Vector3(1, 0.8, 1), color: new THREE.Color('#F0D591') },
   ])
   addPart(horseRoot, bodyGeometry, 0xffffff, meshes, outlined)
   if (barded) {
     // 马衣复用战袍几何；高阶马铠由实例色与固定鞍具形成层次。
     for (const side of [-1, 1]) {
-      const cloth = addPart(horseRoot, boxGeometry(0.24, 0.61, 0.025), bannerColor, meshes, false, new THREE.Vector3(side * 0.345, 1.05, -0.18), new THREE.Vector3(3.5, 1, 1), new THREE.Euler(0, Math.PI / 2, 0))
+      const cloth = addPart(horseRoot, capsuleGeometry(0.09, 0.37, 4, 10), bannerColor, meshes, false,
+        new THREE.Vector3(side * 0.345, 1.05, -0.18), new THREE.Vector3(1, 1.25, 0.40), new THREE.Euler(0, 0, Math.PI / 2))
       cloth.mesh.userData.noOutline = true
     }
   }
@@ -188,15 +189,20 @@ export function createHorse(
   horseHead.position.set(0, 1.69, 0.75)
   horseRoot.add(horseHead)
   addPart(horseHead, composeGeometry('horse:head', [
-    { geometry: boxGeometry(0.245, 0.30, 0.45), position: new THREE.Vector3(0, -0.035, 0.12), rotation: new THREE.Euler(0.42, 0, 0), color: coat },
-    { geometry: boxGeometry(0.255, 0.17, 0.18), position: new THREE.Vector3(0, -0.17, 0.35), color: mane },
-    { geometry: coneGeometry(0.052, 0.17, 4), position: new THREE.Vector3(-0.08, 0.20, 0.015), color: coat },
-    { geometry: coneGeometry(0.052, 0.17, 4), position: new THREE.Vector3(0.08, 0.20, 0.015), color: coat },
-    { geometry: boxGeometry(0.27, 0.045, 0.055), position: new THREE.Vector3(0, -0.16, 0.32), color: leather },
+    { geometry: sphereGeometry(0.19, 16, 12), position: new THREE.Vector3(0, -0.01, 0.12), scale: new THREE.Vector3(0.86, 1.04, 1.28), color: coat },
+    { geometry: sphereGeometry(0.115, 14, 10), position: new THREE.Vector3(0, -0.15, 0.32), scale: new THREE.Vector3(1.0, 0.8, 1.08), color: new THREE.Color('#D59473') },
+    { geometry: sphereGeometry(0.05, 10, 8), position: new THREE.Vector3(-0.065, 0.19, 0.05), scale: new THREE.Vector3(0.72, 1.85, 0.78), color: coat },
+    { geometry: sphereGeometry(0.05, 10, 8), position: new THREE.Vector3(0.065, 0.19, 0.05), scale: new THREE.Vector3(0.72, 1.85, 0.78), color: coat },
+    { geometry: sphereGeometry(0.027, 9, 7), position: new THREE.Vector3(-0.135, 0.005, 0.22), color: new THREE.Color('#4E3944') },
+    { geometry: sphereGeometry(0.027, 9, 7), position: new THREE.Vector3(0.135, 0.005, 0.22), color: new THREE.Color('#4E3944') },
+    { geometry: sphereGeometry(0.011, 8, 6), position: new THREE.Vector3(-0.149, 0.016, 0.234), color: new THREE.Color('#FFF7D9') },
+    { geometry: sphereGeometry(0.011, 8, 6), position: new THREE.Vector3(0.149, 0.016, 0.234), color: new THREE.Color('#FFF7D9') },
+    { geometry: capsuleGeometry(0.055, 0.20, 3, 9), position: new THREE.Vector3(0, 0.10, 0.21), rotation: new THREE.Euler(0.15, 0, 0), color: mane },
+    { geometry: capsuleGeometry(0.12, 0.035, 3, 10), position: new THREE.Vector3(0, -0.16, 0.32), scale: new THREE.Vector3(1.2, 0.8, 0.6), color: leather },
   ]), 0xffffff, meshes, outlined)
   const legGeometry = composeGeometry('horse:leg', [
-    { geometry: cylinderGeometry(0.072, 0.042, 0.75, 6), position: new THREE.Vector3(0, -0.37, 0), color: coat },
-    { geometry: boxGeometry(0.13, 0.12, 0.19), position: new THREE.Vector3(0, -0.77, 0.035), color: mane },
+    { geometry: capsuleGeometry(0.064, 0.36, 4, 9), position: new THREE.Vector3(0, -0.36, 0), color: coat },
+    { geometry: sphereGeometry(0.075, 10, 8), position: new THREE.Vector3(0, -0.65, 0.035), scale: new THREE.Vector3(1, 0.7, 1.25), color: mane },
   ])
   const horseLegs: THREE.Object3D[] = []
   for (const z of [-0.53, 0.48]) {

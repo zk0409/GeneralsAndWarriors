@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { FACTION_COLORS } from './ToonMaterialFactory'
-import { addPart, boxGeometry, composeGeometry, cylinderGeometry, octahedronGeometry, type GeometryPart } from './ProceduralGeometry'
+import { getToonMaterial, getUnitFaceTexture, FACTION_COLORS } from './ToonMaterialFactory'
+import { addPart, cachedGeometry, capsuleGeometry, composeGeometry, cylinderGeometry, sphereGeometry, type GeometryPart } from './ProceduralGeometry'
 import { createHorse, initializeUnitEquipment } from './UnitEquipment'
 import type { Lod0UnitRig, UnitVisualSpec } from './UnitRigTypes'
 
@@ -19,51 +19,73 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
   const meshes: THREE.Mesh[] = []
   const accent = spec.accentColor ?? FACTION_COLORS[spec.faction].primary
   const armorClass = spec.tier >= 5 ? 2 : spec.tier >= 3 ? 1 : 0
-  const steel = new THREE.Color(armorClass === 2 ? '#A5AFB7' : armorClass === 1 ? '#71818A' : '#79624C')
-  const leather = new THREE.Color('#493A2E')
-  const skin = new THREE.Color('#D8B494')
+  const steel = new THREE.Color(armorClass === 2 ? '#D9E5ED' : armorClass === 1 ? '#B7CBD7' : '#A7B8C1')
+  const leather = new THREE.Color('#785A53')
+  const skin = new THREE.Color('#F0C8A9')
   const torsoParts: GeometryPart[] = [
-    // 颈甲与裙甲覆盖关节间隙，动作时头部和双腿保持衔接。
-    { geometry: cylinderGeometry(0.075, 0.115, 0.19, 7), position: new THREE.Vector3(0, 0.46, 0), color: steel },
-    { geometry: cylinderGeometry(0.18, 0.205, 0.13, 8), position: new THREE.Vector3(0, -0.18, 0), scale: new THREE.Vector3(1, 1, 0.70), color: leather },
-    { geometry: cylinderGeometry(0.245, 0.175, 0.56, 8), position: new THREE.Vector3(0, 0.13, 0), scale: new THREE.Vector3(1, 1, 0.63), color: steel },
-    { geometry: boxGeometry(0.37, 0.07, 0.25), position: new THREE.Vector3(0, -0.11, 0), color: leather },
-    { geometry: boxGeometry(0.06, 0.065, 0.028), position: new THREE.Vector3(0, -0.11, 0.14), color: new THREE.Color('#B89B60') },
+    // 胸甲与腰封用椭球和圆柱拼成柔和轮廓，避免方肩与硬直腰线。
+    { geometry: cylinderGeometry(0.075, 0.105, 0.17, 12), position: new THREE.Vector3(0, 0.45, 0), color: steel },
+    { geometry: sphereGeometry(0.205, 16, 12), position: new THREE.Vector3(0, 0.12, 0), scale: new THREE.Vector3(1.08, 1.26, 0.74), color: steel },
+    { geometry: sphereGeometry(0.19, 16, 12), position: new THREE.Vector3(0, 0.12, 0.105), scale: new THREE.Vector3(0.84, 1.09, 0.62), color: new THREE.Color('#E6EDF1') },
+    { geometry: capsuleGeometry(0.13, 0.04, 3, 12), position: new THREE.Vector3(0, -0.20, 0), scale: new THREE.Vector3(1.4, 1, 0.78), color: leather },
+    { geometry: sphereGeometry(0.15, 12, 9), position: new THREE.Vector3(-0.25, 0.30, 0), scale: new THREE.Vector3(1.1, 0.68, 0.86), color: steel },
+    { geometry: sphereGeometry(0.15, 12, 9), position: new THREE.Vector3(0.25, 0.30, 0), scale: new THREE.Vector3(1.1, 0.68, 0.86), color: steel },
+    { geometry: sphereGeometry(0.04, 10, 8), position: new THREE.Vector3(0, -0.20, 0.16), scale: new THREE.Vector3(1, 0.92, 0.48), color: new THREE.Color('#FFE4A0') },
   ]
-  if (armorClass >= 1) {
-    // 锁甲与板甲肩部并入胸甲，进阶形制固定为三档。
-    for (const x of [-0.255, 0.255]) {
-      torsoParts.push({ geometry: octahedronGeometry(armorClass === 2 ? 0.155 : 0.125), position: new THREE.Vector3(x, 0.34, 0), scale: new THREE.Vector3(1, 0.62, 1), color: steel })
-    }
-  }
-  if (armorClass === 2) {
-    torsoParts.push({ geometry: boxGeometry(0.33, 0.30, 0.075), position: new THREE.Vector3(0, 0.18, 0.14), color: new THREE.Color('#CBD1D2') })
-  }
+  if (armorClass === 2) torsoParts.push({
+    geometry: sphereGeometry(0.13, 12, 9),
+    position: new THREE.Vector3(0, 0.16, 0.214),
+    scale: new THREE.Vector3(0.92, 1.12, 0.25),
+    color: new THREE.Color('#FFF0C3'),
+  })
   const torso = addPart(bodyPivot, mergeStaticParts(`torso:${armorClass}`, torsoParts), 0xffffff, meshes, outlineEnabled).mesh
 
-  // 白底战袍由材质和 instanceColor 染色，所有阶位使用同一几何。
-  const tabard = addPart(bodyPivot, boxGeometry(0.24, 0.61, 0.025), accent, meshes, false, new THREE.Vector3(0, 0.02, 0.18))
+  // 圆头战袍由材质和 instanceColor 染色，保留旧有阵营识别。
+  const tabard = addPart(bodyPivot, capsuleGeometry(0.105, 0.38, 4, 12), accent, meshes, false,
+    new THREE.Vector3(0, -0.015, 0.158), new THREE.Vector3(1.28, 1, 0.24))
   tabard.mesh.userData.noOutline = true
   const head = new THREE.Group()
   head.position.set(0, 0.63, 0)
   bodyPivot.add(head)
   const headParts: GeometryPart[] = [
-    { geometry: octahedronGeometry(0.158), scale: new THREE.Vector3(0.83, 1, 0.86), color: skin },
-    { geometry: cylinderGeometry(0.129, 0.14, 0.12, 8), position: new THREE.Vector3(0, 0.105, 0), color: new THREE.Color('#87939B') },
-    { geometry: boxGeometry(0.028, 0.17, 0.035), position: new THREE.Vector3(0, 0.005, 0.132), color: new THREE.Color('#B2B9BC') },
+    { geometry: sphereGeometry(0.158, 18, 14), scale: new THREE.Vector3(0.91, 1.04, 0.88), color: skin },
   ]
   if (armorClass >= 1) {
-    for (const x of [-0.115, 0.115]) {
-      headParts.push({ geometry: boxGeometry(0.035, 0.16, 0.16), position: new THREE.Vector3(x, -0.02, 0.015), color: new THREE.Color('#7B8990') })
-    }
+    headParts.push(
+      { geometry: sphereGeometry(0.155, 16, 11), position: new THREE.Vector3(0, 0.105, -0.005), scale: new THREE.Vector3(1.02, 0.64, 0.95), color: steel },
+      { geometry: capsuleGeometry(0.12, 0.035, 3, 12), position: new THREE.Vector3(0, 0.055, 0.05), scale: new THREE.Vector3(1.15, 1, 0.72), color: new THREE.Color('#FFE2A1') },
+      { geometry: sphereGeometry(0.055, 10, 8), position: new THREE.Vector3(-0.137, -0.015, 0), scale: new THREE.Vector3(0.8, 1.2, 0.82), color: steel },
+      { geometry: sphereGeometry(0.055, 10, 8), position: new THREE.Vector3(0.137, -0.015, 0), scale: new THREE.Vector3(0.8, 1.2, 0.82), color: steel },
+    )
+  } else {
+    // 低阶轻盔露出发束，球面刘海给近景角色增加清楚的发型层次。
+    const hair = spec.faction === 'enemy' ? '#5E557B' : '#644867'
+    headParts.push(
+      { geometry: sphereGeometry(0.15, 16, 11), position: new THREE.Vector3(0, 0.102, -0.018), scale: new THREE.Vector3(1.04, 0.62, 1.0), color: new THREE.Color(hair) },
+      { geometry: sphereGeometry(0.066, 12, 9), position: new THREE.Vector3(-0.085, 0.052, 0.103), scale: new THREE.Vector3(0.74, 0.72, 0.80), color: new THREE.Color(hair) },
+      { geometry: sphereGeometry(0.066, 12, 9), position: new THREE.Vector3(0.026, 0.065, 0.117), scale: new THREE.Vector3(0.74, 0.72, 0.80), color: new THREE.Color(hair) },
+    )
   }
   addPart(head, mergeStaticParts(`head:${armorClass === 0 ? 'light' : 'closed'}`, headParts), 0xffffff, meshes, outlineEnabled)
+  const faceMaterial = getToonMaterial(0xffffff, {
+    map: getUnitFaceTexture(),
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  })
+  const faceGeometry = cachedGeometry('character:anime-face', () => new THREE.PlaneGeometry(0.205, 0.154))
+  const face = new THREE.Mesh(faceGeometry, faceMaterial)
+  face.name = 'anime-face'
+  face.position.set(0, -0.036, 0.145)
+  face.userData.noOutline = true
+  head.add(face)
+  meshes.push(face)
 
   // 双臂共用中性皮革护臂与手掌几何，仅保留肩关节用于动作。
   const armGeometry = mergeStaticParts('arm', [
-    { geometry: cylinderGeometry(0.083, 0.062, 0.45, 6), position: new THREE.Vector3(0, -0.23, 0), color: leather },
-    { geometry: boxGeometry(0.125, 0.17, 0.15), position: new THREE.Vector3(0, -0.33, 0), color: new THREE.Color('#77818A') },
-    { geometry: octahedronGeometry(0.078), position: new THREE.Vector3(0, -0.51, 0), scale: new THREE.Vector3(0.85, 1.1, 0.85), color: skin },
+    { geometry: capsuleGeometry(0.074, 0.25, 4, 10), position: new THREE.Vector3(0, -0.22, 0), color: leather },
+    { geometry: sphereGeometry(0.085, 12, 9), position: new THREE.Vector3(0, -0.35, 0), scale: new THREE.Vector3(1.1, 0.72, 1.1), color: steel },
+    { geometry: sphereGeometry(0.066, 12, 9), position: new THREE.Vector3(0, -0.48, 0), color: skin },
   ])
   const leftArm = new THREE.Group()
   const rightArm = new THREE.Group()
@@ -82,9 +104,9 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
 
   // 髋部至鞋底约 0.80 米，双腿共享同一份长腿及皮靴几何。
   const legGeometry = mergeStaticParts('leg', [
-    { geometry: cylinderGeometry(0.087, 0.068, 0.62, 6), position: new THREE.Vector3(0, -0.31, 0), color: new THREE.Color('#4E5355') },
-    { geometry: boxGeometry(0.15, 0.23, 0.17), position: new THREE.Vector3(0, -0.61, 0), color: leather },
-    { geometry: boxGeometry(0.17, 0.09, 0.29), position: new THREE.Vector3(0, -0.745, 0.045), color: leather },
+    { geometry: capsuleGeometry(0.073, 0.43, 4, 10), position: new THREE.Vector3(0, -0.30, 0), color: new THREE.Color('#6B7886') },
+    { geometry: sphereGeometry(0.09, 12, 9), position: new THREE.Vector3(0, -0.59, 0), scale: new THREE.Vector3(1.1, 0.82, 1.12), color: leather },
+    { geometry: capsuleGeometry(0.085, 0.08, 3, 10), position: new THREE.Vector3(0, -0.70, 0.045), scale: new THREE.Vector3(1.15, 1, 1.55), color: leather },
   ])
   const leftLeg = new THREE.Group()
   const rightLeg = new THREE.Group()

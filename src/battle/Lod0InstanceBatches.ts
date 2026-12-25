@@ -8,11 +8,13 @@ interface Lod0InstanceSource {
   color: THREE.Color
   horsePart: boolean
   vertexColored: boolean
+  materialTinted: boolean
 }
 
 interface Lod0InstanceBatch {
   mesh: THREE.InstancedMesh
   outline: boolean
+  key: string
   sources: Lod0InstanceSource[]
 }
 
@@ -71,7 +73,7 @@ export class Lod0InstanceBatches {
         batch.mesh.setMatrixAt(count, source.mesh.matrixWorld)
         if (!batch.outline && batch.mesh.instanceColor) {
           batch.mesh.setColorAt(count, unit.flashTime && unit.flashTime > 0
-            ? (source.vertexColored ? this.hitFlash : this.white)
+            ? (source.vertexColored || source.materialTinted ? this.hitFlash : this.white)
             : source.color)
         }
         count++
@@ -94,9 +96,16 @@ export class Lod0InstanceBatches {
 
   // 所有来源按几何与描边类型分组，容量取真实部件数。
   private rebuildSources(): void {
-    const sourcesByKey = new Map<string, { geometry: THREE.BufferGeometry; outline: boolean; sources: Lod0InstanceSource[] }>()
+    const sourcesByKey = new Map<string, {
+      geometry: THREE.BufferGeometry
+      material: THREE.Material
+      outline: boolean
+      sources: Lod0InstanceSource[]
+    }>()
     for (let unitIndex = 0; unitIndex < this.rigs.length; unitIndex++) {
       const rig = this.rigs[unitIndex]!
+      // GLB 近景演员使用独立骨骼动画；跳过对应的静态程序化来源，保留其余单位合批。
+      if (rig.root.userData.externalVisual === true) continue
       for (const part of rig.meshes) {
         part.geometry.clearGroups()
         this.addSource(sourcesByKey, unitIndex, rig, part, false)
@@ -111,7 +120,7 @@ export class Lod0InstanceBatches {
     }
     for (const batch of this.batches) batch.sources.length = 0
     for (const [key, entry] of sourcesByKey) {
-      let batch = this.batches.find((item) => `${item.mesh.geometry.uuid}:${item.outline ? 1 : 0}` === key)
+      let batch = this.batches.find((item) => item.key === key)
       const partsByUnit = new Map<number, number>()
       for (const source of entry.sources) {
         partsByUnit.set(source.unitIndex, (partsByUnit.get(source.unitIndex) ?? 0) + 1)
@@ -128,7 +137,7 @@ export class Lod0InstanceBatches {
         }
         const mesh = new THREE.InstancedMesh(
           entry.geometry,
-          entry.outline ? this.outlineMaterial : entry.geometry.hasAttribute('color') ? this.lod0VertexColorMaterial : this.lod0Material,
+          entry.material,
           capacity,
         )
         mesh.name = entry.outline ? 'LOD0 outline parts' : 'LOD0 articulated parts'
@@ -143,18 +152,19 @@ export class Lod0InstanceBatches {
         this.scene.add(mesh)
         if (batch) batch.mesh = mesh
         else {
-          batch = { mesh, outline: entry.outline, sources: [] }
+          batch = { mesh, outline: entry.outline, key, sources: [] }
           this.batches.push(batch)
         }
       }
+      batch.key = key
+      batch.outline = entry.outline
       // 仅主要实体参与单光源阴影通道；细杆、马腿和描边不重复投影。
       batch.mesh.castShadow = !entry.outline && entry.sources.some((source) => source.mesh.userData.noOutline !== true)
       batch.sources.push(...entry.sources)
     }
     for (let index = this.batches.length - 1; index >= 0; index--) {
       const batch = this.batches[index]!
-      const key = `${batch.mesh.geometry.uuid}:${batch.outline ? 1 : 0}`
-      if (sourcesByKey.has(key)) continue
+      if (sourcesByKey.has(batch.key)) continue
       this.scene.remove(batch.mesh)
       batch.mesh.dispose()
       this.batches.splice(index, 1)
@@ -173,24 +183,37 @@ export class Lod0InstanceBatches {
 
   // 根据实体父链标记战马部件，以便下马时从批次中隐藏。
   private addSource(
-    map: Map<string, { geometry: THREE.BufferGeometry; outline: boolean; sources: Lod0InstanceSource[] }>,
+    map: Map<string, {
+      geometry: THREE.BufferGeometry
+      material: THREE.Material
+      outline: boolean
+      sources: Lod0InstanceSource[]
+    }>,
     unitIndex: number,
     rig: Lod0UnitRig,
     mesh: THREE.Mesh,
     outline: boolean,
   ): void {
-    const key = `${mesh.geometry.uuid}:${outline ? 1 : 0}`
+    // 贴图部件保留原 toon 材质；其余几何继续使用可染色的共享批次材质。
+    const originalMaterial = rig.originalMaterials[rig.meshes.indexOf(mesh)]
+      ?? (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material)
+    const batchMaterial = outline
+      ? this.outlineMaterial
+      : originalMaterial instanceof THREE.MeshToonMaterial && originalMaterial.map
+        ? originalMaterial
+        : mesh.geometry.hasAttribute('color') ? this.lod0VertexColorMaterial : this.lod0Material
+    const key = `${mesh.geometry.uuid}:${outline ? 1 : 0}:${batchMaterial.uuid}`
     let entry = map.get(key)
     if (!entry) {
-      entry = { geometry: mesh.geometry, outline, sources: [] }
+      entry = { geometry: mesh.geometry, material: batchMaterial, outline, sources: [] }
       map.set(key, entry)
     }
     // 批次重建可能恰逢受击闪白，必须从原材质表读取持久颜色。
-    const material = rig.originalMaterials[rig.meshes.indexOf(mesh)]
-      ?? (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material)
+    const material = originalMaterial
     const vertexColored = mesh.geometry.hasAttribute('color')
     // 顶点色保留中性细节，材质色仍通过 instanceColor 对白底战袍和盾面染色。
-    const color = 'color' in material && material.color instanceof THREE.Color
+    const materialTinted = batchMaterial === originalMaterial
+    const color = !materialTinted && 'color' in material && material.color instanceof THREE.Color
       ? material.color.clone()
       : this.white.clone()
     let parent: THREE.Object3D | null = mesh
@@ -202,6 +225,6 @@ export class Lod0InstanceBatches {
       }
       parent = parent.parent
     }
-    entry.sources.push({ unitIndex, mesh, color, horsePart, vertexColored })
+    entry.sources.push({ unitIndex, mesh, color, horsePart, vertexColored, materialTinted })
   }
 }
