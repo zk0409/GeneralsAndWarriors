@@ -63,8 +63,8 @@ export class RendererManager {
     })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.05
-    this.renderer.setClearColor(0x3a8c7d, 1)
+    this.renderer.toneMappingExposure = 1.12
+    this.renderer.setClearColor('#CBE8FA', 1)
 
     window.addEventListener('resize', this.resizeListener, { passive: true })
     window.addEventListener('orientationchange', this.orientationListener, { passive: true })
@@ -92,7 +92,7 @@ export class RendererManager {
   // 低画质完全关闭阴影，其余档位统一使用柔和边缘采样。
   setShadowQuality(quality: 'low' | 'medium' | 'high'): void {
     this.renderer.shadowMap.enabled = quality !== 'low'
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
   }
 
   start(): void {

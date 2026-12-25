@@ -92,12 +92,12 @@ export class OverworldScene {
     enemyPositions: [],
   }
   private readonly screenPoint = new THREE.Vector3()
-  private readonly lightDay = new THREE.Color('#B7E5D0')
-  private readonly lightWarm = new THREE.Color('#FFD09B')
-  private readonly lightNight = new THREE.Color('#4B6298')
-  private readonly fogDay = new THREE.Color('#8FC4AA')
-  private readonly fogWarm = new THREE.Color('#D78963')
-  private readonly fogNight = new THREE.Color('#172447')
+  private readonly lightDay = new THREE.Color('#9ED8FF')
+  private readonly lightWarm = new THREE.Color('#FFF0CE')
+  private readonly lightNight = new THREE.Color('#8D9FC8')
+  private readonly fogDay = new THREE.Color('#CBE8FA')
+  private readonly fogWarm = new THREE.Color('#F3DFC2')
+  private readonly fogNight = new THREE.Color('#34476D')
   private readonly lightResult = new THREE.Color()
   private readonly fogResult = new THREE.Color()
   private disposed = false
@@ -114,12 +114,15 @@ export class OverworldScene {
     width: number,
     height: number,
   ) {
-    this.scene.background = new THREE.Color('#8FC4AA')
-    this.scene.fog = new THREE.FogExp2('#8FC4AA', 0.0055)
+    this.scene.background = new THREE.Color('#CBE8FA')
+    this.scene.fog = new THREE.FogExp2('#CBE8FA', 0.0044)
     // 天穹、两层山脊与远处薄雾共用一批；俯视镜头下映入地图边缘的留白区。
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { haze: { value: this.scene.fog.color } },
+      uniforms: {
+        haze: { value: this.scene.fog.color },
+        time: { value: 0 },
+      },
       vertexShader: `varying vec3 direction;
         void main() {
           direction = position;
@@ -127,14 +130,28 @@ export class OverworldScene {
         }`,
       fragmentShader: `varying vec3 direction;
         uniform vec3 haze;
+        uniform float time;
         void main() {
           vec3 ray = normalize(direction);
           float azimuth = atan(ray.z, ray.x);
           float h = ray.y + 0.56;
           float peaks = 0.06 * sin(11.0 * azimuth) + 0.024 * sin(35.0 * azimuth) + 0.012 * sin(83.0 * azimuth);
-          vec3 sky = mix(haze * 1.25, haze * vec3(.38,.65,1.03), smoothstep(-.08,.32,h));
-          sky = mix(haze * vec3(.68,.76,.86), sky, smoothstep(peaks, peaks + .004, h));
-          sky = mix(haze * vec3(.45,.58,.68), sky, smoothstep(-.11-peaks, -.106-peaks, h));
+          vec3 horizon = haze * vec3(1.06, 1.02, 0.96);
+          vec3 middle = haze * vec3(0.80, 0.96, 1.10);
+          vec3 zenith = haze * vec3(0.54, 0.83, 1.18);
+          vec3 sky = mix(horizon, middle, smoothstep(-.10, .12, h));
+          sky = mix(sky, zenith, smoothstep(.10, .58, h));
+          sky = mix(haze * vec3(.82, .88, .94), sky, smoothstep(peaks, peaks + .018, h));
+          sky = mix(haze * vec3(.68, .78, .90), sky, smoothstep(-.11-peaks, -.065-peaks, h));
+          float cloudField = sin(azimuth * 7.0 + ray.y * 20.0 + time * 0.012)
+            + cos(azimuth * 12.0 - ray.y * 29.0 + time * 0.008) * 0.46
+            + sin(azimuth * 4.0 + ray.y * 12.0) * 0.30;
+          float cloudBand = smoothstep(0.52, 1.03, cloudField)
+            * smoothstep(-0.08, 0.08, h)
+            * (1.0 - smoothstep(0.36, 0.62, h));
+          float daylight = smoothstep(0.10, 0.56, dot(haze, vec3(0.299, 0.587, 0.114)));
+          vec3 cloudTint = mix(haze * 1.14, vec3(0.94, 0.97, 1.0), daylight);
+          sky = mix(sky, cloudTint, cloudBand * mix(0.08, 0.42, daylight));
           gl_FragColor = vec4(sky, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -161,8 +178,8 @@ export class OverworldScene {
         this.onEncounter?.(enemyId)
       },
     })
-    this.ambient = new THREE.HemisphereLight('#B7E5D0', '#355748', 1.7)
-    this.sun = new THREE.DirectionalLight('#FFD09B', 2.2)
+    this.ambient = new THREE.HemisphereLight('#9ED8FF', '#7EC87A', 2.0)
+    this.sun = new THREE.DirectionalLight('#FFF6E0', 2.4)
     this.sun.position.set(-80, 120, 60)
     this.sun.shadow.mapSize.set(1024, 1024)
     Object.assign(this.sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 250 })
@@ -187,6 +204,7 @@ export class OverworldScene {
     this.elapsedSeconds += dt
     this.chunkManager.updateEnvironment(this.elapsedSeconds)
     this.sky.position.copy(this.camera.camera.position)
+    this.sky.material.uniforms.time!.value = this.elapsedSeconds
     // 软阴影范围跟随镜头，仅近景建筑投影，低画质关闭投影。
     this.sun.castShadow = this.manager.renderer.shadowMap.enabled
     if (this.sun.castShadow) {

@@ -6,7 +6,7 @@ import { boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeo
 // 围挡与单位共享基础几何，但不额外创建无用描边。
 export function createPalisadeSegment(): THREE.Group {
   const root = new THREE.Group()
-  const material = getToonMaterial('#79563B')
+  const material = getToonMaterial('#A7794A')
   const postGeometry = boxGeometry(0.16, 1.35, 0.16)
   const railGeometry = boxGeometry(2.1, 0.16, 0.16)
   for (const x of [-0.95, -0.38, 0.19, 0.76, 1.0]) {
@@ -52,10 +52,10 @@ export function createMiniatureTown(
   const camp = style === 'bandit' || style === 'banditCamp'
   const village = style === 'village'
   const kind = fortress ? 'fortress' : camp ? 'camp' : village ? 'village' : 'city'
-  const stone = new THREE.Color(fortress ? '#95938C' : '#C2AD93')
-  const roof = new THREE.Color(fortress ? '#4D5962' : '#994D3E')
-  const timber = new THREE.Color('#77583E')
-  const canvas = new THREE.Color('#D6C6A2')
+  const stone = new THREE.Color(fortress ? '#E8E6DA' : '#F1E7D2')
+  const roof = new THREE.Color(fortress ? '#68C3DA' : '#E9785A')
+  const timber = new THREE.Color('#986C45')
+  const canvas = new THREE.Color('#F5D8A2')
   const parts: GeometryPart[] = []
   const flags: [number, number, number][] = []
   if (camp) {
@@ -114,9 +114,10 @@ export function createMiniatureTown(
       { geometry: boxGeometry(0.69, 0.22, 0.35), position: new THREE.Vector3(0, height + 0.10, 1.15), color: stone },
     )
     const keep = fortress ? 2.02 : 1.35
+    const dome = cachedGeometry('town:rounded-dome', () => new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2))
     parts.push(
       { geometry: boxGeometry(0.82, keep, 0.75), position: new THREE.Vector3(0, keep / 2, -0.18), color: stone },
-      { geometry: coneGeometry(0.68, 0.53, 4), position: new THREE.Vector3(0, keep + 0.24, -0.18), rotation: new THREE.Euler(0, Math.PI / 4, 0), color: roof },
+      { geometry: dome, position: new THREE.Vector3(0, keep, -0.18), scale: new THREE.Vector3(0.57, 0.50, 0.57), color: roof },
     )
     if (fortress) {
       // 四面雉堞及门楼双塔强化要塞剪影。

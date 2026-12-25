@@ -24,11 +24,11 @@ export class BattleScene {
   private readonly arena = new THREE.Group()
   private readonly hideout = new THREE.Group()
   private readonly daySky = new THREE.Group()
-  private readonly ambient = new THREE.HemisphereLight('#F5EFE2', '#355748', 2.25)
+  private readonly ambient = new THREE.HemisphereLight('#9ED8FF', '#7EC87A', 2.35)
   private readonly fireLights: THREE.PointLight[] = []
   private flagCloth?: THREE.PlaneGeometry
   private readonly siegeGroup = new THREE.Group()
-  private readonly keyLight = new THREE.DirectionalLight('#FFE0A3', 3)
+  private readonly keyLight = new THREE.DirectionalLight('#FFF6E0', 3.1)
   private readonly sceneGeometries: THREE.BufferGeometry[] = []
   private readonly sceneMaterials: THREE.Material[] = []
   private outlineEnabled: boolean
@@ -47,8 +47,8 @@ export class BattleScene {
     initialBattleConfig: BattleLaunchConfig = createSkirmish50v50Config(),
   ) {
     this.outlineEnabled = outlineEnabled
-    this.scene.background = new THREE.Color('#C3B39C')
-    this.scene.fog = new THREE.FogExp2('#C3B39C', 0.0052)
+    this.scene.background = new THREE.Color('#CBE8FA')
+    this.scene.fog = new THREE.FogExp2('#CBE8FA', 0.0045)
     this.camera = new BattleCamera(width / Math.max(1, height))
     this.buildSkyDome()
     this.scene.add(this.world, this.arena, this.hideout, this.daySky, this.ambient)
@@ -80,9 +80,9 @@ export class BattleScene {
     const skyGeometry = new THREE.SphereGeometry(230, 32, 20)
     const positions = skyGeometry.getAttribute('position')
     const colors = new Float32Array(positions.count * 3)
-    const horizon = new THREE.Color(night ? '#425C80' : '#EDC893')
-    const middle = new THREE.Color(night ? '#172949' : '#A7BAC2')
-    const zenith = new THREE.Color(night ? '#050C22' : '#354F70')
+    const horizon = new THREE.Color(night ? '#617CA8' : '#FFF1D8')
+    const middle = new THREE.Color(night ? '#263D70' : '#BCE7F8')
+    const zenith = new THREE.Color(night ? '#182650' : '#73BDF6')
     const color = new THREE.Color()
     for (let index = 0; index < positions.count; index++) {
       const elevation = THREE.MathUtils.clamp((positions.getY(index) / 230 + 0.12) / 1.12, 0, 1)
@@ -108,6 +108,42 @@ export class BattleScene {
     this.sceneGeometries.push(skyGeometry)
     this.sceneMaterials.push(skyMaterial)
 
+    if (!night) {
+      // A merged cloud cluster shares one material and one instance draw call.
+      const cloudLobe = cachedGeometry('sky:cloud-lobe', () => new THREE.SphereGeometry(1, 8, 6))
+      const cloudGeometry = composeGeometry('sky:cloud-cluster', [
+        { geometry: cloudLobe, position: new THREE.Vector3(-0.95, 0, 0), scale: new THREE.Vector3(1.1, 0.57, 0.72) },
+        { geometry: cloudLobe, position: new THREE.Vector3(0.10, 0.18, 0), scale: new THREE.Vector3(1.05, 0.68, 0.78) },
+        { geometry: cloudLobe, position: new THREE.Vector3(1.08, 0.02, 0.04), scale: new THREE.Vector3(1.0, 0.52, 0.7) },
+      ])
+      const cloudMaterial = new THREE.MeshBasicMaterial({
+        color: '#FFFDF8',
+        transparent: true,
+        opacity: 0.84,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      })
+      const cloudDeck = new THREE.InstancedMesh(cloudGeometry, cloudMaterial, 22)
+      cloudDeck.name = 'Soft drifting cloud layer'
+      cloudDeck.frustumCulled = false
+      for (let index = 0; index < cloudDeck.count; index++) {
+        const angle = index / cloudDeck.count * Math.PI * 2
+        const radius = 102 + (index % 3) * 6
+        transformDecoration.position.set(
+          Math.cos(angle) * radius,
+          24 + (index % 4) * 2.8,
+          Math.sin(angle) * radius,
+        )
+        transformDecoration.rotation.set(0, -angle, 0)
+        transformDecoration.scale.set(3.2 + (index % 5) * 0.46, 1.6 + (index % 3) * 0.22, 2.2)
+        transformDecoration.updateMatrix()
+        cloudDeck.setMatrixAt(index, transformDecoration.matrix)
+      }
+      this.daySky.add(cloudDeck)
+      this.sceneMaterials.push(cloudMaterial)
+    }
+
     const ridgeGeometry = new THREE.ConeGeometry(12, 36, 5)
     const ridge = new THREE.InstancedMesh(ridgeGeometry, getToonMaterial(0xffffff), 28)
     ridge.name = 'Distant mountain ridge'
@@ -121,7 +157,7 @@ export class BattleScene {
       transformDecoration.scale.set(0.85 + (index % 4) * 0.18, height, 0.85 + (index % 4) * 0.18)
       transformDecoration.updateMatrix()
       ridge.setMatrixAt(index, transformDecoration.matrix)
-      ridge.setColorAt(index, new THREE.Color(index % 2 ? '#526D68' : '#3D5B6B'))
+      ridge.setColorAt(index, new THREE.Color(index % 2 ? '#A4C7C8' : '#86AFC2'))
     }
     const landscape = night ? this.hideout : this.world
     landscape.add(ridge)
@@ -167,8 +203,8 @@ export class BattleScene {
     postGeometry.clearGroups()
     railGeometry.clearGroups()
     this.sceneGeometries.push(postGeometry, railGeometry)
-    const posts = new THREE.InstancedMesh(postGeometry, getToonMaterial('#79563B'), 76 * 5)
-    const rails = new THREE.InstancedMesh(railGeometry, getToonMaterial('#79563B'), 76 * 2)
+    const posts = new THREE.InstancedMesh(postGeometry, getToonMaterial('#A7794A'), 76 * 5)
+    const rails = new THREE.InstancedMesh(railGeometry, getToonMaterial('#A7794A'), 76 * 2)
     posts.frustumCulled = false
     rails.frustumCulled = false
     let postIndex = 0
@@ -203,8 +239,8 @@ export class BattleScene {
 
   private buildDecorations(): void {
     for (const [geometry, color, count, seed, minX, maxX, minZ, maxZ, scale] of [
-      [createPineTreeGeometry(), '#38675B', 112, 137, -94, 94, -94, 94, 3.6],
-      [createRockGeometry(), '#64786C', 60, 911, -94, 94, -94, 94, 3],
+      [createPineTreeGeometry(), '#5D965A', 112, 137, -94, 94, -94, 94, 3.6],
+      [createRockGeometry(), '#9AAE98', 60, 911, -94, 94, -94, 94, 3],
     ] as const) {
       const mesh = new THREE.InstancedMesh(geometry, getToonMaterial(color), count)
       mesh.frustumCulled = false
@@ -327,7 +363,7 @@ export class BattleScene {
     const sand = new THREE.InstancedMesh(sandGeo, getToonMaterial('#F3CC84', { map: getProceduralGroundTexture() }), 1)
     sand.receiveShadow = true
     sand.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -0.035, 0))
-    const sandstone = new THREE.Color('#CE975A'), trim = new THREE.Color('#F2CF92')
+    const sandstone = new THREE.Color('#E5C99B'), trim = new THREE.Color('#FFF0CC')
     // 每段台阶向外抬高，贯通拱券与两侧石柱合为一个带顶点色的模块。
     const parts: GeometryPart[] = []
     for (let row = 0; row < 6; row++) {
@@ -359,7 +395,7 @@ export class BattleScene {
       { geometry: boxGeometry(0.2, 1.45, 0.2), position: new THREE.Vector3(-2.58, 0.65, 0) },
       { geometry: boxGeometry(0.2, 1.45, 0.2), position: new THREE.Vector3(0, 0.65, 0) },
       { geometry: cylinderGeometry(0.058, 0.1, 4.6, 6), position: new THREE.Vector3(0, 11.9, 5.85) },
-    ]), getToonMaterial('#71472D'), segments)
+    ]), getToonMaterial('#A7794A'), segments)
     // 布面从旗杆向右延伸，所有实例共享一份动态顶点缓冲。
     this.flagCloth = new THREE.PlaneGeometry(3.25, 1.8, 12, 2).translate(1.625, 0, 0)
     const flags = new THREE.InstancedMesh(this.flagCloth, getToonMaterial(0xffffff, { side: THREE.DoubleSide }), segments)
@@ -408,13 +444,13 @@ export class BattleScene {
     this.arena.visible = tournament
     if (hideout && !this.hideout.children.length) this.buildHideout()
     // 每次切场恢复日夜光照，月夜使用无阴影冷光，为篝火与多武器预留批次。
-    const fogColor = hideout ? '#243956' : '#C3B39C'
+    const fogColor = hideout ? '#243956' : '#CBE8FA'
     this.scene.background = new THREE.Color(fogColor)
     this.scene.fog = new THREE.FogExp2(fogColor, hideout ? 0.024 : 0.0052)
-    this.ambient.color.set(hideout ? '#97B8EB' : '#F5EFE2')
-    this.ambient.groundColor.set(hideout ? '#30354D' : '#355748')
+    this.ambient.color.set(hideout ? '#97B8EB' : '#9ED8FF')
+    this.ambient.groundColor.set(hideout ? '#30354D' : '#7EC87A')
     this.ambient.intensity = hideout ? 1.3 : 2.25
-    this.keyLight.color.set(hideout ? '#A1C9FF' : '#FFE0A3')
+    this.keyLight.color.set(hideout ? '#A1C9FF' : '#FFF6E0')
     this.keyLight.intensity = hideout ? 1.55 : 3
     this.keyLight.castShadow = !hideout && this.quality !== 'low'
     if (tournament && !this.flagCloth) this.buildArena()
@@ -674,6 +710,7 @@ export class BattleScene {
     this.keyLight.target.position.copy(this.heroPosition)
     this.keyLight.position.set(this.heroPosition.x - 34, 65, this.heroPosition.z + 26)
     this.frameTime += dt
+    this.daySky.rotation.y = this.frameTime * 0.0012
     this.lod.update(this.camera.camera, this.camera.isOverview ? this.camera.getLookTarget() : this.heroPosition, dt)
     const lodStats = this.lod.getStats()
     this.manager.stats.lod0 = lodStats.lod0
