@@ -206,7 +206,7 @@ const engineLabel = (kind: SiegeEngineKind | null) => kind ? engineLabels[kind] 
                 <span class="fact-mark">{{ starving ? '!' : '粮' }}</span>
                 <div>
                   <span class="fact-label">{{ starving ? '粮尽告急' : '存粮倒计时' }}</span>
-                  <strong class="fact-value">{{ starving ? '已断粮' : `${Math.max(0, defenderFoodDays)} 天` }}</strong>
+                  <strong class="fact-value">{{ starving ? '已断粮' : `${Math.max(0, defenderFoodDays).toFixed(1)} 天` }}</strong>
                 </div>
               </div>
             </div>
@@ -1198,8 +1198,235 @@ const engineLabel = (kind: SiegeEngineKind | null) => kind ? engineLabels[kind] 
     padding-left: 5px;
   }
 
-  .meta-chip strong {
-    font-size: 8px;
+  .meta-label {
+    font-size: 9px;
+    letter-spacing: 0.06em;
   }
+
+  .meta-chip strong {
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 440px) {
+  .panel-header {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 4px 6px;
+    align-items: center;
+  }
+
+  .crest {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .title-block {
+    min-width: 0;
+    grid-column: 2;
+    grid-row: 1;
+    flex: none;
+  }
+
+  .header-meta {
+    width: 100%;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 0.8fr);
+    margin-left: 0;
+  }
+
+  .meta-chip {
+    padding-left: 4px;
+  }
+}
+
+/* 象牙奶油玻璃与浅金描边让围城数据在亮色战场中保持清楚。 */
+.siege-overlay {
+  color: #34445b;
+  background: rgb(65 80 101 / 32%);
+  backdrop-filter: blur(3px);
+}
+
+.panel-frame {
+  --iron: #f8f6ef;
+  --iron-raised: #fffefa;
+  --iron-soft: #eef3f6;
+  --gilt: #a87422;
+  --gilt-bright: #8e5b13;
+  --muted: #66758a;
+  --danger: #b84f45;
+  border: 1px solid #e3c27a;
+  border-radius: 22px;
+  outline-color: rgb(227 194 122 / 52%);
+  background:
+    radial-gradient(ellipse at 50% -30%, rgb(255 255 255 / 96%), transparent 64%),
+    linear-gradient(135deg, #fffefa 0%, #f7f4ec 52%, #edf5f8 100%);
+  box-shadow: 0 18px 54px rgb(41 54 72 / 25%), inset 0 1px 0 #fff;
+}
+
+.panel-header { border-bottom-color: rgb(191 134 48 / 42%); }
+
+.crest {
+  border-color: #e3c27a;
+  border-radius: 12px;
+  color: #a87422;
+  background: linear-gradient(145deg, #fffefa, #f4e8c8);
+  box-shadow: inset 0 0 0 2px #fff8, 0 3px 9px rgb(88 75 44 / 12%);
+}
+
+.eyebrow,
+.meta-label,
+.section-code { color: #79869a; }
+.eyebrow { color: #9a681f; }
+.title-block h2 { color: #34445b; }
+.meta-chip { border-left-color: rgb(191 134 48 / 32%); }
+.meta-chip strong { color: #42536a; }
+.rate-chip strong { color: #946319; }
+
+.column {
+  border-color: #dfd9c9;
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgb(255 255 255 / 92%), rgb(244 247 246 / 96%));
+}
+
+.column-heading {
+  border-bottom-color: #e6ddca;
+  border-radius: 14px 14px 0 0;
+  color: #43546b;
+  background: linear-gradient(90deg, rgb(255 239 199 / 76%), rgb(248 251 251 / 86%) 78%);
+}
+
+.section-code { color: #8792a1; }
+.column-scroll { scrollbar-color: #d7bb7a #eef1f1; }
+
+.fact-card {
+  border-color: #e1dac9;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #fffefa, #f0f5f6 78%);
+  box-shadow: 0 2px 7px rgb(65 79 100 / 7%);
+}
+
+.fact-mark {
+  border-color: #e4cc91;
+  border-radius: 9px;
+  color: #92621a;
+  background: linear-gradient(145deg, #fffaf0, #f7ebcb);
+}
+
+.fact-label,
+.wall-value,
+.heading-note { color: #718095; }
+.fact-value { color: #35465d; }
+.fact-value small { color: #728096; }
+
+.food-critical {
+  border-color: #e8b2a4;
+  background: linear-gradient(115deg, #fff3ec, #fff9f3 75%);
+}
+.food-critical .fact-mark,
+.food-critical .fact-value { border-color: #dfaa9d; color: #ae4e43; }
+
+.inner-heading { color: #52627a; }
+.wall-card {
+  border-color: #e4dfd2;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #fffefa, #f2f5f5);
+}
+.wall-card.breached { border-color: #e6b7ac; background: linear-gradient(90deg, #fff1eb, #fff8f3); }
+.wall-title strong { color: #43546b; }
+.breach-mark { border-color: #d99386; border-radius: 999px; color: #a7473d; background: #ffe4dc; }
+.meter { border: 1px solid #d6dfe1; border-radius: 999px; background: #e7edef; box-shadow: inset 0 1px 2px rgb(52 68 91 / 10%); }
+.meter i { background: linear-gradient(90deg, #78c994, #ecc766); box-shadow: 0 0 7px rgb(126 200 138 / 30%); }
+.breached .meter i { background: linear-gradient(90deg, #df796c, #ecad73); }
+
+.defender-card {
+  border-color: #e4dfd2;
+  border-radius: 9px;
+  background: #f7f8f5;
+}
+.slot-number {
+  border-color: #e2ce9c;
+  border-radius: 7px;
+  color: #93651e;
+  background: #fffaf0;
+}
+.defender-copy strong { color: #4a5a70; }
+.defender-copy span { color: #718095; }
+.danger-text { color: #ad4b40 !important; }
+
+.log-list li {
+  border-left-color: #d9ae57;
+  border-radius: 0 8px 8px 0;
+  color: #596a81;
+  background: #f4f6f5;
+}
+.log-index { color: #9b6b22; }
+.empty-log { border-radius: 8px; color: #748196; background: #f1f4f4; }
+
+.structure-card,
+.tower-card,
+.engine-card {
+  border-color: #e2ddcf;
+  border-radius: 11px;
+  background: linear-gradient(112deg, #fffefa, #f1f5f5 78%);
+}
+.structure-icon {
+  border-color: #e2ca8f;
+  border-radius: 8px;
+  color: #946319;
+  background: #fff9e9;
+}
+.structure-copy strong,
+.tower-copy strong { color: #465770; }
+.structure-copy span:not(.structure-icon),
+.tower-copy span { color: #748196; }
+.inline-progress,
+.state-stamp,
+.tower-stamp { color: #946b26; }
+
+.action-button {
+  border: 1px solid #d7c18e;
+  border-radius: 999px;
+  color: #52627a;
+  background: linear-gradient(180deg, #fffefa, #edf3f6);
+  box-shadow: inset 0 1px #fff, 0 3px 8px rgb(65 79 100 / 10%);
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.2,.8,.2,1);
+}
+.action-button:hover {
+  border-color: #d7a34d;
+  color: #805819;
+  background: linear-gradient(180deg, #fffefa, #fff0cf);
+}
+.action-button:active { transform: scale(.92); }
+.action-button:focus-visible { outline-color: #348fc1; }
+.action-button:disabled { color: #8490a0; background: #edf1f4; }
+
+.forge-button,
+.volley-button {
+  border-color: #e1b44f;
+  color: #5a421a;
+  background: linear-gradient(180deg, #ffd277, #f0a23e);
+}
+.volley-button { box-shadow: inset 0 1px #fff7d8, 0 4px 10px rgb(201 157 68 / 20%); }
+.reserve-button { border-color: #a7c6d6; color: #3d6e89; background: linear-gradient(180deg, #fff, #e8f5fa); }
+.deploy-button { border-color: #dbad5b; color: #744d16; background: linear-gradient(180deg, #ffe7a9, #efaf4b); }
+
+.control-bar { border-top-color: rgb(191 134 48 / 38%); }
+.button-symbol { color: #986516; }
+.wait-button,
+.speed-button { border-color: #c7d8df; color: #52677b; background: linear-gradient(180deg, #fff, #eaf3f6); }
+.assault-button {
+  border-color: #d99236;
+  color: #fff;
+  background: linear-gradient(180deg, #ffc95f, #e8872b);
+  box-shadow: inset 0 1px #fff8d8aa, 0 5px 14px rgb(201 126 43 / 22%);
+}
+.assault-button .button-symbol { color: #fff; }
+.lift-button { border-color: #e4b8ac; color: #9b5144; background: linear-gradient(180deg, #fff7f1, #f9e6df); }
+
+@media (max-height: 430px) {
+  .panel-frame { border-radius: 18px; }
 }
 </style>

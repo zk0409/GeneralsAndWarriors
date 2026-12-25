@@ -198,11 +198,11 @@ function drawTacticalMap(): void {
   const mapX = (worldX: number) => inset + (worldX + 80) / 160 * fieldSize
   const mapY = (worldZ: number) => inset + (worldZ + 80) / 160 * fieldSize
   context.clearRect(0, 0, size, size)
-  context.fillStyle = '#173F3A'
+  context.fillStyle = '#9edbb8'
   context.fillRect(0, 0, size, size)
-  context.fillStyle = '#6E795E'
+  context.fillStyle = '#f2dcae'
   context.fillRect(mapX(-5.5), inset, 11 / 160 * fieldSize, fieldSize)
-  context.strokeStyle = '#C6A45E'
+  context.strokeStyle = '#e3b75f'
   context.lineWidth = 1.5
   context.strokeRect(inset + 0.75, inset + 0.75, fieldSize - 1.5, fieldSize - 1.5)
 
@@ -210,7 +210,7 @@ function drawTacticalMap(): void {
     const unit = battleState.value.unitPositions[index]!
     if (unit.hp <= 0 || index === 0) continue
     context.beginPath()
-    context.fillStyle = unit.team === 'ally' ? '#C83E37' : '#2B4C7E'
+    context.fillStyle = unit.team === 'ally' ? '#e85d5d' : '#348bd0'
     context.arc(mapX(unit.x), mapY(unit.z), 1.55, 0, Math.PI * 2)
     context.fill()
   }
@@ -228,12 +228,12 @@ function drawTacticalMap(): void {
   context.lineTo(0, 1.8)
   context.lineTo(-3.2, 3.1)
   context.closePath()
-  context.fillStyle = '#E2B75F'
+  context.fillStyle = '#f0a92d'
   context.fill()
   context.restore()
 
   if (props.scene.camera.isOverview) {
-    context.fillStyle = '#E2B75F'
+    context.fillStyle = '#f0a92d'
     context.font = 'bold 9px sans-serif'
     context.fillText('俯', size - 15, 14)
   }
@@ -277,27 +277,27 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="pointer-events-none absolute inset-0 z-10 overflow-hidden select-none text-[#F5EFE2]" aria-label="战场状态界面">
+  <section class="pointer-events-none absolute inset-0 z-10 overflow-hidden select-none text-slate-700" aria-label="战场状态界面">
     <div data-joystick-zone class="pointer-events-auto absolute bottom-[var(--safe-area-bottom)] left-0 h-[78%] w-[46%] touch-none" aria-label="移动摇杆" />
     <div data-camera-zone class="pointer-events-auto absolute bottom-[var(--safe-area-bottom)] left-[46%] right-0 top-[18%] touch-none" aria-label="拖动旋转或平移视角" />
 
     <div
       v-if="joystickMode === 'fixed' || joystick.active"
-      class="pointer-events-none absolute z-10 grid h-[120px] w-[120px] place-items-center rounded-full border-2 border-[#D9A441]/75 bg-[#1F1E1C]/30 shadow-[0_0_26px_#1F1E1C55] transition-opacity"
+      class="pointer-events-none absolute z-10 grid h-[120px] w-[120px] place-items-center rounded-full border-2 border-[#D9A441]/75 bg-[#fffaf0]/55 shadow-[0_0_26px_#1F1E1C22] transition-opacity"
       :style="{ left: `${joystick.baseX - 60}px`, top: `${joystick.baseY - 60}px`, opacity: joystick.active ? 1 : 0.24 }"
     >
-      <span class="grid h-14 w-14 place-items-center rounded-full border border-[#F5EFE2]/75 bg-[#D9A441]/45 shadow-lg" :style="{ transform: `translate(${joystick.offsetX}px, ${joystick.offsetY}px)` }">
-        <span class="h-2 w-2 rounded-full bg-[#F5EFE2]" />
+      <span class="grid h-14 w-14 place-items-center rounded-full border border-white/90 bg-[#f5bf60]/75 shadow-lg" :style="{ transform: `translate(${joystick.offsetX}px, ${joystick.offsetY}px)` }">
+        <span class="h-2 w-2 rounded-full bg-white" />
       </span>
     </div>
 
     <!-- 状态栏位于暂停键右侧，底部为军令与移动摇杆留白。 -->
-    <header class="hero-status pointer-events-none absolute w-[min(192px,24vw)] rounded-sm border-l-[3px] border-[#D9A441] bg-[#1F1E1C]/72 shadow-lg">
-      <div class="flex items-baseline justify-between gap-2"><span class="text-sm font-semibold tracking-[0.18em]">先锋将领</span><span class="text-[10px] text-[#D9A441]">{{ mounted ? '马上突击' : '步战前线' }}</span></div>
-      <div class="mt-1.5 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">气血</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#C83E37] transition-[width]" :style="{ width: `${Math.max(0, hero.hp / hero.maxHp * 100)}%` }" /></div><span>{{ Math.max(0, Math.ceil(hero.hp)) }}</span></div>
-      <div class="mt-1 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">体力</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#7FA67C]" :style="{ width: `${hero.stamina}%` }" /></div><span>{{ Math.floor(hero.stamina) }}</span></div>
-      <div v-if="hero.maxShieldHp" class="mt-1 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">盾牌</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full transition-[width]" :class="hero.shieldBroken ? 'bg-[#C83E37]' : 'bg-[#7198B7]'" :style="{ width: `${hero.shieldHp / hero.maxShieldHp * 100}%` }" /></div><span>{{ hero.shieldBroken ? '破盾' : `${Math.ceil(hero.shieldHp)}/${hero.maxShieldHp}` }}</span></div>
-      <div class="mt-1 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">战意</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#D9A441] transition-[width]" :style="{ width: `${hero.rage}%` }" /></div><span class="text-[#D9A441]">{{ Math.floor(hero.rage) }}</span></div>
+    <header class="hero-status pointer-events-none absolute w-[min(192px,24vw)] rounded-2xl border-l-[3px] border-[#D9A441] bg-[#fffaf0]/95 shadow-lg">
+      <div class="flex items-baseline justify-between gap-2"><span class="text-sm font-semibold tracking-[0.18em]">先锋将领</span><span class="text-[10px] text-[#9a681f]">{{ mounted ? '马上突击' : '步战前线' }}</span></div>
+      <div class="mt-1.5 flex items-center gap-2 text-[10px] text-slate-500"><span class="w-8">气血</span><div class="h-1.5 flex-1 rounded-full bg-slate-200"><i class="block h-full rounded-full bg-[#C83E37] transition-[width]" :style="{ width: `${Math.max(0, hero.hp / hero.maxHp * 100)}%` }" /></div><span>{{ Math.max(0, Math.ceil(hero.hp)) }}</span></div>
+      <div class="mt-1 flex items-center gap-2 text-[10px] text-slate-500"><span class="w-8">体力</span><div class="h-1.5 flex-1 rounded-full bg-slate-200"><i class="block h-full rounded-full bg-[#67B783]" :style="{ width: `${hero.stamina}%` }" /></div><span>{{ Math.floor(hero.stamina) }}</span></div>
+      <div v-if="hero.maxShieldHp" class="mt-1 flex items-center gap-2 text-[10px] text-slate-500"><span class="w-8">盾牌</span><div class="h-1.5 flex-1 rounded-full bg-slate-200"><i class="block h-full rounded-full transition-[width]" :class="hero.shieldBroken ? 'bg-[#C83E37]' : 'bg-[#7198B7]'" :style="{ width: `${hero.shieldHp / hero.maxShieldHp * 100}%` }" /></div><span>{{ hero.shieldBroken ? '破盾' : `${Math.ceil(hero.shieldHp)}/${hero.maxShieldHp}` }}</span></div>
+      <div class="mt-1 flex items-center gap-2 text-[10px] text-slate-500"><span class="w-8">战意</span><div class="h-1.5 flex-1 rounded-full bg-slate-200"><i class="block h-full rounded-full bg-[#D9A441] transition-[width]" :style="{ width: `${hero.rage}%` }" /></div><span class="text-[#9a681f]">{{ Math.floor(hero.rage) }}</span></div>
     </header>
     <!-- 骑枪按钮独占小地图下方，实际命中后显示重整遮罩。 -->
     <button v-if="lanceReady && !battleState.heroDown" class="lance-control pointer-events-auto absolute z-20 overflow-hidden px-3 text-xs font-bold"
@@ -310,9 +310,9 @@ onBeforeUnmount(() => {
       <button v-for="{ slot, index } in weaponSlots" :key="index" class="weapon-slot relative flex min-w-12 flex-col items-center justify-center px-1 text-[9px]"
         :aria-pressed="hero.activeWeaponSlot === index" :disabled="!slot || (slot.weapon === 'shield' && hero.shieldBroken)" :title="slot?.name"
         @click="scene.selectWeaponSlot(index)">
-        <span class="absolute left-1 top-0 text-[8px] text-[#dfc68e]">{{ index + 1 }}</span>
+        <span class="absolute left-1 top-0 text-[8px] text-[#895f20]">{{ index + 1 }}</span>
         <span class="max-w-full truncate">{{ slot?.weapon === 'shield' && hero.shieldBroken ? '破盾' : slot?.name ?? '空槽' }}</span>
-        <span v-if="slot?.weapon === 'bow'" class="text-[#e8bd70]">{{ slot.ammo ?? 0 }}/{{ slot.maxAmmo ?? 0 }}箭</span>
+        <span v-if="slot?.weapon === 'bow'" class="text-[#895f20]">{{ slot.ammo ?? 0 }}/{{ slot.maxAmmo ?? 0 }}箭</span>
       </button>
     </div>
     <!-- 三排军令不侵入下方固定摇杆，展开后原位收起。 -->
@@ -328,25 +328,25 @@ onBeforeUnmount(() => {
     </aside>
 
     <!-- 播报在兵力条下按文档流排布，调试栏出现时整组下移。 -->
-    <div class="battle-center pointer-events-none absolute left-1/2 z-[11] w-[min(310px,39vw)] -translate-x-1/2">
+    <div class="battle-center pointer-events-none absolute left-1/2 z-[11] w-[min(310px,39vw)] -translate-x-1/2" :class="{ 'command-open': commandOpen }">
     <section class="army-comparison gilt-bar px-2 py-1" aria-label="敌我兵力与士气">
       <div class="flex items-center justify-between gap-2 text-[11px] font-semibold tabular-nums">
-        <span class="text-[#F5EFE2]">我军 {{ battleState.playerAlive }}<i v-if="battleState.playerReinforcements > 0" class="ml-1 not-italic text-[#D9A441]">+援</i></span>
-        <span class="text-[9px] tracking-[0.16em] text-[#D9A441]">{{ streakLabel || '兵力 · 士气' }}</span>
-        <span class="text-[#F5EFE2]">敌军 {{ battleState.enemyAlive }}<i v-if="battleState.enemyReinforcements > 0" class="ml-1 not-italic text-[#D9A441]">+援</i></span>
+        <span class="text-slate-700">我军 {{ battleState.playerAlive }}<i v-if="battleState.playerReinforcements > 0" class="ml-1 not-italic text-[#9a681f]">+援</i></span>
+        <span class="text-[9px] tracking-[0.16em] text-[#9a681f]">{{ streakLabel || '兵力 · 士气' }}</span>
+        <span class="text-slate-700">敌军 {{ battleState.enemyAlive }}<i v-if="battleState.enemyReinforcements > 0" class="ml-1 not-italic text-[#9a681f]">+援</i></span>
       </div>
-      <div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-[#F5EFE2]/15">
+      <div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-slate-200">
         <i class="h-full bg-[#C83E37] transition-[width]" :style="{ width: `${playerRatio}%` }" />
         <i class="h-full bg-[#2B4C7E] transition-[width]" :style="{ width: `${100 - playerRatio}%` }" />
       </div>
       <div class="mt-1.5 grid grid-cols-2 gap-3 text-[9px] tabular-nums">
-        <div class="flex items-center gap-1.5"><span class="text-[#E6B5A6]">我军士气</span><div class="h-1 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#C83E37]" :class="battleState.playerMorale < 20 ? 'morale-critical' : ''" :style="{ width: `${Math.min(100, battleState.playerMorale)}%` }" /></div><span>{{ Math.round(battleState.playerMorale) }}</span></div>
-        <div class="flex items-center gap-1.5"><span class="text-[#AFC0D9]">敌军士气</span><div class="h-1 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#2B4C7E]" :class="battleState.enemyMorale < 20 ? 'morale-critical' : ''" :style="{ width: `${battleState.enemyMorale}%` }" /></div><span>{{ Math.round(battleState.enemyMorale) }}</span></div>
+        <div class="flex items-center gap-1.5"><span class="text-[#a94d46]">我军士气</span><div class="h-1 flex-1 bg-slate-200"><i class="block h-full bg-[#C83E37]" :class="battleState.playerMorale < 20 ? 'morale-critical' : ''" :style="{ width: `${Math.min(100, battleState.playerMorale)}%` }" /></div><span>{{ Math.round(battleState.playerMorale) }}</span></div>
+        <div class="flex items-center gap-1.5"><span class="text-[#426a9c]">敌军士气</span><div class="h-1 flex-1 bg-slate-200"><i class="block h-full bg-[#2B4C7E]" :class="battleState.enemyMorale < 20 ? 'morale-critical' : ''" :style="{ width: `${battleState.enemyMorale}%` }" /></div><span>{{ Math.round(battleState.enemyMorale) }}</span></div>
       </div>
     </section>
 
-    <section v-if="siege.active" class="siege-hud pointer-events-none mt-1 border border-[#C6A45E]/75 bg-[#17191dcc] px-2 py-1 text-[9px] text-[#F5EFE2] shadow-md" aria-label="攻城状态">
-      <div class="mb-1 flex items-center justify-between gap-2 font-bold text-[#E2B75F]">
+    <section v-if="siege.active" class="siege-hud pointer-events-none mt-1 border border-[#C6A45E]/75 px-2 py-1 text-[9px] shadow-md" aria-label="攻城状态">
+      <div class="mb-1 flex items-center justify-between gap-2 font-bold text-[#a66c1d]">
         <span>{{ siege.mode === 'siege_attack' ? '攻城战' : '守城战' }}</span>
         <span>攻械 {{ siege.attackerEnginesAlive }} · 守械 {{ siege.defenderEnginesAlive }}</span>
       </div>
@@ -360,7 +360,7 @@ onBeforeUnmount(() => {
           <b class="shrink-0 tabular-nums">{{ Math.max(0, Math.ceil(gate.hp)) }}</b>
         </div>
       </div>
-      <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[#DCCDAE]">
+      <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-600">
         <span>冲车 {{ siege.ramDeployed ? `${Math.round(siege.ramProgress * 100)}% · ${Math.ceil(siege.ramHp)}/${siege.ramMaxHp}` : '未部署' }}</span>
         <span v-for="tower in siege.towers" :key="tower.side">{{ tower.side === 'left' ? '左塔' : '右塔' }} {{ tower.docked ? '就位' : `${Math.round(tower.progress * 100)}%` }}</span>
         <span>左缺口 {{ siege.breaches.left ? '已破' : '完整' }}</span>
@@ -370,36 +370,36 @@ onBeforeUnmount(() => {
 
     <div class="kill-feed mx-auto mt-1 flex max-w-[230px] flex-col gap-0.5" aria-live="polite">
       <div v-for="item in visibleFeed" :key="item.id" class="truncate border-l-2 border-[#e7be74] bg-[#17191dc2] px-2 text-center text-[11px] leading-[18px]" :style="{ opacity: Math.min(1, (item.expiresAt - Date.now()) / 500) }">
-        <span class="text-[#f2ce84]">{{ item.attackerName }}</span>　斩　{{ item.targetName }}
+        <span class="text-[#a66c1d]">{{ item.attackerName }}</span>　斩　{{ item.targetName }}
       </div>
     </div>
     </div>
     <div class="tactical-map pointer-events-auto absolute right-[max(0.75rem,var(--safe-area-right))] top-[max(0.5rem,var(--safe-area-top))]">
-      <button class="block overflow-hidden rounded-sm border border-[#C6A45E] bg-[#173F3A] shadow-[0_5px_18px_#1F1E1C66]" :aria-label="scene.camera.isOverview ? '切回3D动作视角' : '切换到2D俯视总览'" @click="toggleOverview">
+      <button class="block overflow-hidden rounded-2xl border border-[#e3c27a] bg-[#fffaf0] shadow-[0_5px_18px_#1F1E1C22]" :aria-label="scene.camera.isOverview ? '切回3D动作视角' : '切换到2D俯视总览'" @click="toggleOverview">
         <canvas ref="mapCanvas" width="108" height="108" class="block size-[clamp(78px,23dvh,108px)]" />
-        <span class="block min-h-5 border-t border-[#C6A45E]/65 px-1 text-center text-[9px] leading-5 tracking-[0.12em] text-[#E2B75F]">{{ scene.camera.isOverview ? '返回3D' : '俯视总览' }}</span>
+        <span class="block min-h-5 border-t border-[#C6A45E]/65 px-1 text-center text-[9px] leading-5 tracking-[0.12em] text-[#815819]">{{ scene.camera.isOverview ? '返回3D' : '俯视总览' }}</span>
       </button>
     </div>
 
     <div class="pointer-events-none absolute left-1/2 top-[47%] grid -translate-x-1/2 -translate-y-1/2 place-items-center">
-      <div class="relative grid h-10 w-10 place-items-center" :class="aiming && lock.visible ? 'text-[#C83E37]' : 'text-[#F5EFE2]'">
+      <div class="relative grid h-10 w-10 place-items-center" :class="aiming && lock.visible ? 'text-[#C83E37]' : 'text-slate-600'">
         <span class="absolute h-[1px] w-7 bg-current" /><span class="absolute h-7 w-[1px] bg-current" /><span class="h-1.5 w-1.5 rounded-full border border-current" />
         <!-- 准星弧标只读输入，不抢占滑动视角的触点。 -->
         <svg v-if="!aiming" class="absolute size-14 drop-shadow-md" viewBox="0 0 48 48" fill="none" stroke-width="3">
           <path v-for="(dir,i) in directions" :key="dir" d="M11 9 Q24 -1 37 9" :transform="`rotate(${i * 90} 24 24)`"
             :stroke="direction !== dir ? '#ffffff61' : heldBlock ? '#7cddff' : '#ffc856'" />
         </svg>
-        <span v-if="!aiming" class="absolute top-12 whitespace-nowrap bg-black/50 px-1 text-[10px]">{{ heldBlock ? '格挡' : '攻击' }} · {{ directionNames[direction] }}</span>
+        <span v-if="!aiming" class="absolute top-12 whitespace-nowrap rounded-md border border-[#e3c27a] bg-[#fffaf0]/95 px-1 text-[10px] text-slate-700 shadow">{{ heldBlock ? '格挡' : '攻击' }} · {{ directionNames[direction] }}</span>
       </div>
-      <span v-if="aiming" class="mt-1 text-[10px] tracking-[.2em]" :class="lock.visible ? 'text-[#C83E37]' : 'text-[#F5EFE2]'">{{ lock.visible ? '锁定目标 · 可放箭' : '拉弓瞄准' }}</span>
+      <span v-if="aiming" class="mt-1 text-[10px] tracking-[.2em]" :class="lock.visible ? 'text-[#C83E37]' : 'text-slate-600'">{{ lock.visible ? '锁定目标 · 可放箭' : '拉弓瞄准' }}</span>
     </div>
     <span v-if="aiming && lock.visible" class="pointer-events-none absolute h-[58px] w-[58px] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-[#C83E37]/85" :style="{ left: `${lock.x}px`, top: `${lock.y}px` }" />
 
     <Transition name="battle-callout">
-      <div v-if="announcement && announcementTime > 0" class="pointer-events-none absolute left-1/2 top-[60%] w-[min(32vw,320px)] -translate-x-1/2 rounded border-y border-[#D9A441]/70 bg-[#1F1E1C]/65 px-2 py-1 text-center text-xs text-[#F5EFE2]">{{ announcement }}</div>
+      <div v-if="announcement && announcementTime > 0" class="pointer-events-none absolute left-1/2 top-[60%] w-[min(32vw,320px)] -translate-x-1/2 rounded-xl border border-[#e3c27a]/70 bg-[#fffaf0]/94 px-2 py-1 text-center text-xs text-slate-700 shadow-lg">{{ announcement }}</div>
     </Transition>
 
-    <div v-for="float in floats" :key="float.id" class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-bold tabular-nums drop-shadow-[0_2px_2px_#1F1E1C]" :class="float.critical ? 'text-xl text-[#D9A441]' : 'text-base text-[#F5EFE2]'" :style="{ left: `${float.x}px`, top: `${float.y}px`, opacity: float.opacity }">
+    <div v-for="float in floats" :key="float.id" class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-bold tabular-nums drop-shadow-[0_2px_2px_#1F1E1C]" :class="float.critical ? 'text-xl text-[#b37916]' : 'text-base text-slate-700'" :style="{ left: `${float.x}px`, top: `${float.y}px`, opacity: float.opacity }">
       <span v-if="float.label">{{ float.label }}</span><template v-else>{{ float.amount }}<span v-if="float.critical" class="ml-0.5 text-[9px]">破甲</span></template>
     </div>
 
@@ -408,13 +408,13 @@ onBeforeUnmount(() => {
     <div class="pointer-events-none absolute inset-y-0 left-0 w-20" :style="edgeStyle('left')" />
     <div class="pointer-events-none absolute inset-y-0 right-0 w-20" :style="edgeStyle('right')" />
 
-    <div v-if="battleState.heroDown && !battleState.battleEnded" class="pointer-events-auto absolute bottom-[calc(max(1.5rem,var(--safe-area-bottom))+10vh)] left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-sm border border-[#D9A441]/75 bg-[#1F1E1C]/82 p-2 shadow-xl">
-      <button class="min-h-12 rounded-sm border border-[#9C7639] px-4 text-xs font-semibold tracking-[0.08em]" :class="timeScale === 3 ? 'bg-[#9C7639] text-[#FFF4D6]' : 'bg-[#2B3029] text-[#F5EFE2]'" @click="toggleTimeScale">{{ timeScale === 3 ? '3x 加速观战 · 恢复1x' : '3x 加速观战' }}</button>
-      <button class="min-h-12 rounded-sm bg-[#C83E37] px-4 text-xs font-bold tracking-[0.08em] text-[#FFF4D6] shadow-md" @click="scene.simulateToResult()">直接模拟结算</button>
+    <div v-if="battleState.heroDown && !battleState.battleEnded" class="pointer-events-auto absolute bottom-[calc(max(1.5rem,var(--safe-area-bottom))+10vh)] left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-[#e3c27a]/75 bg-[#fffaf0]/94 p-2 text-slate-700 shadow-xl">
+      <button class="min-h-12 rounded-full border border-[#d2b464] px-4 text-xs font-semibold tracking-[0.08em]" :class="timeScale === 3 ? 'bg-[#efa943] text-white' : 'bg-[#eaf3f7] text-slate-700'" @click="toggleTimeScale">{{ timeScale === 3 ? '3x 加速观战 · 恢复1x' : '3x 加速观战' }}</button>
+      <button class="min-h-12 rounded-full border border-[#df9e3c] bg-gradient-to-b from-[#ffcf70] to-[#e88b28] px-4 text-xs font-bold tracking-[0.08em] text-[#684417] shadow-md" @click="scene.simulateToResult()">直接模拟结算</button>
     </div>
     <button
       v-if="siege.active && siege.heroInteractHint && !battleState.heroDown"
-      class="pointer-events-auto absolute right-[max(12px,var(--safe-area-right))] z-20 min-h-12 border border-[#E4BE72] bg-[#6F3829]/95 px-4 text-xs font-bold text-[#FFF0D0] shadow-lg"
+      class="pointer-events-auto absolute right-[max(12px,var(--safe-area-right))] z-20 min-h-12 rounded-full border border-[#df9e3c] bg-gradient-to-b from-[#ffcf70] to-[#e88b28] px-4 text-xs font-bold text-[#684417] shadow-lg"
       :style="{ bottom: `calc(max(12px,var(--safe-area-bottom)) + clamp(50px,12dvh,54px) + 8px)` }"
       :disabled="!siege.heroInteractHint.ready"
       @click="scene.triggerHeroSiegeInteract(); refresh++"
@@ -431,38 +431,147 @@ onBeforeUnmount(() => {
         <span class="relative text-[11px] leading-4">{{ action.label }}</span>
       </button>
     </div>
-    <span v-if="tutorial && !battleState.heroDown" class="pointer-events-none absolute bottom-[calc(max(12px,var(--safe-area-bottom))+54px)] left-[45%] w-[min(34vw,310px)] -translate-x-1/2 bg-[#16191bbd] px-2 py-1 text-center text-[10px]">{{ hint }}<br />按住轻击、重击或格挡向四方滑动 · 数字键 1–4 换装</span>
+    <span v-if="tutorial && !battleState.heroDown" class="pointer-events-none absolute bottom-[calc(max(12px,var(--safe-area-bottom))+54px)] left-[45%] w-[min(34vw,310px)] -translate-x-1/2 rounded-xl border border-[#e3c27a] bg-[#fffaf0]/95 px-2 py-1 text-center text-[10px] text-slate-700 shadow">{{ hint }}<br />按住轻击、重击或格挡向四方滑动 · 数字键 1–4 换装</span>
   </section>
 </template>
 
 <style scoped>
 /* 右上战术地图和两排技能键独立锚定安全区。 */
 .battle-center { top: calc(max(8px,var(--safe-area-top)) + var(--debug-space,0px)); }
+.battle-center.command-open {
+  left: calc(50% + clamp(36px, 9vw, 76px));
+  width: min(250px, 32vw);
+}
+.battle-center .kill-feed { max-width: min(230px, 100%); }
+.army-comparison,
+.siege-hud,
+.kill-feed > div {
+  border: 1px solid rgb(227 194 122 / 78%);
+  border-radius: 12px;
+  color: #334155;
+  background: rgb(252 248 240 / 94%);
+  box-shadow: 0 8px 20px rgb(67 78 99 / 16%);
+}
+.army-comparison { padding: 6px 9px; }
+.siege-hud {
+  color: #42536a;
+  border-color: rgb(227 194 122 / 78%);
+  border-radius: 12px;
+  background: rgb(252 248 240 / 94%);
+  box-shadow: 0 8px 20px rgb(67 78 99 / 16%);
+}
+.kill-feed > div { border-left: 3px solid #e3b75f; }
+.command-panel {
+  padding: 5px;
+  border: 1px solid #e3c27a;
+  border-radius: 16px;
+  background: rgb(252 248 240 / 96%);
+  box-shadow: 0 10px 24px rgb(67 78 99 / 18%);
+  backdrop-filter: blur(10px);
+}
+.command-panel.expanded { grid-template-columns: repeat(6, minmax(44px, 1fr)); }
+.command-panel button {
+  border: 1px solid #d8c697;
+  border-radius: 11px;
+  color: #42536a;
+  background: linear-gradient(180deg, #fffefa, #f1eadb);
+  box-shadow: 0 2px 5px rgb(65 79 100 / 10%);
+}
+.command-panel button[aria-pressed="true"],
+.command-panel > button:first-child[aria-expanded="true"] {
+  border-color: #d89435;
+  color: #fff;
+  background: linear-gradient(145deg, #f4b84f, #e88b28);
+}
+.command-panel button:focus-visible,
+.tactical-map button:focus-visible {
+  outline: 2px solid #338fc2;
+  outline-offset: 2px;
+}
 /* 军令占三行 44px，短屏将状态卡与暂停键并排。 */
 .command-panel { left:max(12px,var(--safe-area-left)); top:max(20dvh,calc(max(8px,var(--safe-area-top)) + 90px)); }
 .command-panel:not(.expanded) { top:36dvh; }
-.command-panel.expanded { display:grid; grid-template-columns:repeat(6,minmax(44px,1fr)); width:clamp(280px,38vw,354px); gap:2px; background:#181d22a6; }
-.command-panel button { height:44px; min-width:44px; font-weight:bold; }
-.command-panel button:not([aria-pressed=true]) { --face:linear-gradient(#32383bca,#15191bcc); }
-.lance-control { right:max(12px,var(--safe-area-right)); top:calc(max(8px,var(--safe-area-top)) + clamp(78px,23dvh,108px) + 30px); border-color:#e2aa53; color:#ffe2a4; }
-.lance-cooldown { position:absolute; inset:0; transform-origin:left; background:#8d302699; }
+.command-panel.expanded { display:grid; width:clamp(280px,38vw,354px); gap:3px; }
+.command-panel button { min-height:44px; font-weight:bold; }
+.command-panel button:not([aria-pressed=true]) { --face:linear-gradient(#fffefa,#f1eadb); }
+.lance-control {
+  right:max(12px,var(--safe-area-right));
+  top:calc(max(8px,var(--safe-area-top)) + clamp(78px,23dvh,108px) + 30px);
+  min-height:42px;
+  border:1px solid #e3c27a;
+  border-radius:999px;
+  color:#7a511b;
+  background:rgb(252 248 240 / 94%);
+  box-shadow:0 6px 16px rgb(67 78 99 / 16%);
+}
+.lance-cooldown { position:absolute; inset:0; transform-origin:left; background:#e9786c55; }
 .weapon-quickbar { left:45%; bottom:max(12px,var(--safe-area-bottom)); }
-.weapon-slot { height:48px; width:clamp(48px,7.7vw,76px); padding-top:9px; font-size:10px; }
-.weapon-slot[aria-pressed=true] { border-color:#f0ce83; box-shadow:inset 0 0 0 1px #f0ce8366; }
+.weapon-slot {
+  height:48px;
+  width:clamp(48px,7.7vw,76px);
+  padding-top:9px;
+  border:1px solid #e3c27a;
+  border-radius:13px;
+  color:#42536a;
+  background:rgb(252 248 240 / 92%);
+  box-shadow:0 5px 14px rgb(67 78 99 / 14%);
+  font-size:10px;
+}
+.weapon-slot[aria-pressed=true] { border-color:#e19b38; box-shadow:inset 0 0 0 1px #f0ce8366, 0 0 12px #f0ce8355; }
+.weapon-slot:disabled { color:#8390a0; background:rgb(237 241 245 / 92%); }
 .action-grid { right: max(12px,var(--safe-area-right)); bottom: max(12px,var(--safe-area-bottom)); }
-.battle-control { touch-action: none; width: clamp(48px,7vw,68px); height: clamp(50px,12dvh,54px); color: #ffe1a7; border-radius: 22%; }
+.battle-control {
+  touch-action: none;
+  width: clamp(48px,7vw,60px);
+  height: clamp(48px,7vw,60px);
+  border:1px solid #e3c27a;
+  border-radius:50%;
+  color:#4b5d74;
+  background:linear-gradient(145deg,rgb(255 255 255 / 96%),rgb(238 247 252 / 94%));
+  box-shadow:0 6px 16px rgb(67 78 99 / 18%), inset 0 1px 2px #fff;
+  backdrop-filter:blur(8px);
+}
+.battle-control.primary {
+  border-color:#efb34d;
+  color:#fff;
+  background:linear-gradient(145deg,#ffc761,#e88b28);
+}
 .battle-control:enabled:active { scale: .9; }
-.battle-control:disabled { opacity: .77; }
-.battle-control.rage-ready { border-color:#ffe3a3; color:#ffe3a3; background:#915b17; animation:rage-pulse 1.1s ease-in-out infinite; }
+.battle-control:disabled { opacity:.72; color:#8592a1; background:linear-gradient(145deg,#f2f5f7,#e2e9ee); }
+.battle-control.rage-ready { border-color:#f0b94f; color:#a65a16; background:linear-gradient(145deg,#fff6d2,#ffd27d); animation:rage-pulse 1.1s ease-in-out infinite; }
 .morale-critical { animation:morale-warning .75s ease-in-out infinite alternate; }
 .battle-callout-enter-active,.battle-callout-leave-active { transition:opacity .14s; }
 .battle-callout-enter-from,.battle-callout-leave-to { opacity:0; }
 .hero-status,.tactical-map { z-index:11; }
-.hero-status { top:max(8px,var(--safe-area-top)); left:calc(max(12px,var(--safe-area-left)) + 54px); max-width:calc(30.5vw - max(12px,var(--safe-area-left)) - 58px); padding:4px 8px; }
+.hero-status {
+  top:max(8px,var(--safe-area-top));
+  left:calc(max(12px,var(--safe-area-left)) + 54px);
+  max-width:calc(30.5vw - max(12px,var(--safe-area-left)) - 58px);
+  padding:4px 8px;
+  border:1px solid #e3c27a;
+  border-left-width:3px;
+  color:#42536a;
+  backdrop-filter:blur(10px);
+}
 .hero-status > div { margin-top:0; line-height:14px; }
+.hero-status > div:not(:first-child) { color:#63748a; }
+.tactical-map button {
+  border-radius:16px;
+  border-color:#e3c27a;
+  background:rgb(252 248 240 / 96%);
+  box-shadow:0 8px 20px rgb(67 78 99 / 18%);
+}
+.tactical-map button > span { border-color:#e3c27a; color:#815819; }
 @media (max-height:430px) {
   .hero-status > div:first-child { display:none; }
   .command-panel { top:calc(max(8px,var(--safe-area-top)) + 68px); }
+}
+@media (max-width:640px) {
+  .battle-center.command-open {
+    top:max(170px,calc(max(8px,var(--safe-area-top)) + 154px));
+    left:50%;
+    width:min(310px,calc(100vw - 30px));
+  }
 }
 @keyframes rage-pulse { 50% { box-shadow:0 0 22px rgba(217,164,65,.8); } }
 @keyframes morale-warning { to { opacity:.35; } }
