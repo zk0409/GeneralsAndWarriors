@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BIOME_PALETTES, disposeAll, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
+import { disposeAll, getBiomePalette, getProceduralGroundTexture, getProceduralStoneWallTexture, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
 import { createLod0Unit, createPineTreeGeometry, createRockGeometry, disposeProceduralGeometries, type Lod0UnitRig, type UnitVisualSpec } from '../engine/ProceduralModels'
 import type { RendererManager } from '../engine/RendererManager'
 import type { QualityLevel } from '../types/game'
@@ -23,6 +23,7 @@ export class BattleScene {
   lod: LODManager
   private readonly world = new THREE.Group()
   private readonly siegeGroup = new THREE.Group()
+  private readonly keyLight = new THREE.DirectionalLight('#FFE0A3', 3)
   private readonly sceneGeometries: THREE.BufferGeometry[] = []
   private readonly sceneMaterials: THREE.Material[] = []
   private outlineEnabled: boolean
@@ -40,15 +41,19 @@ export class BattleScene {
     initialBattleConfig: BattleLaunchConfig = createSkirmish50v50Config(),
   ) {
     this.outlineEnabled = outlineEnabled
-    this.scene.background = new THREE.Color('#9CB8A2')
-    this.scene.fog = new THREE.FogExp2('#9CB8A2', 0.0045)
+    this.scene.background = new THREE.Color('#C3B39C')
+    this.scene.fog = new THREE.FogExp2('#C3B39C', 0.0052)
     this.camera = new BattleCamera(width / Math.max(1, height))
     this.buildSkyDome()
     this.scene.add(this.world)
     this.scene.add(new THREE.HemisphereLight('#F5EFE2', '#355748', 2.25))
-    const key = new THREE.DirectionalLight('#FFE0A3', 3)
-    key.position.set(-34, 65, 26)
-    this.scene.add(key)
+    // 单个主光源仅投射近景刚体阴影，静态地面只接收阴影。
+    this.keyLight.position.set(-34, 65, 26)
+    this.keyLight.shadow.mapSize.set(1024, 1024)
+    Object.assign(this.keyLight.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 150 })
+    this.keyLight.shadow.camera.updateProjectionMatrix()
+    this.keyLight.shadow.normalBias = 0.025
+    this.scene.add(this.keyLight, this.keyLight.target)
     this.buildGround()
     this.buildDecorations()
     this.world.add(this.siegeGroup)
@@ -57,6 +62,7 @@ export class BattleScene {
     this.combat = new CombatEngine(this.vfx, this.camera)
     this.startBattle(initialBattleConfig)
     this.lod = new LODManager(this.scene, this.combat.units, this.quality)
+    this.setQuality(this.quality)
     this.lod.setOutlineEnabled(outlineEnabled)
     this.camera.update(1, this.heroPosition, this.mounted)
     this.lod.update(this.camera.camera, this.heroPosition, 1 / 60)
@@ -68,12 +74,14 @@ export class BattleScene {
     const skyGeometry = new THREE.SphereGeometry(230, 32, 20)
     const positions = skyGeometry.getAttribute('position')
     const colors = new Float32Array(positions.count * 3)
-    const horizon = new THREE.Color('#B7C9B2')
-    const zenith = new THREE.Color('#4B706E')
+    const horizon = new THREE.Color('#EDC893')
+    const middle = new THREE.Color('#A7BAC2')
+    const zenith = new THREE.Color('#354F70')
     const color = new THREE.Color()
     for (let index = 0; index < positions.count; index++) {
       const elevation = THREE.MathUtils.clamp((positions.getY(index) / 230 + 0.12) / 1.12, 0, 1)
-      color.copy(horizon).lerp(zenith, THREE.MathUtils.smoothstep(elevation, 0, 1))
+      color.copy(horizon).lerp(middle, THREE.MathUtils.smoothstep(elevation, 0.02, 0.32))
+      color.lerp(zenith, THREE.MathUtils.smoothstep(elevation, 0.30, 1))
       colors[index * 3] = color.r
       colors[index * 3 + 1] = color.g
       colors[index * 3 + 2] = color.b
@@ -87,14 +95,14 @@ export class BattleScene {
       toneMapped: false,
     })
     const sky = new THREE.Mesh(skyGeometry, skyMaterial)
-    sky.name = 'Battle ink-wash sky'
+    sky.name = 'Battle layered sky'
     sky.renderOrder = -2
     this.scene.add(sky)
     this.sceneGeometries.push(skyGeometry)
     this.sceneMaterials.push(skyMaterial)
 
     const ridgeGeometry = new THREE.ConeGeometry(12, 36, 5)
-    const ridge = new THREE.InstancedMesh(ridgeGeometry, getToonMaterial('#526D68'), 28)
+    const ridge = new THREE.InstancedMesh(ridgeGeometry, getToonMaterial(0xffffff), 28)
     ridge.name = 'Distant mountain ridge'
     ridge.frustumCulled = false
     for (let index = 0; index < 28; index++) {
@@ -114,16 +122,20 @@ export class BattleScene {
 
   // 草地、石路和栅栏共享现有卡通材质，不再引入第二套模型工厂。
   private buildGround(): void {
-    const palette = BIOME_PALETTES.plains
+    const palette = getBiomePalette('plains')
+    const soil = getProceduralGroundTexture()
+    soil.repeat.set(24, 24)
     const groundGeometry = new THREE.PlaneGeometry(160, 160)
     this.sceneGeometries.push(groundGeometry)
-    const ground = new THREE.Mesh(groundGeometry, getToonMaterial(palette.grass))
+    const ground = new THREE.Mesh(groundGeometry, getToonMaterial(palette.grass, { map: soil }))
+    ground.receiveShadow = true
     ground.rotation.x = -Math.PI / 2
     ground.position.y = -0.08
     this.world.add(ground)
     const roadGeometry = new THREE.PlaneGeometry(11, 138)
     this.sceneGeometries.push(roadGeometry)
-    const road = new THREE.Mesh(roadGeometry, getToonMaterial(palette.land))
+    const road = new THREE.Mesh(roadGeometry, getToonMaterial(palette.land, { map: soil }))
+    road.receiveShadow = true
     road.rotation.x = -Math.PI / 2
     road.position.set(0, -0.055, -1)
     this.world.add(road)
@@ -224,8 +236,11 @@ export class BattleScene {
     wallGeo.clearGroups()
     merlonGeo.clearGroups()
     const wallSegments = 24
-    const walls = new THREE.InstancedMesh(wallGeo, getToonMaterial('#6B6A65'), wallSegments + 2)
-    const merlons = new THREE.InstancedMesh(merlonGeo, getToonMaterial('#535458'), wallSegments * 2)
+    const stone = getProceduralStoneWallTexture()
+    stone.repeat.set(2, 2)
+    const walls = new THREE.InstancedMesh(wallGeo, getToonMaterial('#A7A29B', { map: stone }), wallSegments + 2)
+    const merlons = new THREE.InstancedMesh(merlonGeo, getToonMaterial('#8E8C86', { map: stone }), wallSegments * 2)
+    walls.receiveShadow = merlons.receiveShadow = true
     const roofs = new THREE.InstancedMesh(roofGeo, getToonMaterial(battleType === 'siege_defense' ? '#8B352D' : '#3E4652'), 2)
     walls.frustumCulled = false
     merlons.frustumCulled = false
@@ -401,6 +416,8 @@ export class BattleScene {
   simulateToResult(): BattleResultSummary { return this.combat.simulateRemainingBattle() }
   setQuality(quality: QualityLevel): void {
     this.quality = quality
+    this.manager.setShadowQuality(quality)
+    this.keyLight.castShadow = quality !== 'low'
     this.lod.setQuality(quality)
   }
 
@@ -486,6 +503,9 @@ export class BattleScene {
     if (this.combat.heroDown && !this.heroDownObserved) this.camera.setOverview(true)
     this.heroDownObserved = this.combat.heroDown
     this.camera.update(dt, this.heroPosition, this.mounted)
+    // 阴影相机随英雄移动，近景保持固定阴影分辨率。
+    this.keyLight.target.position.copy(this.heroPosition)
+    this.keyLight.position.set(this.heroPosition.x - 34, 65, this.heroPosition.z + 26)
     this.frameTime += dt
     this.lod.update(this.camera.camera, this.camera.isOverview ? this.camera.getLookTarget() : this.heroPosition, dt)
     const lodStats = this.lod.getStats()
@@ -510,26 +530,45 @@ export class BattleScene {
   private animateUnit(unit: CombatUnit, rig: Lod0UnitRig, dt: number): void {
     const speed = Math.min(1, Math.hypot(unit.velocity.x, unit.velocity.z) / 4)
     const gait = unit.gait * (unit.mounted ? 0.9 : 1.6)
-    const attack = unit.attackTime > 0 ? 1 - unit.attackTime / Math.max(0.01, unit.attackDuration) : 0
-    const slashPose = attack > 0 ? Math.sin(attack * Math.PI) : 0
-    const stagger = unit.stagger > 0 ? Math.sin(this.frameTime * 29 + unit.id) * Math.min(1, unit.stagger * 4) : 0
+    const attack = unit.attackTime > 0 ? THREE.MathUtils.clamp(1 - unit.attackTime / Math.max(0.01, unit.attackDuration), 0, 1) : 0
+    const phase = Math.sin(attack * Math.PI)
+    const windup = phase * (1 - THREE.MathUtils.smoothstep(attack, 0.24, 0.52))
+    const strike = phase * THREE.MathUtils.smoothstep(attack, 0.24, 0.56)
+    const slash = unit.weapon === 'dao' ? (strike - windup) * (unit.attackKind === 'heavy' ? 1.45 : 1) : 0
+    const thrust = unit.weapon === 'spear' ? strike : 0
+    const recoil = Math.min(1, Math.max(unit.stagger * 3, unit.flashTime * 10))
+    const stagger = Math.sin(this.frameTime * 39 + unit.id) * recoil
     const guard = unit.blocking ? 1 : 0
-    const draw = unit.isHero && this.combat.aiming ? 1 : 0
-    rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, stagger * 0.3 - speed * 0.12 + slashPose * 0.12, 8, dt)
-    rig.bodyPivot.rotation.z = THREE.MathUtils.damp(rig.bodyPivot.rotation.z, stagger * 0.15, 8, dt)
+    const draw = unit.weapon === 'bow' ? (unit.isHero && this.combat.aiming ? 1 : phase) : 0
+    // 斩击先蓄力再转体；枪刺前送右肩，受击时反向后仰。
+    rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, -recoil * 0.29 + speed * 0.10 + windup * 0.12 + strike * 0.20, 14, dt)
+    rig.bodyPivot.rotation.y = THREE.MathUtils.damp(rig.bodyPivot.rotation.y, slash * 0.82 - thrust * 0.42 + draw * 0.35, 15, dt)
+    rig.bodyPivot.rotation.z = THREE.MathUtils.damp(rig.bodyPivot.rotation.z, stagger * 0.14 - slash * 0.13, 14, dt)
     rig.leftLeg.rotation.x = Math.sin(gait) * speed * (unit.mounted ? 0.22 : 0.78)
     rig.rightLeg.rotation.x = Math.sin(gait + Math.PI) * speed * (unit.mounted ? 0.22 : 0.78)
-    rig.leftArm.rotation.x = Math.sin(gait + Math.PI) * speed * 0.58 - guard * 0.8
-    rig.rightArm.rotation.x = -Math.sin(gait) * speed * 0.58 + draw * 0.48
-    rig.rightArm.rotation.z = unit.weapon === 'bow' ? -draw * 0.42 : -slashPose * (unit.attackKind === 'heavy' ? 1.45 : 1.05)
-    rig.leftArm.rotation.z = guard * 0.48
+    rig.leftArm.rotation.x = Math.sin(gait + Math.PI) * speed * 0.45 - guard * 1.22 - draw * 1.05
+    rig.rightArm.rotation.x = -Math.sin(gait) * speed * 0.45 - draw * 1.48 - thrust * 1.42 - Math.abs(slash) * 0.85
+    rig.rightArm.rotation.z = -draw * 0.31 - slash * 1.20
+    rig.rightArm.position.z = thrust * 0.35 - windup * 0.10
+    rig.leftArm.rotation.z = guard * 0.62 + draw * 0.42
+    rig.shieldAnchor.rotation.x = guard * 1.10
+    rig.shieldAnchor.rotation.y = guard * 0.32
+    rig.weaponAnchor.rotation.x = unit.weapon === 'spear' ? 0.44 + thrust * 2.35 : unit.weapon === 'bow' ? draw * 1.48 : 0.44 + strike * 1.65
     rig.head.rotation.z = -stagger * 0.1
+    if (rig.cape) {
+      rig.cape.rotation.x = 0.13 + speed * 0.52 + Math.sin(this.frameTime * 7 + unit.id) * speed * 0.07
+      rig.cape.rotation.z = Math.sin(this.frameTime * 5 + unit.id) * (0.025 + speed * 0.08)
+    }
     if (rig.horse) {
-      rig.horse.horseHead.rotation.x = Math.sin(gait * 0.5) * 0.08
+      rig.horse.horseHead.rotation.x = Math.sin(gait * 0.5) * (0.035 + speed * 0.10)
       for (let index = 0; index < rig.horse.horseLegs.length; index++) {
         rig.horse.horseLegs[index]!.rotation.x = Math.sin(gait + (index < 2 ? 0 : Math.PI) + (index % 2 ? Math.PI : 0)) * speed * 0.8
       }
       rig.horse.horseRoot.position.y = Math.abs(Math.sin(gait)) * speed * 0.1
+      if (rig.horse.horseTail) {
+        rig.horse.horseTail.rotation.x = 0.18 + speed * 0.65 + Math.sin(gait * 0.9) * 0.12
+        rig.horse.horseTail.rotation.z = Math.sin(this.frameTime * 4 + unit.id) * (0.1 + speed * 0.16)
+      }
     }
   }
 
@@ -542,6 +581,7 @@ export class BattleScene {
       unit.rig.root.removeFromParent()
     }
     this.vfx.dispose()
+    this.keyLight.shadow.dispose()
     this.syncSiegeFortifications(undefined)
     // 装饰实例缓冲不属于几何缓存，清空世界节点前单独释放。
     this.world.traverse((object) => {

@@ -119,6 +119,13 @@ export class NavGrid {
     })
   }
 
+  // 行军文化加成与寻路读取同一份区块地貌。
+  getTerrainAt(x: number, z: number): WorldMapConfig['chunks'][number]['biome'] | undefined {
+    const cx = Math.floor(x / this.config.chunkSize)
+    const cz = Math.floor(z / this.config.chunkSize)
+    return this.config.chunks.find((chunk) => chunk.cx === cx && chunk.cz === cz)?.biome
+  }
+
   isWalkable(x: number, z: number): boolean {
     if (x < this.bounds.minX || x > this.bounds.maxX || z < this.bounds.minZ || z > this.bounds.maxZ) return false
     const chunk = this.config.chunks.find((entry) => (
@@ -350,6 +357,11 @@ export class NavGrid {
 
   findPath(startX: number, startZ: number, goalX: number, goalZ: number): Array<{ x: number; z: number }> {
     if (!this.isWalkable(startX, startZ) || !this.isWalkable(goalX, goalZ)) return []
+    // 近距离直达无需走最近的道路节点，避免领主追击时反复绕路。
+    if (Math.hypot(goalX - startX, goalZ - startZ) < 48
+      && this.hasLineOfSight({ x: startX, z: startZ }, { x: goalX, z: goalZ })) {
+      return [{ x: startX, z: startZ }, { x: goalX, z: goalZ }]
+    }
     // 先求官道路网路线，让宏观层参与路径规划；局部层再按 32×32 网格执行 A*。
     const macroRoute = this.findRoadRoute(
       this.nearestRoadNode(startX, startZ),

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { MiniatureTownStyle } from './UnitRigTypes'
 import { getToonMaterial } from './ToonMaterialFactory'
-import { addPart, boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry } from './ProceduralGeometry'
+import { boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry, type GeometryPart } from './ProceduralGeometry'
 
 // 围挡与单位共享基础几何，但不额外创建无用描边。
 export function createPalisadeSegment(): THREE.Group {
@@ -41,97 +41,130 @@ export function createRockGeometry(): THREE.BufferGeometry {
   })
 }
 
-// 城池、关隘与山寨仅按配置选择形制和配色。
+// 静态建筑按四种形制合并成单批，旗帜独立染色并围绕旗杆摆动。
 export function createMiniatureTown(
-  style: MiniatureTownStyle = 'town',
-  faction: 'player' | 'neutral' | 'enemy' = 'neutral',
+  style: MiniatureTownStyle | string = 'town',
+  faction: string = 'neutral',
+  bannerHex?: string,
 ): THREE.Group {
   const root = new THREE.Group()
-  const meshes: THREE.Mesh[] = []
-  const stone = style === 'bandit' || style === 'banditCamp' ? '#4A4E59' : '#B7A184'
-  const roof = style === 'fortress' || style === 'pass' ? '#4A4E59' : '#8B493D'
-  const factionColor = faction === 'player' ? '#C83E37' : faction === 'enemy' ? '#4A4E59' : '#3A8C7D'
-  const count = style === 'city' ? 5 : style === 'village' || style === 'banditCamp' ? 3 : 4
-  if (style === 'city' || style === 'fortress' || style === 'pass') {
-    // 城墙、角楼和旗帜分别实例化，微缩城郭保留层次且控制绘制批次。
-    const walls = new THREE.InstancedMesh(boxGeometry(1.1, 0.58, 0.2), getToonMaterial(stone), 6)
-    const towers = new THREE.InstancedMesh(boxGeometry(0.42, 0.96, 0.42), getToonMaterial(stone), 4)
-    const roofs = new THREE.InstancedMesh(coneGeometry(0.38, 0.45, 5), getToonMaterial(roof), 4)
-    const wallSlots = [
-      [-0.62, 0.34, -1.15, 0],
-      [0.62, 0.34, -1.15, 0],
-      [-0.62, 0.34, 1.15, 0],
-      [0.62, 0.34, 1.15, 0],
-      [-1.15, 0.34, 0, Math.PI / 2],
-      [1.15, 0.34, 0, Math.PI / 2],
-    ] as const
-    for (let index = 0; index < wallSlots.length; index += 1) {
-      const [x, y, z, rotation] = wallSlots[index]!
-      townTransform.position.set(x, y, z)
-      townTransform.rotation.set(0, rotation, 0)
-      townTransform.scale.set(1, 1, 1)
-      townTransform.updateMatrix()
-      walls.setMatrixAt(index, townTransform.matrix)
+  const fortress = style === 'castle' || style === 'fortress' || style === 'pass'
+  const camp = style === 'bandit' || style === 'banditCamp'
+  const village = style === 'village'
+  const kind = fortress ? 'fortress' : camp ? 'camp' : village ? 'village' : 'city'
+  const stone = new THREE.Color(fortress ? '#95938C' : '#C2AD93')
+  const roof = new THREE.Color(fortress ? '#4D5962' : '#994D3E')
+  const timber = new THREE.Color('#77583E')
+  const canvas = new THREE.Color('#D6C6A2')
+  const parts: GeometryPart[] = []
+  const flags: [number, number, number][] = []
+  if (camp) {
+    // 尖木环寨在正门处留出开口，帐篷分列两侧。
+    for (let index = 1; index < 22; index++) {
+      const angle = index / 22 * Math.PI * 2
+      const x = Math.sin(angle) * 1.12
+      const z = Math.cos(angle) * 1.03
+      parts.push(
+        { geometry: cylinderGeometry(0.08, 0.09, 0.66, 5), position: new THREE.Vector3(x, 0.33, z), color: timber },
+        { geometry: coneGeometry(0.09, 0.18, 5), position: new THREE.Vector3(x, 0.75, z), color: timber },
+      )
     }
-    const corners = [[-1.15, -1.15], [1.15, -1.15], [-1.15, 1.15], [1.15, 1.15]] as const
-    for (let index = 0; index < corners.length; index += 1) {
-      const [x, z] = corners[index]!
-      townTransform.position.set(x, 0.55, z)
-      townTransform.rotation.set(0, 0, 0)
-      townTransform.scale.set(1, 1, 1)
-      townTransform.updateMatrix()
-      towers.setMatrixAt(index, townTransform.matrix)
-      townTransform.position.y = 1.25
-      townTransform.updateMatrix()
-      roofs.setMatrixAt(index, townTransform.matrix)
+    for (const [x, z] of [[-0.49, -0.31], [0.47, -0.33], [0, 0.32]]) {
+      parts.push({ geometry: coneGeometry(0.46, 0.73, 4), position: new THREE.Vector3(x, 0.37, z), rotation: new THREE.Euler(0, Math.PI / 4, 0), color: canvas })
     }
-    walls.instanceMatrix.needsUpdate = true
-    towers.instanceMatrix.needsUpdate = true
-    roofs.instanceMatrix.needsUpdate = true
-    root.add(walls, towers, roofs)
-
-    const flagPoles = new THREE.InstancedMesh(cylinderGeometry(0.025, 0.035, 0.8, 5), getToonMaterial('#D9A441'), 2)
-    const flags = new THREE.InstancedMesh(boxGeometry(0.42, 0.26, 0.04), getToonMaterial(factionColor), 2)
-    flags.name = 'town-faction-flags'
-    flags.userData.isFactionFlag = true
-    for (let index = 0; index < 2; index += 1) {
-      const x = index === 0 ? -0.5 : 0.5
-      townTransform.position.set(x, 1.7, -0.15)
-      townTransform.rotation.set(0, 0, 0)
-      townTransform.scale.set(1, 1, 1)
-      townTransform.updateMatrix()
-      flagPoles.setMatrixAt(index, townTransform.matrix)
-      townTransform.position.set(x + 0.19, 1.92, -0.15)
-      townTransform.updateMatrix()
-      flags.setMatrixAt(index, townTransform.matrix)
+    flags.push([0, 1.57, -0.76])
+  } else if (village) {
+    // 农舍、谷仓、风车与矮木栅采用独立轮廓。
+    for (const [x, z, height] of [[-0.68, 0.31, 0.40], [0.10, 0.55, 0.44], [0.61, -0.26, 0.57], [-0.51, -0.54, 0.48]]) {
+      parts.push(
+        { geometry: boxGeometry(0.57, height, 0.47), position: new THREE.Vector3(x, height / 2, z), color: stone },
+        { geometry: coneGeometry(0.48, 0.33, 4), position: new THREE.Vector3(x, height + 0.16, z), rotation: new THREE.Euler(0, Math.PI / 4, 0), color: roof },
+      )
     }
-    flagPoles.instanceMatrix.needsUpdate = true
-    flags.instanceMatrix.needsUpdate = true
-    root.add(flagPoles, flags)
-
-    const keepHeight = style === 'city' ? 1.25 : 0.92
-    addPart(root, boxGeometry(0.72, keepHeight, 0.7), stone, meshes, false, new THREE.Vector3(0, keepHeight / 2, 0))
-    addPart(root, coneGeometry(0.62, 0.48, 5), roof, meshes, false, new THREE.Vector3(0, keepHeight + 0.2, 0))
-    const banner = addPart(root, boxGeometry(0.12, 0.28, 0.045), factionColor, meshes, false, new THREE.Vector3(0, 0.4, 0.37))
-    banner.mesh.userData.isFactionFlag = true
-    return root
+    parts.push(
+      { geometry: cylinderGeometry(0.14, 0.24, 0.95, 6), position: new THREE.Vector3(0.02, 0.48, -0.55), color: stone },
+      { geometry: coneGeometry(0.26, 0.32, 6), position: new THREE.Vector3(0.02, 1.11, -0.55), color: roof },
+    )
+    for (const rotation of [Math.PI / 4, -Math.PI / 4]) {
+      parts.push({ geometry: boxGeometry(0.10, 1.02, 0.04), position: new THREE.Vector3(0.02, 0.97, -0.28), rotation: new THREE.Euler(0, 0, rotation), color: canvas })
+    }
+    for (let index = 0; index < 8; index++) {
+      parts.push({ geometry: boxGeometry(0.06, 0.32, 0.06), position: new THREE.Vector3(-1 + index * 0.28, 0.16, 1.01), color: timber })
+    }
+    parts.push({ geometry: boxGeometry(2.1, 0.065, 0.055), position: new THREE.Vector3(0, 0.21, 1.01), color: timber })
+    flags.push([0.85, 1.38, 0.35])
+  } else {
+    const height = fortress ? 1.03 : 0.62
+    const towerHeight = fortress ? 1.65 : 1.0
+    // 外墙首尾相接；正面留出门洞并增加瓮城门楼。
+    for (const side of [-1, 1]) {
+      parts.push(
+        { geometry: boxGeometry(0.20, height, 2.3), position: new THREE.Vector3(side * 1.15, height / 2, 0), color: stone },
+        { geometry: boxGeometry(0.91, height, 0.20), position: new THREE.Vector3(side * 0.71, height / 2, 1.15), color: stone },
+      )
+      for (const z of [-1.15, 1.15]) {
+        parts.push(
+          { geometry: cylinderGeometry(0.24, 0.28, towerHeight, 8), position: new THREE.Vector3(side * 1.15, towerHeight / 2, z), color: stone },
+          { geometry: coneGeometry(0.35, 0.45, 8), position: new THREE.Vector3(side * 1.15, towerHeight + 0.21, z), color: roof },
+        )
+      }
+    }
+    parts.push(
+      { geometry: boxGeometry(2.3, height, 0.20), position: new THREE.Vector3(0, height / 2, -1.15), color: stone },
+      { geometry: boxGeometry(0.69, 0.22, 0.35), position: new THREE.Vector3(0, height + 0.10, 1.15), color: stone },
+    )
+    const keep = fortress ? 2.02 : 1.35
+    parts.push(
+      { geometry: boxGeometry(0.82, keep, 0.75), position: new THREE.Vector3(0, keep / 2, -0.18), color: stone },
+      { geometry: coneGeometry(0.68, 0.53, 4), position: new THREE.Vector3(0, keep + 0.24, -0.18), rotation: new THREE.Euler(0, Math.PI / 4, 0), color: roof },
+    )
+    if (fortress) {
+      // 四面雉堞及门楼双塔强化要塞剪影。
+      for (const side of [-1, 1]) {
+        for (let index = -3; index <= 3; index++) {
+          const offset = index * 0.285
+          parts.push(
+            { geometry: boxGeometry(0.20, 0.19, 0.15), position: new THREE.Vector3(side * 1.15, height + 0.08, offset), color: stone },
+            { geometry: boxGeometry(0.15, 0.19, 0.20), position: new THREE.Vector3(offset, height + 0.08, side * 1.15), color: stone },
+          )
+        }
+        parts.push({ geometry: boxGeometry(0.23, 1.37, 0.42), position: new THREE.Vector3(side * 0.35, 0.685, 1.22), color: stone })
+      }
+      flags.push([0, 3.03, -0.18])
+    } else {
+      for (const [x, z, h] of [[-0.72, -0.46, 0.68], [0.72, -0.49, 0.78], [-0.65, 0.45, 0.54], [0.62, 0.43, 0.65]]) {
+        parts.push(
+          { geometry: boxGeometry(0.43, h, 0.47), position: new THREE.Vector3(x, h / 2, z), color: stone },
+          { geometry: coneGeometry(0.38, 0.38, 4), position: new THREE.Vector3(x, h + 0.17, z), rotation: new THREE.Euler(0, Math.PI / 4, 0), color: roof },
+        )
+      }
+      flags.push([-0.37, 2.15, -0.12], [0.36, 2.15, -0.12])
+    }
   }
-  for (let index = 0; index < count; index++) {
-    const angle = (index / count) * Math.PI * 2
-    const x = Math.cos(angle) * 0.85
-    const z = Math.sin(angle) * 0.65
-    const height = index === 0 ? 1.05 : 0.68
-    addPart(root, boxGeometry(0.58, height, 0.52), stone, meshes, false, new THREE.Vector3(x, height / 2, z))
-    addPart(root, coneGeometry(0.48, 0.45, 5), roof, meshes, false, new THREE.Vector3(x, height + 0.2, z))
+  const flagColor = bannerHex ?? (camp ? '#3B3540' : faction === 'player' ? '#C83E37' : faction === 'enemy' ? '#2B4C7E' : '#3A8C7D')
+  for (const [x, y, z] of flags) {
+    parts.push({ geometry: cylinderGeometry(0.018, 0.025, y, 5), position: new THREE.Vector3(x, y / 2, z), color: timber })
+    // 将局部原点放在旗杆，摆动时旗根不偏移。
+    const geometry = cachedGeometry('town:banner', () => new THREE.BoxGeometry(0.45, 0.26, 0.025).translate(0.225, 0, 0))
+    const flag = new THREE.Mesh(geometry, getToonMaterial(flagColor))
+    flag.name = 'town-faction-flags'
+    flag.userData.isFactionFlag = true
+    flag.userData.flagPhase = x * 4.73 + z * 2.17 + y
+    flag.position.set(x, y - 0.14, z)
+    root.add(flag)
   }
-  const flagPole = new THREE.Mesh(cylinderGeometry(0.025, 0.035, 0.62, 5), getToonMaterial('#D9A441'))
-  flagPole.position.set(0, 1.12, -0.15)
-  const flag = new THREE.Mesh(boxGeometry(0.34, 0.22, 0.04), getToonMaterial(factionColor))
-  flag.name = 'town-faction-flags'
-  flag.userData.isFactionFlag = true
-  flag.position.set(0.15, 1.3, -0.15)
-  root.add(flagPole, flag)
+  const buildings = new THREE.Mesh(composeGeometry(`town:static:${kind}`, parts), getToonMaterial(0xffffff, { vertexColors: true }))
+  buildings.name = `town-${kind}`
+  root.add(buildings)
   return root
 }
 
-const townTransform = new THREE.Object3D()
+// 可传入单个据点或整个区块，仅更新标记过的旗帜。
+export function animateMiniatureFlags(root: THREE.Object3D, elapsedSeconds: number): void {
+  root.traverse((object) => {
+    if (object.userData.isFactionFlag !== true) return
+    const phase = elapsedSeconds * 3.8 + (object.userData.flagPhase ?? 0)
+    object.rotation.y = Math.sin(phase) * 0.28 + Math.sin(phase * 2.13) * 0.08
+    object.rotation.z = Math.cos(phase * 0.71) * 0.055
+  })
+}

@@ -1,80 +1,1880 @@
 [
   {
-    "id": "yunjing",
-    "name": "云京城",
-    "x": 42,
-    "z": 44,
+    "id": "zeonica",
+    "name": "泽翁尼卡",
+    "settlementType": "town",
+    "culture": "empire",
+    "ownerFactionId": "empire_kingdom",
+    "ownerId": "neutral",
+    "x": 175,
+    "z": 174,
     "biome": "plains",
-    "faction": "player",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "city",
+    "chunkId": "chunk_1_1",
+    "level": 3,
+    "hasShop": true,
+    "foodPrice": 9,
+    "recruitIds": [
+      "empire_recruit",
+      "empire_infantry",
+      "empire_archer",
+      "empire_scout"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "grain",
+      "sword_arming",
+      "axe_battle",
+      "lance_knight",
+      "bow_composite",
+      "crossbow_medieval",
+      "armor_gambeson",
+      "armor_mail",
+      "armor_plate",
+      "horse_steppe",
+      "horse_barded",
+      "hardwood",
+      "iron",
+      "salt",
+      "fur",
+      "flax",
+      "wine",
+      "wool",
+      "olives"
+    ],
+    "tags": [
+      "核心城镇",
+      "帝国"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "tavern",
+      "market",
+      "arena",
+      "smithy",
+      "keep",
+      "wait",
+      "manage"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "flax",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "thorios",
+    "name": "托里奥斯堡",
+    "settlementType": "castle",
+    "culture": "empire",
+    "ownerFactionId": "empire_kingdom",
+    "ownerId": "neutral",
+    "x": 208,
+    "z": 200,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "fortress",
+    "chunkId": "chunk_1_1",
+    "level": 2,
+    "hasShop": true,
+    "foodPrice": 9,
+    "recruitIds": [
+      "empire_recruit",
+      "empire_infantry",
+      "empire_vigla_recruit"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "armor_mail",
+      "horse_war",
+      "lance_knight"
+    ],
+    "tags": [
+      "战略城堡",
+      "帝国"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "garrison",
+      "keep",
+      "wait",
+      "noble_recruit",
+      "siege"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "flax",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "empire_village_1",
+    "name": "帝国河谷村",
+    "settlementType": "village",
+    "culture": "empire",
+    "ownerFactionId": "empire_kingdom",
+    "ownerId": "neutral",
+    "x": 148,
+    "z": 155,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_1_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 9,
+    "recruitIds": [
+      "empire_recruit",
+      "empire_infantry",
+      "empire_vigla_recruit"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "grain"
+    ],
+    "tags": [
+      "绑定村庄",
+      "帝国"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "flax",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "zeonica",
+    "production": {
+      "itemId": "grain",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "empire_village_2",
+    "name": "帝国林泉村",
+    "settlementType": "village",
+    "culture": "empire",
+    "ownerFactionId": "empire_kingdom",
+    "ownerId": "neutral",
+    "x": 155,
+    "z": 202,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_1_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 9,
+    "recruitIds": [
+      "empire_recruit",
+      "empire_infantry",
+      "empire_vigla_recruit"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "olives"
+    ],
+    "tags": [
+      "绑定村庄",
+      "帝国"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "olives",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "flax",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "zeonica",
+    "production": {
+      "itemId": "olives",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "empire_village_3",
+    "name": "帝国边塞村",
+    "settlementType": "village",
+    "culture": "empire",
+    "ownerFactionId": "empire_kingdom",
+    "ownerId": "neutral",
+    "x": 208,
+    "z": 154,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_1_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 9,
+    "recruitIds": [
+      "empire_recruit",
+      "empire_infantry",
+      "empire_vigla_recruit"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "iron"
+    ],
+    "tags": [
+      "绑定村庄",
+      "帝国"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "iron",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "flax",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "thorios",
+    "production": {
+      "itemId": "iron",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "pravend",
+    "name": "普拉汶",
+    "settlementType": "town",
+    "culture": "vlandia",
+    "ownerFactionId": "vlandia_kingdom",
+    "ownerId": "neutral",
+    "x": 55,
+    "z": 54,
+    "biome": "plains",
+    "faction": "neutral",
     "isVisited": false,
     "style": "city",
     "chunkId": "chunk_0_0",
     "level": 3,
     "hasShop": true,
-    "foodPrice": 12,
-    "recruitIds": ["militia", "shieldman", "archer", "light_cav", "heavy_inf", "crossbow", "heavy_cav"],
-    "shopItemIds": ["dao_common", "dao_steel", "spear_iron", "bow_hunter", "bow_strong", "armor_cloth", "armor_light", "armor_heavy", "horse_pony", "horse_war", "horse_heavy", "food_ration"],
-    "produce": [{ "itemId": "salt", "buyPrice": 40 }],
-    "demand": [{ "itemId": "fur", "sellPrice": 110 }],
-    "tags": ["募兵", "装备", "特产", "悬赏"],
-    "innHealHours": 8
+    "foodPrice": 10,
+    "recruitIds": [
+      "vlandia_recruit",
+      "vlandia_footman",
+      "vlandia_crossbow_recruit",
+      "vlandia_levy_horseman"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "grain",
+      "sword_arming",
+      "axe_battle",
+      "lance_knight",
+      "bow_composite",
+      "crossbow_medieval",
+      "armor_gambeson",
+      "armor_mail",
+      "armor_plate",
+      "horse_steppe",
+      "horse_barded",
+      "hardwood",
+      "iron",
+      "salt",
+      "fur",
+      "flax",
+      "wine",
+      "wool",
+      "olives"
+    ],
+    "tags": [
+      "核心城镇",
+      "瓦兰迪亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "tavern",
+      "market",
+      "arena",
+      "smithy",
+      "keep",
+      "wait",
+      "manage"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "fur",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1,
+      1
+    ]
   },
   {
-    "id": "qingxi",
-    "name": "青溪镇",
-    "x": 152,
-    "z": 148,
-    "biome": "watertown",
+    "id": "rovalt",
+    "name": "罗瓦尔特堡",
+    "settlementType": "castle",
+    "culture": "vlandia",
+    "ownerFactionId": "vlandia_kingdom",
+    "ownerId": "neutral",
+    "x": 88,
+    "z": 80,
+    "biome": "plains",
     "faction": "neutral",
     "isVisited": false,
-    "style": "town",
-    "chunkId": "chunk_1_1",
+    "style": "fortress",
+    "chunkId": "chunk_0_0",
     "level": 2,
     "hasShop": true,
-    "foodPrice": 8,
-    "recruitIds": ["militia", "archer"],
-    "shopItemIds": ["bow_hunter", "bow_strong", "food_ration"],
-    "produce": [{ "itemId": "tea", "buyPrice": 35 }],
-    "demand": [{ "itemId": "salt", "sellPrice": 75 }],
-    "tags": ["廉价粮草", "特产", "悬赏"],
-    "innHealHours": 8
+    "foodPrice": 10,
+    "recruitIds": [
+      "vlandia_recruit",
+      "vlandia_footman",
+      "vlandia_squire"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "armor_mail",
+      "horse_war",
+      "lance_knight"
+    ],
+    "tags": [
+      "战略城堡",
+      "瓦兰迪亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "garrison",
+      "keep",
+      "wait",
+      "noble_recruit",
+      "siege"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "fur",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
   },
   {
-    "id": "yanmen",
-    "name": "雁门关",
-    "x": 154,
-    "z": 46,
+    "id": "vlandia_village_1",
+    "name": "瓦兰迪亚河谷村",
+    "settlementType": "village",
+    "culture": "vlandia",
+    "ownerFactionId": "vlandia_kingdom",
+    "ownerId": "neutral",
+    "x": 28,
+    "z": 35,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_0_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 10,
+    "recruitIds": [
+      "vlandia_recruit",
+      "vlandia_footman",
+      "vlandia_squire"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "flax"
+    ],
+    "tags": [
+      "绑定村庄",
+      "瓦兰迪亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "flax",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "fur",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "pravend",
+    "production": {
+      "itemId": "flax",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "vlandia_village_2",
+    "name": "瓦兰迪亚林泉村",
+    "settlementType": "village",
+    "culture": "vlandia",
+    "ownerFactionId": "vlandia_kingdom",
+    "ownerId": "neutral",
+    "x": 35,
+    "z": 82,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_0_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 10,
+    "recruitIds": [
+      "vlandia_recruit",
+      "vlandia_footman",
+      "vlandia_squire"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "wine"
+    ],
+    "tags": [
+      "绑定村庄",
+      "瓦兰迪亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "wine",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "fur",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "pravend",
+    "production": {
+      "itemId": "wine",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "vlandia_village_3",
+    "name": "瓦兰迪亚边塞村",
+    "settlementType": "village",
+    "culture": "vlandia",
+    "ownerFactionId": "vlandia_kingdom",
+    "ownerId": "neutral",
+    "x": 88,
+    "z": 34,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_0_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 10,
+    "recruitIds": [
+      "vlandia_recruit",
+      "vlandia_footman",
+      "vlandia_squire"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "hardwood"
+    ],
+    "tags": [
+      "绑定村庄",
+      "瓦兰迪亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "hardwood",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "fur",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "rovalt",
+    "production": {
+      "itemId": "hardwood",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "balgard",
+    "name": "巴尔加德",
+    "settlementType": "town",
+    "culture": "sturgia",
+    "ownerFactionId": "sturgia_kingdom",
+    "ownerId": "neutral",
+    "x": 295,
+    "z": 54,
+    "biome": "highland",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "city",
+    "chunkId": "chunk_2_0",
+    "level": 3,
+    "hasShop": true,
+    "foodPrice": 11,
+    "recruitIds": [
+      "sturgia_recruit",
+      "sturgia_warrior",
+      "sturgia_hunter",
+      "sturgia_spear_recruit"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "grain",
+      "sword_arming",
+      "axe_battle",
+      "lance_knight",
+      "bow_composite",
+      "crossbow_medieval",
+      "armor_gambeson",
+      "armor_mail",
+      "armor_plate",
+      "horse_steppe",
+      "horse_barded",
+      "hardwood",
+      "iron",
+      "salt",
+      "fur",
+      "flax",
+      "wine",
+      "wool",
+      "olives"
+    ],
+    "tags": [
+      "核心城镇",
+      "斯特吉亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "tavern",
+      "market",
+      "arena",
+      "smithy",
+      "keep",
+      "wait",
+      "manage"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "horse_steppe",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "nevyansk",
+    "name": "涅维扬斯克堡",
+    "settlementType": "castle",
+    "culture": "sturgia",
+    "ownerFactionId": "sturgia_kingdom",
+    "ownerId": "neutral",
+    "x": 328,
+    "z": 80,
+    "biome": "highland",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "fortress",
+    "chunkId": "chunk_2_0",
+    "level": 2,
+    "hasShop": true,
+    "foodPrice": 11,
+    "recruitIds": [
+      "sturgia_recruit",
+      "sturgia_warrior",
+      "sturgia_noble_son"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "armor_mail",
+      "horse_war",
+      "lance_knight"
+    ],
+    "tags": [
+      "战略城堡",
+      "斯特吉亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "garrison",
+      "keep",
+      "wait",
+      "noble_recruit",
+      "siege"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "horse_steppe",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "sturgia_village_1",
+    "name": "斯特吉亚河谷村",
+    "settlementType": "village",
+    "culture": "sturgia",
+    "ownerFactionId": "sturgia_kingdom",
+    "ownerId": "neutral",
+    "x": 268,
+    "z": 35,
+    "biome": "highland",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_2_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 11,
+    "recruitIds": [
+      "sturgia_recruit",
+      "sturgia_warrior",
+      "sturgia_noble_son"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "fur"
+    ],
+    "tags": [
+      "绑定村庄",
+      "斯特吉亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "fur",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "horse_steppe",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "balgard",
+    "production": {
+      "itemId": "fur",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "sturgia_village_2",
+    "name": "斯特吉亚林泉村",
+    "settlementType": "village",
+    "culture": "sturgia",
+    "ownerFactionId": "sturgia_kingdom",
+    "ownerId": "neutral",
+    "x": 275,
+    "z": 82,
+    "biome": "highland",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_2_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 11,
+    "recruitIds": [
+      "sturgia_recruit",
+      "sturgia_warrior",
+      "sturgia_noble_son"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "wool"
+    ],
+    "tags": [
+      "绑定村庄",
+      "斯特吉亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "wool",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "horse_steppe",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "balgard",
+    "production": {
+      "itemId": "wool",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "sturgia_village_3",
+    "name": "斯特吉亚边塞村",
+    "settlementType": "village",
+    "culture": "sturgia",
+    "ownerFactionId": "sturgia_kingdom",
+    "ownerId": "neutral",
+    "x": 328,
+    "z": 34,
+    "biome": "highland",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_2_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 11,
+    "recruitIds": [
+      "sturgia_recruit",
+      "sturgia_warrior",
+      "sturgia_noble_son"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "iron"
+    ],
+    "tags": [
+      "绑定村庄",
+      "斯特吉亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "iron",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "horse_steppe",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "nevyansk",
+    "production": {
+      "itemId": "iron",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "makeb",
+    "name": "马克布",
+    "settlementType": "town",
+    "culture": "khuzait",
+    "ownerFactionId": "khuzait_kingdom",
+    "ownerId": "neutral",
+    "x": 295,
+    "z": 174,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "city",
+    "chunkId": "chunk_2_1",
+    "level": 3,
+    "hasShop": true,
+    "foodPrice": 12,
+    "recruitIds": [
+      "khuzait_nomad",
+      "khuzait_tribal_warrior",
+      "khuzait_hunter",
+      "khuzait_tribal_rider"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "grain",
+      "sword_arming",
+      "axe_battle",
+      "lance_knight",
+      "bow_composite",
+      "crossbow_medieval",
+      "armor_gambeson",
+      "armor_mail",
+      "armor_plate",
+      "horse_steppe",
+      "horse_barded",
+      "hardwood",
+      "iron",
+      "salt",
+      "fur",
+      "flax",
+      "wine",
+      "wool",
+      "olives"
+    ],
+    "tags": [
+      "核心城镇",
+      "库赛特"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "tavern",
+      "market",
+      "arena",
+      "smithy",
+      "keep",
+      "wait",
+      "manage"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "salt",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "akiser",
+    "name": "阿基塞尔堡",
+    "settlementType": "castle",
+    "culture": "khuzait",
+    "ownerFactionId": "khuzait_kingdom",
+    "ownerId": "neutral",
+    "x": 328,
+    "z": 200,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "fortress",
+    "chunkId": "chunk_2_1",
+    "level": 2,
+    "hasShop": true,
+    "foodPrice": 12,
+    "recruitIds": [
+      "khuzait_nomad",
+      "khuzait_tribal_warrior",
+      "khuzait_noble_son"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "armor_mail",
+      "horse_war",
+      "lance_knight"
+    ],
+    "tags": [
+      "战略城堡",
+      "库赛特"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "garrison",
+      "keep",
+      "wait",
+      "noble_recruit",
+      "siege"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "salt",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "khuzait_village_1",
+    "name": "库赛特河谷村",
+    "settlementType": "village",
+    "culture": "khuzait",
+    "ownerFactionId": "khuzait_kingdom",
+    "ownerId": "neutral",
+    "x": 268,
+    "z": 155,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_2_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 12,
+    "recruitIds": [
+      "khuzait_nomad",
+      "khuzait_tribal_warrior",
+      "khuzait_noble_son"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "horse_steppe"
+    ],
+    "tags": [
+      "绑定村庄",
+      "库赛特"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "horse_steppe",
+        "buyPrice": 180
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "salt",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "makeb",
+    "production": {
+      "itemId": "horse_steppe",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "khuzait_village_2",
+    "name": "库赛特林泉村",
+    "settlementType": "village",
+    "culture": "khuzait",
+    "ownerFactionId": "khuzait_kingdom",
+    "ownerId": "neutral",
+    "x": 275,
+    "z": 202,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_2_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 12,
+    "recruitIds": [
+      "khuzait_nomad",
+      "khuzait_tribal_warrior",
+      "khuzait_noble_son"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "wool"
+    ],
+    "tags": [
+      "绑定村庄",
+      "库赛特"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "wool",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "salt",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "makeb",
+    "production": {
+      "itemId": "wool",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "khuzait_village_3",
+    "name": "库赛特边塞村",
+    "settlementType": "village",
+    "culture": "khuzait",
+    "ownerFactionId": "khuzait_kingdom",
+    "ownerId": "neutral",
+    "x": 328,
+    "z": 154,
+    "biome": "plains",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_2_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 12,
+    "recruitIds": [
+      "khuzait_nomad",
+      "khuzait_tribal_warrior",
+      "khuzait_noble_son"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "salt"
+    ],
+    "tags": [
+      "绑定村庄",
+      "库赛特"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "salt",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "salt",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "akiser",
+    "production": {
+      "itemId": "salt",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "quyaz",
+    "name": "库亚兹",
+    "settlementType": "town",
+    "culture": "aserai",
+    "ownerFactionId": "aserai_kingdom",
+    "ownerId": "neutral",
+    "x": 55,
+    "z": 174,
+    "biome": "desert",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "city",
+    "chunkId": "chunk_0_1",
+    "level": 3,
+    "hasShop": true,
+    "foodPrice": 13,
+    "recruitIds": [
+      "aserai_tribesman",
+      "aserai_recruit",
+      "aserai_hunter",
+      "aserai_outrider"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "grain",
+      "sword_arming",
+      "axe_battle",
+      "lance_knight",
+      "bow_composite",
+      "crossbow_medieval",
+      "armor_gambeson",
+      "armor_mail",
+      "armor_plate",
+      "horse_steppe",
+      "horse_barded",
+      "hardwood",
+      "iron",
+      "salt",
+      "fur",
+      "flax",
+      "wine",
+      "wool",
+      "olives"
+    ],
+    "tags": [
+      "核心城镇",
+      "阿塞莱"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "tavern",
+      "market",
+      "arena",
+      "smithy",
+      "keep",
+      "wait",
+      "manage"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "hardwood",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "asqal",
+    "name": "阿斯卡尔堡",
+    "settlementType": "castle",
+    "culture": "aserai",
+    "ownerFactionId": "aserai_kingdom",
+    "ownerId": "neutral",
+    "x": 88,
+    "z": 200,
+    "biome": "desert",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "fortress",
+    "chunkId": "chunk_0_1",
+    "level": 2,
+    "hasShop": true,
+    "foodPrice": 13,
+    "recruitIds": [
+      "aserai_tribesman",
+      "aserai_recruit",
+      "aserai_noble_youth"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "armor_mail",
+      "horse_war",
+      "lance_knight"
+    ],
+    "tags": [
+      "战略城堡",
+      "阿塞莱"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "garrison",
+      "keep",
+      "wait",
+      "noble_recruit",
+      "siege"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "hardwood",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "aserai_village_1",
+    "name": "阿塞莱河谷村",
+    "settlementType": "village",
+    "culture": "aserai",
+    "ownerFactionId": "aserai_kingdom",
+    "ownerId": "neutral",
+    "x": 28,
+    "z": 155,
+    "biome": "desert",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_0_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 13,
+    "recruitIds": [
+      "aserai_tribesman",
+      "aserai_recruit",
+      "aserai_noble_youth"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "salt"
+    ],
+    "tags": [
+      "绑定村庄",
+      "阿塞莱"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "salt",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "hardwood",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "quyaz",
+    "production": {
+      "itemId": "salt",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "aserai_village_2",
+    "name": "阿塞莱林泉村",
+    "settlementType": "village",
+    "culture": "aserai",
+    "ownerFactionId": "aserai_kingdom",
+    "ownerId": "neutral",
+    "x": 35,
+    "z": 202,
+    "biome": "desert",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_0_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 13,
+    "recruitIds": [
+      "aserai_tribesman",
+      "aserai_recruit",
+      "aserai_noble_youth"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "olives"
+    ],
+    "tags": [
+      "绑定村庄",
+      "阿塞莱"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "olives",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "hardwood",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "quyaz",
+    "production": {
+      "itemId": "olives",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "aserai_village_3",
+    "name": "阿塞莱边塞村",
+    "settlementType": "village",
+    "culture": "aserai",
+    "ownerFactionId": "aserai_kingdom",
+    "ownerId": "neutral",
+    "x": 88,
+    "z": 154,
+    "biome": "desert",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_0_1",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 13,
+    "recruitIds": [
+      "aserai_tribesman",
+      "aserai_recruit",
+      "aserai_noble_youth"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "grain"
+    ],
+    "tags": [
+      "绑定村庄",
+      "阿塞莱"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "hardwood",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "asqal",
+    "production": {
+      "itemId": "grain",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "marunath",
+    "name": "马鲁纳斯",
+    "settlementType": "town",
+    "culture": "battania",
+    "ownerFactionId": "battania_kingdom",
+    "ownerId": "neutral",
+    "x": 175,
+    "z": 54,
+    "biome": "highland",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "city",
+    "chunkId": "chunk_1_0",
+    "level": 3,
+    "hasShop": true,
+    "foodPrice": 14,
+    "recruitIds": [
+      "battania_volunteer",
+      "battania_clansman",
+      "battania_woodrunner",
+      "battania_mounted_scout"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "grain",
+      "sword_arming",
+      "axe_battle",
+      "lance_knight",
+      "bow_composite",
+      "crossbow_medieval",
+      "armor_gambeson",
+      "armor_mail",
+      "armor_plate",
+      "horse_steppe",
+      "horse_barded",
+      "hardwood",
+      "iron",
+      "salt",
+      "fur",
+      "flax",
+      "wine",
+      "wool",
+      "olives"
+    ],
+    "tags": [
+      "核心城镇",
+      "巴旦尼亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "tavern",
+      "market",
+      "arena",
+      "smithy",
+      "keep",
+      "wait",
+      "manage"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "grain",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1,
+      1
+    ]
+  },
+  {
+    "id": "pen_cannoc",
+    "name": "彭坎诺克堡",
+    "settlementType": "castle",
+    "culture": "battania",
+    "ownerFactionId": "battania_kingdom",
+    "ownerId": "neutral",
+    "x": 208,
+    "z": 80,
     "biome": "highland",
     "faction": "neutral",
     "isVisited": false,
     "style": "fortress",
     "chunkId": "chunk_1_0",
-    "level": 3,
+    "level": 2,
     "hasShop": true,
-    "foodPrice": 12,
-    "recruitIds": ["light_cav", "heavy_cav"],
-    "shopItemIds": ["horse_war", "horse_heavy", "armor_heavy", "food_ration"],
-    "produce": [{ "itemId": "fur", "buyPrice": 55 }],
-    "demand": [{ "itemId": "tea", "sellPrice": 90 }],
-    "tags": ["战马", "重甲", "特产", "悬赏"],
-    "innHealHours": 8
+    "foodPrice": 14,
+    "recruitIds": [
+      "battania_volunteer",
+      "battania_clansman",
+      "battania_highborn_youth"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "armor_mail",
+      "horse_war",
+      "lance_knight"
+    ],
+    "tags": [
+      "战略城堡",
+      "巴旦尼亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "garrison",
+      "keep",
+      "wait",
+      "noble_recruit",
+      "siege"
+    ],
+    "produce": [
+      {
+        "itemId": "grain",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "grain",
+        "sellPrice": 85
+      }
+    ],
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
   },
   {
-    "id": "heifeng",
-    "name": "黑风寨",
-    "x": 46,
-    "z": 154,
-    "biome": "plains",
-    "faction": "enemy",
+    "id": "battania_village_1",
+    "name": "巴旦尼亚河谷村",
+    "settlementType": "village",
+    "culture": "battania",
+    "ownerFactionId": "battania_kingdom",
+    "ownerId": "neutral",
+    "x": 148,
+    "z": 35,
+    "biome": "highland",
+    "faction": "neutral",
     "isVisited": false,
-    "style": "banditCamp",
-    "chunkId": "chunk_0_1",
-    "level": 2,
-    "hasShop": false,
-    "foodPrice": 0,
-    "recruitIds": [],
-    "shopItemIds": [],
-    "tags": ["敌对山寨"],
-    "innHealHours": 0
+    "style": "village",
+    "chunkId": "chunk_1_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 14,
+    "recruitIds": [
+      "battania_volunteer",
+      "battania_clansman",
+      "battania_highborn_youth"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "hardwood"
+    ],
+    "tags": [
+      "绑定村庄",
+      "巴旦尼亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "hardwood",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "grain",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "marunath",
+    "production": {
+      "itemId": "hardwood",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "battania_village_2",
+    "name": "巴旦尼亚林泉村",
+    "settlementType": "village",
+    "culture": "battania",
+    "ownerFactionId": "battania_kingdom",
+    "ownerId": "neutral",
+    "x": 155,
+    "z": 82,
+    "biome": "highland",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_1_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 14,
+    "recruitIds": [
+      "battania_volunteer",
+      "battania_clansman",
+      "battania_highborn_youth"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "flax"
+    ],
+    "tags": [
+      "绑定村庄",
+      "巴旦尼亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "flax",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "grain",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "marunath",
+    "production": {
+      "itemId": "flax",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "battania_village_3",
+    "name": "巴旦尼亚边塞村",
+    "settlementType": "village",
+    "culture": "battania",
+    "ownerFactionId": "battania_kingdom",
+    "ownerId": "neutral",
+    "x": 208,
+    "z": 34,
+    "biome": "highland",
+    "faction": "neutral",
+    "isVisited": false,
+    "style": "village",
+    "chunkId": "chunk_1_0",
+    "level": 1,
+    "hasShop": true,
+    "foodPrice": 14,
+    "recruitIds": [
+      "battania_volunteer",
+      "battania_clansman",
+      "battania_highborn_youth"
+    ],
+    "shopItemIds": [
+      "food_ration",
+      "fur"
+    ],
+    "tags": [
+      "绑定村庄",
+      "巴旦尼亚"
+    ],
+    "innHealHours": 8,
+    "facilities": [
+      "recruit",
+      "market",
+      "wait"
+    ],
+    "produce": [
+      {
+        "itemId": "fur",
+        "buyPrice": 20
+      }
+    ],
+    "demand": [
+      {
+        "itemId": "grain",
+        "sellPrice": 85
+      }
+    ],
+    "boundSettlementId": "pen_cannoc",
+    "production": {
+      "itemId": "fur",
+      "dailyAmount": 8
+    },
+    "recruitWeights": [
+      6,
+      2,
+      1
+    ]
   }
 ]

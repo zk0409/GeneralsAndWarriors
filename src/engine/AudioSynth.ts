@@ -28,22 +28,25 @@ export class AudioSynth {
     if (typeof window !== 'undefined') {
       // 先监听全局首次交互，兼容移动端对 AudioContext 的自动播放限制。
       window.addEventListener('pointerdown', this.gestureHandler, { once: true, capture: true })
+      window.addEventListener('keydown', this.gestureHandler, { once: true, capture: true })
     }
   }
 
   setVolume(volume: number): void {
     this.externalVolume = clamp(volume)
-    if (this.masterGain) this.masterGain.gain.setValueAtTime(this.getVolume(), this.getContextTime())
+    // 音效独立于 BGM，短平滑避免拖动音量时产生突变。
+    if (this.masterGain) this.masterGain.gain.setTargetAtTime(this.getVolume(), this.getContextTime(), 0.012)
   }
 
   setMuted(muted: boolean): void {
     this.externalMuted = muted
-    if (this.masterGain) this.masterGain.gain.setValueAtTime(this.getVolume(), this.getContextTime())
+    if (this.masterGain) this.masterGain.gain.setTargetAtTime(this.getVolume(), this.getContextTime(), 0.012)
   }
 
   clearExternalSettings(): void {
     this.externalVolume = undefined
     this.externalMuted = undefined
+    if (this.masterGain) this.masterGain.gain.setTargetAtTime(this.getVolume(), this.getContextTime(), 0.012)
   }
 
   attachRendererManager(source: RendererGestureSource): void {
@@ -116,6 +119,7 @@ export class AudioSynth {
 
   dispose(): void {
     if (typeof window !== 'undefined') window.removeEventListener('pointerdown', this.gestureHandler, true)
+    if (typeof window !== 'undefined') window.removeEventListener('keydown', this.gestureHandler, true)
     const context = this.context
     this.context = null
     this.masterGain = null

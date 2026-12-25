@@ -1,0 +1,1030 @@
+[
+  {
+    "id": "empire_kingdom",
+    "name": "卡拉迪亚帝国",
+    "cultureId": "empire",
+    "primaryColor": "#6B2D5C",
+    "secondaryColor": "#D9A441",
+    "banner": {
+      "bgColor": "#6B2D5C",
+      "sigilColor": "#D9A441",
+      "iconId": "eagle"
+    },
+    "kingId": "empire_lord_0",
+    "clans": [
+      {
+        "id": "empire_clan_0",
+        "name": "阿伦尼科斯",
+        "leaderId": "empire_lord_0"
+      },
+      {
+        "id": "empire_clan_1",
+        "name": "科墨诺斯",
+        "leaderId": "empire_lord_1"
+      },
+      {
+        "id": "empire_clan_2",
+        "name": "佩特罗斯",
+        "leaderId": "empire_lord_2"
+      },
+      {
+        "id": "empire_clan_3",
+        "name": "奥斯蒂科斯",
+        "leaderId": "empire_lord_3"
+      }
+    ],
+    "lords": [
+      {
+        "id": "empire_lord_0",
+        "name": "卢孔",
+        "clanName": "阿伦尼科斯",
+        "clanId": "empire_clan_0",
+        "isKing": true,
+        "traits": [
+          "bold"
+        ],
+        "territoryPreference": "town",
+        "partyCapacity": 70,
+        "troopTemplate": [
+          {
+            "troopId": "empire_trained_infantry",
+            "count": 20,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "empire_trained_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "empire_heavy_cavalry",
+            "count": 18,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "zeonica"
+      },
+      {
+        "id": "empire_lord_1",
+        "name": "加里奥斯",
+        "clanName": "科墨诺斯",
+        "clanId": "empire_clan_1",
+        "isKing": false,
+        "traits": [
+          "calculating"
+        ],
+        "territoryPreference": "castle",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "empire_veteran_infantry",
+            "count": 22,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "empire_veteran_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "empire_cataphract",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "thorios"
+      },
+      {
+        "id": "empire_lord_2",
+        "name": "拉盖娅",
+        "clanName": "佩特罗斯",
+        "clanId": "empire_clan_2",
+        "isKing": false,
+        "traits": [
+          "merciful"
+        ],
+        "territoryPreference": "village",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "empire_legionary",
+            "count": 24,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "empire_palatine_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "empire_elite_cataphract",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "zeonica"
+      },
+      {
+        "id": "empire_lord_3",
+        "name": "奥斯蒂科斯",
+        "clanName": "奥斯蒂科斯",
+        "clanId": "empire_clan_3",
+        "isKing": false,
+        "traits": [
+          "raider"
+        ],
+        "territoryPreference": "frontier",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "empire_legionary",
+            "count": 26,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "empire_palatine_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "empire_elite_cataphract",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "thorios"
+      }
+    ],
+    "atWarWith": [
+      "battania_kingdom"
+    ]
+  },
+  {
+    "id": "vlandia_kingdom",
+    "name": "瓦兰迪亚王国",
+    "cultureId": "vlandia",
+    "primaryColor": "#9E2A2B",
+    "secondaryColor": "#E09F3E",
+    "banner": {
+      "bgColor": "#9E2A2B",
+      "sigilColor": "#E09F3E",
+      "iconId": "lion"
+    },
+    "kingId": "vlandia_lord_0",
+    "clans": [
+      {
+        "id": "vlandia_clan_0",
+        "name": "德伊·梅罗克",
+        "leaderId": "vlandia_lord_0"
+      },
+      {
+        "id": "vlandia_clan_1",
+        "name": "德伊·福尔图恩",
+        "leaderId": "vlandia_lord_1"
+      },
+      {
+        "id": "vlandia_clan_2",
+        "name": "德伊·蒂赫尔",
+        "leaderId": "vlandia_lord_2"
+      },
+      {
+        "id": "vlandia_clan_3",
+        "name": "德伊·阿尔马克",
+        "leaderId": "vlandia_lord_3"
+      }
+    ],
+    "lords": [
+      {
+        "id": "vlandia_lord_0",
+        "name": "德泰尔",
+        "clanName": "德伊·梅罗克",
+        "clanId": "vlandia_clan_0",
+        "isKing": true,
+        "traits": [
+          "bold"
+        ],
+        "territoryPreference": "town",
+        "partyCapacity": 70,
+        "troopTemplate": [
+          {
+            "troopId": "vlandia_infantry",
+            "count": 20,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "vlandia_crossbowman",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "vlandia_gallant",
+            "count": 18,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "pravend"
+      },
+      {
+        "id": "vlandia_lord_1",
+        "name": "奥尔蒂斯",
+        "clanName": "德伊·福尔图恩",
+        "clanId": "vlandia_clan_1",
+        "isKing": false,
+        "traits": [
+          "calculating"
+        ],
+        "territoryPreference": "castle",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "vlandia_veteran_infantry",
+            "count": 22,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "vlandia_sharpshooter",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "vlandia_knight",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "rovalt"
+      },
+      {
+        "id": "vlandia_lord_2",
+        "name": "英加泰尔",
+        "clanName": "德伊·蒂赫尔",
+        "clanId": "vlandia_clan_2",
+        "isKing": false,
+        "traits": [
+          "merciful"
+        ],
+        "territoryPreference": "village",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "vlandia_sergeant",
+            "count": 24,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "vlandia_sharpshooter_elite",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "vlandia_banner_knight",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "pravend"
+      },
+      {
+        "id": "vlandia_lord_3",
+        "name": "卡拉蒂尔",
+        "clanName": "德伊·阿尔马克",
+        "clanId": "vlandia_clan_3",
+        "isKing": false,
+        "traits": [
+          "raider"
+        ],
+        "territoryPreference": "frontier",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "vlandia_sergeant",
+            "count": 26,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "vlandia_sharpshooter_elite",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "vlandia_banner_knight",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "rovalt"
+      }
+    ],
+    "atWarWith": [
+      "sturgia_kingdom"
+    ]
+  },
+  {
+    "id": "sturgia_kingdom",
+    "name": "斯特吉亚公国",
+    "cultureId": "sturgia",
+    "primaryColor": "#2B547E",
+    "secondaryColor": "#C8D6E5",
+    "banner": {
+      "bgColor": "#2B547E",
+      "sigilColor": "#C8D6E5",
+      "iconId": "wolf"
+    },
+    "kingId": "sturgia_lord_0",
+    "clans": [
+      {
+        "id": "sturgia_clan_0",
+        "name": "瓦戈维尔",
+        "leaderId": "sturgia_lord_0"
+      },
+      {
+        "id": "sturgia_clan_1",
+        "name": "库拉金",
+        "leaderId": "sturgia_lord_1"
+      },
+      {
+        "id": "sturgia_clan_2",
+        "name": "布罗瓦",
+        "leaderId": "sturgia_lord_2"
+      },
+      {
+        "id": "sturgia_clan_3",
+        "name": "伊索罗夫",
+        "leaderId": "sturgia_lord_3"
+      }
+    ],
+    "lords": [
+      {
+        "id": "sturgia_lord_0",
+        "name": "拉甘瓦德",
+        "clanName": "瓦戈维尔",
+        "clanId": "sturgia_clan_0",
+        "isKing": true,
+        "traits": [
+          "bold"
+        ],
+        "territoryPreference": "town",
+        "partyCapacity": 70,
+        "troopTemplate": [
+          {
+            "troopId": "sturgia_soldier",
+            "count": 20,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "sturgia_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "sturgia_varyag",
+            "count": 18,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "balgard"
+      },
+      {
+        "id": "sturgia_lord_1",
+        "name": "奥列克",
+        "clanName": "库拉金",
+        "clanId": "sturgia_clan_1",
+        "isKing": false,
+        "traits": [
+          "calculating"
+        ],
+        "territoryPreference": "castle",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "sturgia_veteran_warrior",
+            "count": 22,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "sturgia_veteran_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "sturgia_druzhinnik",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "nevyansk"
+      },
+      {
+        "id": "sturgia_lord_2",
+        "name": "戈敦",
+        "clanName": "布罗瓦",
+        "clanId": "sturgia_clan_2",
+        "isKing": false,
+        "traits": [
+          "merciful"
+        ],
+        "territoryPreference": "village",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "sturgia_heavy_axeman",
+            "count": 24,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "sturgia_veteran_bowman",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "sturgia_druzhinnik_champion",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "balgard"
+      },
+      {
+        "id": "sturgia_lord_3",
+        "name": "斯维安娜",
+        "clanName": "伊索罗夫",
+        "clanId": "sturgia_clan_3",
+        "isKing": false,
+        "traits": [
+          "raider"
+        ],
+        "territoryPreference": "frontier",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "sturgia_heavy_axeman",
+            "count": 26,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "sturgia_veteran_bowman",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "sturgia_druzhinnik_champion",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "nevyansk"
+      }
+    ],
+    "atWarWith": [
+      "vlandia_kingdom"
+    ]
+  },
+  {
+    "id": "khuzait_kingdom",
+    "name": "库赛特汗国",
+    "cultureId": "khuzait",
+    "primaryColor": "#2A7B6F",
+    "secondaryColor": "#E2B75F",
+    "banner": {
+      "bgColor": "#2A7B6F",
+      "sigilColor": "#E2B75F",
+      "iconId": "axe"
+    },
+    "kingId": "khuzait_lord_0",
+    "clans": [
+      {
+        "id": "khuzait_clan_0",
+        "name": "乌尔浑",
+        "leaderId": "khuzait_lord_0"
+      },
+      {
+        "id": "khuzait_clan_1",
+        "name": "库尔特",
+        "leaderId": "khuzait_lord_1"
+      },
+      {
+        "id": "khuzait_clan_2",
+        "name": "巴尔图",
+        "leaderId": "khuzait_lord_2"
+      },
+      {
+        "id": "khuzait_clan_3",
+        "name": "阿尔基特",
+        "leaderId": "khuzait_lord_3"
+      }
+    ],
+    "lords": [
+      {
+        "id": "khuzait_lord_0",
+        "name": "蒙楚格",
+        "clanName": "乌尔浑",
+        "clanId": "khuzait_clan_0",
+        "isKing": true,
+        "traits": [
+          "bold"
+        ],
+        "territoryPreference": "town",
+        "partyCapacity": 70,
+        "troopTemplate": [
+          {
+            "troopId": "khuzait_spearman",
+            "count": 20,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "khuzait_horse_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "khuzait_qanqli",
+            "count": 18,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "makeb"
+      },
+      {
+        "id": "khuzait_lord_1",
+        "name": "图鲁格",
+        "clanName": "库尔特",
+        "clanId": "khuzait_clan_1",
+        "isKing": false,
+        "traits": [
+          "calculating"
+        ],
+        "territoryPreference": "castle",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "khuzait_spear_guard",
+            "count": 22,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "khuzait_mounted_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "khuzait_kheshig",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "akiser"
+      },
+      {
+        "id": "khuzait_lord_2",
+        "name": "梅苏伊",
+        "clanName": "巴尔图",
+        "clanId": "khuzait_clan_2",
+        "isKing": false,
+        "traits": [
+          "merciful"
+        ],
+        "territoryPreference": "village",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "khuzait_darkhan",
+            "count": 24,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "khuzait_heavy_horse_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "khuzait_khan_guard",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "makeb"
+      },
+      {
+        "id": "khuzait_lord_3",
+        "name": "阿克鲁姆",
+        "clanName": "阿尔基特",
+        "clanId": "khuzait_clan_3",
+        "isKing": false,
+        "traits": [
+          "raider"
+        ],
+        "territoryPreference": "frontier",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "khuzait_darkhan",
+            "count": 26,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "khuzait_heavy_horse_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "khuzait_khan_guard",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "akiser"
+      }
+    ],
+    "atWarWith": []
+  },
+  {
+    "id": "aserai_kingdom",
+    "name": "阿塞莱苏丹国",
+    "cultureId": "aserai",
+    "primaryColor": "#B67B2B",
+    "secondaryColor": "#F2C14E",
+    "banner": {
+      "bgColor": "#B67B2B",
+      "sigilColor": "#F2C14E",
+      "iconId": "crescent"
+    },
+    "kingId": "aserai_lord_0",
+    "clans": [
+      {
+        "id": "aserai_clan_0",
+        "name": "巴努·胡良",
+        "leaderId": "aserai_lord_0"
+      },
+      {
+        "id": "aserai_clan_1",
+        "name": "巴努·萨兰",
+        "leaderId": "aserai_lord_1"
+      },
+      {
+        "id": "aserai_clan_2",
+        "name": "巴努·卡拉兹",
+        "leaderId": "aserai_lord_2"
+      },
+      {
+        "id": "aserai_clan_3",
+        "name": "巴努·阿斯卡尔",
+        "leaderId": "aserai_lord_3"
+      }
+    ],
+    "lords": [
+      {
+        "id": "aserai_lord_0",
+        "name": "尤奇德",
+        "clanName": "巴努·胡良",
+        "clanId": "aserai_clan_0",
+        "isKing": true,
+        "traits": [
+          "bold"
+        ],
+        "territoryPreference": "town",
+        "partyCapacity": 70,
+        "troopTemplate": [
+          {
+            "troopId": "aserai_infantry",
+            "count": 20,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "aserai_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "aserai_faris",
+            "count": 18,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "quyaz"
+      },
+      {
+        "id": "aserai_lord_1",
+        "name": "阿德拉姆",
+        "clanName": "巴努·萨兰",
+        "clanId": "aserai_clan_1",
+        "isKing": false,
+        "traits": [
+          "calculating"
+        ],
+        "territoryPreference": "castle",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "aserai_veteran_footman",
+            "count": 22,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "aserai_veteran_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "aserai_veteran_faris",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "asqal"
+      },
+      {
+        "id": "aserai_lord_2",
+        "name": "甘尼姆",
+        "clanName": "巴努·卡拉兹",
+        "clanId": "aserai_clan_2",
+        "isKing": false,
+        "traits": [
+          "merciful"
+        ],
+        "territoryPreference": "village",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "aserai_veteran_infantry",
+            "count": 24,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "aserai_master_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "aserai_mameluke_heavy_cavalry",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "quyaz"
+      },
+      {
+        "id": "aserai_lord_3",
+        "name": "胡桑",
+        "clanName": "巴努·阿斯卡尔",
+        "clanId": "aserai_clan_3",
+        "isKing": false,
+        "traits": [
+          "raider"
+        ],
+        "territoryPreference": "frontier",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "aserai_veteran_infantry",
+            "count": 26,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "aserai_master_archer",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "aserai_mameluke_heavy_cavalry",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "asqal"
+      }
+    ],
+    "atWarWith": []
+  },
+  {
+    "id": "battania_kingdom",
+    "name": "巴旦尼亚王国",
+    "cultureId": "battania",
+    "primaryColor": "#2F6B3F",
+    "secondaryColor": "#C48F47",
+    "banner": {
+      "bgColor": "#2F6B3F",
+      "sigilColor": "#C48F47",
+      "iconId": "oak"
+    },
+    "kingId": "battania_lord_0",
+    "clans": [
+      {
+        "id": "battania_clan_0",
+        "name": "芬·格鲁芬多克",
+        "leaderId": "battania_lord_0"
+      },
+      {
+        "id": "battania_clan_1",
+        "name": "芬·厄尔金",
+        "leaderId": "battania_lord_1"
+      },
+      {
+        "id": "battania_clan_2",
+        "name": "芬·梅利迪尔",
+        "leaderId": "battania_lord_2"
+      },
+      {
+        "id": "battania_clan_3",
+        "name": "芬·芬切德",
+        "leaderId": "battania_lord_3"
+      }
+    ],
+    "lords": [
+      {
+        "id": "battania_lord_0",
+        "name": "卡拉多格",
+        "clanName": "芬·格鲁芬多克",
+        "clanId": "battania_clan_0",
+        "isKing": true,
+        "traits": [
+          "bold"
+        ],
+        "territoryPreference": "town",
+        "partyCapacity": 70,
+        "troopTemplate": [
+          {
+            "troopId": "battania_raider",
+            "count": 20,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "battania_falxman",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "battania_hero",
+            "count": 18,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "marunath"
+      },
+      {
+        "id": "battania_lord_1",
+        "name": "厄尔金",
+        "clanName": "芬·厄尔金",
+        "clanId": "battania_clan_1",
+        "isKing": false,
+        "traits": [
+          "calculating"
+        ],
+        "territoryPreference": "castle",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "battania_wildling",
+            "count": 22,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "battania_veteran_falxman",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "battania_fian",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "pen_cannoc"
+      },
+      {
+        "id": "battania_lord_2",
+        "name": "梅利迪尔",
+        "clanName": "芬·梅利迪尔",
+        "clanId": "battania_clan_2",
+        "isKing": false,
+        "traits": [
+          "merciful"
+        ],
+        "territoryPreference": "village",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "battania_heavy_wildling",
+            "count": 24,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "battania_veteran_falx_guard",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "battania_fian_champion",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "marunath"
+      },
+      {
+        "id": "battania_lord_3",
+        "name": "芬切德",
+        "clanName": "芬·芬切德",
+        "clanId": "battania_clan_3",
+        "isKing": false,
+        "traits": [
+          "raider"
+        ],
+        "territoryPreference": "frontier",
+        "partyCapacity": 55,
+        "troopTemplate": [
+          {
+            "troopId": "battania_heavy_wildling",
+            "count": 26,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "battania_veteran_falx_guard",
+            "count": 12,
+            "wounded": 0,
+            "xpPool": 0
+          },
+          {
+            "troopId": "battania_fian_champion",
+            "count": 10,
+            "wounded": 0,
+            "xpPool": 0
+          }
+        ],
+        "initialSettlementId": "pen_cannoc"
+      }
+    ],
+    "atWarWith": [
+      "empire_kingdom"
+    ]
+  }
+]

@@ -1,13 +1,16 @@
 import type { Ref } from 'vue'
 import questsJson from '../config/quests.json'
 import troopsJson from '../config/troops.json'
+import culturesJson from '../config/cultures.json'
+import settlementsJson from '../config/settlements.json'
+import type { CultureConfig } from '../types/overworld'
 import type { BattleResultSummary } from '../types/battle'
 import type { HeroState, QuestProgress, TroopStack } from '../types/game'
 import type { BountyTemplate, QuestTemplate } from '../types/overworld'
 
 interface TroopConfig {
   id: string
-  tier: 1 | 2 | 3
+  tier: number
   recruitCost: number
   xpToUpgrade: number
   upgradeCost: number
@@ -218,23 +221,27 @@ export function createGameProgression(
     for (const loot of result.loot) addInventory(loot.itemId, loot.quantity)
     if (result.victory) {
       battlesWon.value += 1
-      renown.value += enemyTemplateId === 'heifeng_boss' ? 25 : 10
+      const passive = (culturesJson.cultures as CultureConfig[]).find((culture) => culture.id === hero.value.cultureId)?.passives
+      renown.value += Math.round((enemyTemplateId === 'heifeng_boss' ? 25 : 10) * (1 + (passive?.battleRenownBonus ?? 0)))
       recordBountyProgress('hunt', enemyTemplateId)
       checkTutorialProgress({
         type: enemyTemplateId === 'heifeng_boss' ? 'defeatBoss' : 'defeat',
         targetId: enemyTemplateId,
       })
     } else {
-      playerMapPos.value = { x: 42, z: 44 }
+      const home = settlementsJson.find((town) => town.culture === hero.value.cultureId && town.settlementType === 'town')!
+      playerMapPos.value = { x: home.x, z: home.z + 4 }
       morale.value = Math.max(0, morale.value - 10)
     }
     grantHeroXp(result.experienceGained)
     // 战败救济维持最低可玩兵力，避免低资源档无法继续征募。
     if (!result.victory && gold.value < 100 && totalHealthyTroops() < 3) {
       gold.value += 150
-      const stack = party.value.find((entry) => entry.troopId === 'militia')
+      const culture = culturesJson.cultures.find((entry) => entry.id === hero.value.cultureId)!
+      const recruitId = culture.startingParty[0]!.troopId
+      const stack = party.value.find((entry) => entry.troopId === recruitId)
       if (stack) stack.count += 3
-      else party.value.push({ troopId: 'militia', count: 3, wounded: 0, xpPool: 0 })
+      else party.value.push({ troopId: recruitId, count: 3, wounded: 0, xpPool: 0 })
     }
   }
 
@@ -244,7 +251,8 @@ export function createGameProgression(
     const toConfig = getTroop(toId)
     const sources = party.value.filter((entry) => entry.troopId === fromId && entry.count > 0)
     if (sources.length === 0 || !fromConfig || !toConfig || !fromConfig.upgradesTo.includes(toId)) return false
-    const xpRequired = fromConfig.xpToUpgrade || (fromConfig.tier === 1 ? 100 : 260)
+    const passive = (culturesJson.cultures as CultureConfig[]).find((culture) => culture.id === hero.value.cultureId)?.passives
+    const xpRequired = Math.ceil((fromConfig.xpToUpgrade || (fromConfig.tier === 1 ? 100 : 260)) * (1 - (passive?.upgradeXpDiscount ?? 0)))
     const cost = toConfig.upgradeCost || (fromConfig.tier === 1 ? 30 : 80)
     if (sources.reduce((sum, stack) => sum + stack.xpPool, 0) < xpRequired || gold.value < cost) return false
 

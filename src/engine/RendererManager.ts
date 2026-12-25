@@ -89,6 +89,12 @@ export class RendererManager {
     this.resize()
   }
 
+  // 低画质完全关闭阴影，其余档位统一使用柔和边缘采样。
+  setShadowQuality(quality: 'low' | 'medium' | 'high'): void {
+    this.renderer.shadowMap.enabled = quality !== 'low'
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  }
+
   start(): void {
     if (this.disposed) return
     this.active = true

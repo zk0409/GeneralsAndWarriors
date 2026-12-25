@@ -65,7 +65,6 @@ export class Lod0InstanceBatches {
         const unit = this.units[source.unitIndex]!
         if (
           desiredLods[source.unitIndex] !== 0
-          || unit.isHero
           || unit.hp <= 0
           || (source.horsePart && !unit.mounted)
         ) continue
@@ -97,8 +96,6 @@ export class Lod0InstanceBatches {
   private rebuildSources(): void {
     const sourcesByKey = new Map<string, { geometry: THREE.BufferGeometry; outline: boolean; sources: Lod0InstanceSource[] }>()
     for (let unitIndex = 0; unitIndex < this.rigs.length; unitIndex++) {
-      const unit = this.units[unitIndex]!
-      if (unit.isHero) continue
       const rig = this.rigs[unitIndex]!
       for (const part of rig.meshes) {
         part.geometry.clearGroups()
@@ -106,7 +103,8 @@ export class Lod0InstanceBatches {
         const outline = part.parent?.children.find(
           (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.userData.isOutline === true,
         )
-        if (outline && !this.isTinyDecoration(outline.geometry)) {
+        // 细小装饰、武器与细肢体不再建立独立反面描边批次。
+        if (outline && part.userData.noOutline !== true && part.parent?.userData.noOutline !== true && !this.isTinyDecoration(outline.geometry)) {
           this.addSource(sourcesByKey, unitIndex, rig, outline, true)
         }
       }
@@ -122,7 +120,12 @@ export class Lod0InstanceBatches {
         .sort((a, b) => b - a)
         .slice(0, this.maximumInstances)
         .reduce((total, parts) => total + parts, 0))
-      if (!batch) {
+      if (!batch || batch.mesh.instanceMatrix.count < capacity) {
+        // 换装超过原容量时复用批次记录，旧实例缓冲只释放一次。
+        if (batch) {
+          this.scene.remove(batch.mesh)
+          batch.mesh.dispose()
+        }
         const mesh = new THREE.InstancedMesh(
           entry.geometry,
           entry.outline ? this.outlineMaterial : entry.geometry.hasAttribute('color') ? this.lod0VertexColorMaterial : this.lod0Material,
@@ -133,32 +136,19 @@ export class Lod0InstanceBatches {
         mesh.frustumCulled = false
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
         if (!entry.outline) {
-          for (let index = 0; index < mesh.instanceMatrix.count; index++) mesh.setColorAt(index, this.white)
+          // 首次写入即分配整块颜色缓冲，随后只上传有效实例。
+          mesh.setColorAt(0, this.white)
         }
         if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
         this.scene.add(mesh)
-        batch = { mesh, outline: entry.outline, sources: [] }
-        this.batches.push(batch)
-      } else if (batch.mesh.instanceMatrix.count < capacity) {
-        // 武器批次容量按真实最大并发量增长，不再为每单位乘固定部件常数。
-        this.scene.remove(batch.mesh)
-        batch.mesh.dispose()
-        const mesh = new THREE.InstancedMesh(
-          entry.geometry,
-          entry.outline ? this.outlineMaterial : entry.geometry.hasAttribute('color') ? this.lod0VertexColorMaterial : this.lod0Material,
-          capacity,
-        )
-        mesh.name = entry.outline ? 'LOD0 outline parts' : 'LOD0 articulated parts'
-        mesh.count = 0
-        mesh.frustumCulled = false
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-        if (!entry.outline) {
-          for (let index = 0; index < mesh.instanceMatrix.count; index++) mesh.setColorAt(index, this.white)
+        if (batch) batch.mesh = mesh
+        else {
+          batch = { mesh, outline: entry.outline, sources: [] }
+          this.batches.push(batch)
         }
-        if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-        this.scene.add(mesh)
-        batch.mesh = mesh
       }
+      // 仅主要实体参与单光源阴影通道；细杆、马腿和描边不重复投影。
+      batch.mesh.castShadow = !entry.outline && entry.sources.some((source) => source.mesh.userData.noOutline !== true)
       batch.sources.push(...entry.sources)
     }
     for (let index = this.batches.length - 1; index >= 0; index--) {
@@ -178,7 +168,7 @@ export class Lod0InstanceBatches {
   // 微小装饰在近景实例中省去独立背面描边批次。
   private isTinyDecoration(geometry: THREE.BufferGeometry): boolean {
     if (!geometry.boundingSphere) geometry.computeBoundingSphere()
-    return (geometry.boundingSphere?.radius ?? 0) <= 0.12
+    return (geometry.boundingSphere?.radius ?? 0) <= 0.22
   }
 
   // 根据实体父链标记战马部件，以便下马时从批次中隐藏。
@@ -199,11 +189,10 @@ export class Lod0InstanceBatches {
     const material = rig.originalMaterials[rig.meshes.indexOf(mesh)]
       ?? (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material)
     const vertexColored = mesh.geometry.hasAttribute('color')
-    const color = vertexColored
-      ? this.white.clone()
-      : 'color' in material && material.color instanceof THREE.Color
-        ? material.color.clone()
-        : this.white.clone()
+    // 顶点色保留中性细节，材质色仍通过 instanceColor 对白底战袍和盾面染色。
+    const color = 'color' in material && material.color instanceof THREE.Color
+      ? material.color.clone()
+      : this.white.clone()
     let parent: THREE.Object3D | null = mesh
     let horsePart = false
     while (parent && parent !== rig.root) {

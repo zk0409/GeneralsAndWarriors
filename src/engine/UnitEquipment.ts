@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import type { WeaponType } from '../types/game'
 import type { Lod0UnitRig } from './UnitRigTypes'
-import { addPart, boxGeometry, cachedGeometry, coneGeometry, cylinderGeometry, octahedronGeometry, type MeshRecord } from './ProceduralGeometry'
+import { addPart, boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry, octahedronGeometry, type GeometryPart, type MeshRecord } from './ProceduralGeometry'
 
-// 装备状态不持有启动画质，替换时读取模型当前的描边开关。
+// 换装状态只保存当前网格；visualVersion 使实例批次及时重建。
 interface UnitEquipmentState {
   weapon: WeaponType
   color: string
@@ -14,66 +14,83 @@ interface UnitEquipmentState {
 
 const equipmentStates = new WeakMap<Lod0UnitRig, UnitEquipmentState>()
 
-// 武器的实体与描边成对创建，替换时可整体移除包装节点。
-function createWeapon(rig: Lod0UnitRig, weapon: WeaponType, color: string, outlined: boolean): MeshRecord[] {
-  const records: MeshRecord[] = []
-  const add = (
-    geometry: THREE.BufferGeometry,
-    tint: string,
-    position: THREE.Vector3,
-    scale?: THREE.Vector3,
-    rotation?: THREE.Euler,
-  ) => {
-    records.push(addPart(rig.weaponAnchor, geometry, tint, rig.meshes, outlined, position, scale, rotation))
-  }
-  const wood = '#75533B'
-  const metal = '#D9DDE1'
+// 剑、骑枪与复合弓分别合为单几何，固定金属木材色不随阵营复制。
+function createWeapon(rig: Lod0UnitRig, weapon: WeaponType): MeshRecord[] {
+  const wood = new THREE.Color('#70503A')
+  const metal = new THREE.Color('#C8D1D7')
+  const gold = new THREE.Color('#B99A59')
+  let parts: GeometryPart[]
   if (weapon === 'dao') {
-    add(cylinderGeometry(0.035, 0.035, 0.3, 6), wood, new THREE.Vector3(0, -0.1, 0))
-    add(boxGeometry(0.3, 0.055, 0.07), '#D9A441', new THREE.Vector3(0, 0.08, 0))
-    add(boxGeometry(0.085, 0.52, 0.075), metal, new THREE.Vector3(0.02, 0.4, 0), undefined, new THREE.Euler(0, 0, 0.08))
+    parts = [
+      { geometry: cylinderGeometry(0.027, 0.027, 0.20, 6), position: new THREE.Vector3(0, -0.08, 0), color: wood },
+      { geometry: boxGeometry(0.25, 0.045, 0.06), position: new THREE.Vector3(0, 0.04, 0), color: gold },
+      { geometry: boxGeometry(0.065, 0.73, 0.035), position: new THREE.Vector3(0, 0.42, 0), color: metal },
+      { geometry: coneGeometry(0.044, 0.12, 4), position: new THREE.Vector3(0, 0.84, 0), scale: new THREE.Vector3(1, 1, 0.45), color: metal },
+    ]
   } else if (weapon === 'spear') {
-    add(cylinderGeometry(0.035, 0.035, 1.55, 6), wood, new THREE.Vector3(0, 0.28, 0))
-    add(coneGeometry(0.11, 0.3, 6), metal, new THREE.Vector3(0, 1.16, 0))
-    add(boxGeometry(0.15, 0.08, 0.11), '#D9A441', new THREE.Vector3(0, 0.97, 0))
+    parts = [
+      { geometry: cylinderGeometry(0.025, 0.033, 2.0, 6), position: new THREE.Vector3(0, 0.38, 0), color: wood },
+      { geometry: coneGeometry(0.085, 0.32, 5), position: new THREE.Vector3(0, 1.52, 0), color: metal },
+      { geometry: boxGeometry(0.10, 0.065, 0.09), position: new THREE.Vector3(0, 1.34, 0), color: gold },
+    ]
   } else {
-    add(
-      cachedGeometry('bow:arc', () => new THREE.TorusGeometry(0.38, 0.035, 4, 12, Math.PI)),
-      color,
-      new THREE.Vector3(0, 0.05, 0),
-      undefined,
-      new THREE.Euler(0, 0, Math.PI / 2),
-    )
-    add(cylinderGeometry(0.008, 0.008, 0.76, 4), '#E5D4B1', new THREE.Vector3(0, 0.05, 0))
-    add(cylinderGeometry(0.012, 0.012, 0.72, 4), metal, new THREE.Vector3(0.07, 0.05, 0))
+    parts = [
+      { geometry: cachedGeometry('bow:composite', () => new THREE.TorusGeometry(0.42, 0.027, 4, 16, Math.PI)), position: new THREE.Vector3(0, 0.05, 0), rotation: new THREE.Euler(0, 0, Math.PI / 2), color: wood },
+      { geometry: cylinderGeometry(0.006, 0.006, 0.84, 4), position: new THREE.Vector3(0, 0.05, 0), color: new THREE.Color('#D7CBA8') },
+      { geometry: cylinderGeometry(0.009, 0.009, 0.80, 4), position: new THREE.Vector3(0, 0.05, 0.06), rotation: new THREE.Euler(Math.PI / 2, 0, 0), color: metal },
+    ]
   }
-  return records
+  const record = addPart(rig.weaponAnchor, composeGeometry(`equipment:weapon:${weapon}`, parts), 0xffffff, rig.meshes, false)
+  record.mesh.userData.noOutline = true
+  if (weapon === 'bow') {
+    // 箭囊跟随躯干，弓与箭囊分属不同关节，换装时一起回收。
+    const quiverParts: GeometryPart[] = [
+      { geometry: cylinderGeometry(0.085, 0.071, 0.42, 7), color: wood },
+    ]
+    for (const x of [-0.042, 0, 0.042]) {
+      quiverParts.push({ geometry: cylinderGeometry(0.009, 0.009, 0.38, 4), position: new THREE.Vector3(x, 0.20, 0), color: gold })
+    }
+    const quiver = addPart(rig.bodyPivot, composeGeometry('equipment:quiver', quiverParts), 0xffffff, rig.meshes, false, new THREE.Vector3(0.13, 0.16, -0.23), undefined, new THREE.Euler(0, 0, -0.29))
+    quiver.mesh.userData.noOutline = true
+    return [record, quiver]
+  }
+  return [record]
 }
 
-// 盾牌外形随武器更新，避免换刀枪后保留旧装备的描边与实体。
+// 圆盾与鸢盾各占一批；白色盾面接收实例色，盾脐与饰边并入顶点色。
 function createShield(rig: Lod0UnitRig, state: UnitEquipmentState, outlined: boolean): MeshRecord[] {
-  if (!state.hasShield) return []
-  const records: MeshRecord[] = []
-  if (state.weapon === 'dao') {
-    records.push(addPart(rig.shieldAnchor, cylinderGeometry(0.27, 0.27, 0.1, 10), state.color, rig.meshes, outlined, undefined, undefined, new THREE.Euler(Math.PI / 2, 0, 0)))
-    records.push(addPart(rig.shieldAnchor, octahedronGeometry(0.075), '#D9A441', rig.meshes, outlined))
-  } else {
-    records.push(addPart(rig.shieldAnchor, boxGeometry(0.43, 0.55, 0.1), state.color, rig.meshes, outlined))
-    records.push(addPart(rig.shieldAnchor, boxGeometry(0.07, 0.4, 0.025), '#D9A441', rig.meshes, outlined, new THREE.Vector3(0, 0, 0.06)))
-  }
-  return records
+  if (!state.hasShield || state.weapon === 'bow') return []
+  const round = state.weapon === 'dao'
+  const surface = round
+    ? cylinderGeometry(0.285, 0.285, 0.065, 12)
+    : cachedGeometry('shield:kite', () => {
+        const shape = new THREE.Shape()
+        shape.moveTo(-0.235, 0.30)
+        shape.lineTo(0, 0.38)
+        shape.lineTo(0.235, 0.30)
+        shape.lineTo(0.19, -0.05)
+        shape.lineTo(0, -0.49)
+        shape.lineTo(-0.19, -0.05)
+        shape.closePath()
+        return new THREE.ExtrudeGeometry(shape, { depth: 0.055, bevelEnabled: false })
+      })
+  const geometry = composeGeometry(`equipment:shield:${round ? 'round' : 'kite'}`, [
+    { geometry: surface, ...(round ? { rotation: new THREE.Euler(Math.PI / 2, 0, 0) } : {}), color: new THREE.Color(0xffffff) },
+    { geometry: octahedronGeometry(round ? 0.085 : 0.060), position: new THREE.Vector3(0, 0.02, 0.065), scale: new THREE.Vector3(1, 1, 0.6), color: new THREE.Color('#AEB6B6') },
+    ...(!round ? [{ geometry: boxGeometry(0.035, 0.57, 0.018), position: new THREE.Vector3(0, 0.01, 0.069), color: new THREE.Color('#D7C58F') }] : []),
+  ])
+  return [addPart(rig.shieldAnchor, geometry, state.color, rig.meshes, outlined)]
 }
 
-// 记录初始装备，闪白材质索引由调用方完成首次快照。
+// 首次装备完成后由骨架工厂统一保存原材质。
 export function initializeUnitEquipment(rig: Lod0UnitRig, weapon: WeaponType, color: string, hasShield: boolean): void {
   const state: UnitEquipmentState = { weapon, color, hasShield, weaponRecords: [], shieldRecords: [] }
-  const outlined = rig.root.userData.outlinesVisible !== false
-  state.weaponRecords = createWeapon(rig, weapon, color, outlined)
-  state.shieldRecords = createShield(rig, state, outlined)
+  state.weaponRecords = createWeapon(rig, weapon)
+  state.shieldRecords = createShield(rig, state, rig.root.userData.outlinesVisible !== false)
   equipmentStates.set(rig, state)
 }
 
-// 替换装备时同步实体、描边、闪白索引和实例批次版本。
+// 热换装同步移除旧索引，避免命中闪白恢复到已经卸载的材质。
 export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType): void {
   const state = equipmentStates.get(rig)
   if (!state || state.weapon === weapon) return
@@ -85,45 +102,83 @@ export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType): void {
     rig.originalMaterials.splice(index, 1)
   }
   state.weapon = weapon
-  const outlined = rig.root.userData.outlinesVisible !== false
-  state.weaponRecords = createWeapon(rig, weapon, state.color, outlined)
-  state.shieldRecords = createShield(rig, state, outlined)
+  state.weaponRecords = createWeapon(rig, weapon)
+  state.shieldRecords = createShield(rig, state, rig.root.userData.outlinesVisible !== false)
   rig.originalMaterials.push(...[...state.weaponRecords, ...state.shieldRecords].map((record) => record.mesh.material as THREE.Material))
   rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
 }
 
-// 马匹以 +Z 为前方，腿与头部可直接使用骑手一致的 X 轴摆动。
-export function createHorse(root: THREE.Group, meshes: THREE.Mesh[], outlined: boolean): NonNullable<Lod0UnitRig['horse']> {
+// 马身、马头、四蹄和马尾各用一种跨阵营几何，鞍具与马铠并入马身。
+export function createHorse(
+  root: THREE.Group,
+  meshes: THREE.Mesh[],
+  outlined: boolean,
+  barded = false,
+  bannerColor = '#A34F40',
+): NonNullable<Lod0UnitRig['horse']> {
   const horseRoot = new THREE.Group()
   root.add(horseRoot)
-  const horseColor = '#72513E'
-  const maneColor = '#3A2925'
-  addPart(horseRoot, boxGeometry(0.44, 0.68, 1.35), horseColor, meshes, outlined, new THREE.Vector3(0, 0.8, 0), undefined, new THREE.Euler(0.08, 0, 0))
+  const coat = new THREE.Color('#735544')
+  const mane = new THREE.Color('#302A27')
+  const leather = new THREE.Color('#4B3729')
+  const bodyGeometry = composeGeometry('horse:body', [
+    { geometry: cachedGeometry('horse:barrel', () => new THREE.IcosahedronGeometry(0.55, 1)), position: new THREE.Vector3(0, 1.05, -0.02), scale: new THREE.Vector3(0.64, 0.82, 1.65), color: coat },
+    { geometry: boxGeometry(0.36, 0.60, 0.34), position: new THREE.Vector3(0, 1.35, 0.55), rotation: new THREE.Euler(0.43, 0, 0), color: coat },
+    { geometry: boxGeometry(0.10, 0.57, 0.19), position: new THREE.Vector3(0, 1.48, 0.40), rotation: new THREE.Euler(0.43, 0, 0), color: mane },
+    { geometry: boxGeometry(0.43, 0.13, 0.55), position: new THREE.Vector3(0, 1.49, -0.12), color: leather },
+    { geometry: boxGeometry(0.46, 0.24, 0.12), position: new THREE.Vector3(0, 1.56, -0.36), color: leather },
+    { geometry: boxGeometry(0.49, 0.055, 0.14), position: new THREE.Vector3(0, 1.43, 0.15), color: new THREE.Color('#8F989A') },
+  ])
+  addPart(horseRoot, bodyGeometry, 0xffffff, meshes, outlined)
+  if (barded) {
+    // 马衣复用战袍几何；高阶马铠由实例色与固定鞍具形成层次。
+    for (const side of [-1, 1]) {
+      const cloth = addPart(horseRoot, boxGeometry(0.24, 0.61, 0.025), bannerColor, meshes, false, new THREE.Vector3(side * 0.345, 1.05, -0.18), new THREE.Vector3(3.5, 1, 1), new THREE.Euler(0, Math.PI / 2, 0))
+      cloth.mesh.userData.noOutline = true
+    }
+  }
   const horseHead = new THREE.Group()
-  horseHead.position.set(0, 1.08, 0.68)
+  horseHead.position.set(0, 1.69, 0.75)
   horseRoot.add(horseHead)
-  addPart(horseHead, boxGeometry(0.34, 0.56, 0.52), horseColor, meshes, outlined, new THREE.Vector3(0, 0, 0.08), undefined, new THREE.Euler(0.38, 0, 0))
-  addPart(horseHead, coneGeometry(0.12, 0.25, 5), maneColor, meshes, outlined, new THREE.Vector3(0, 0.34, 0.2), undefined, new THREE.Euler(0.6, 0, 0))
-  addPart(horseRoot, boxGeometry(0.3, 0.52, 0.3), maneColor, meshes, outlined, new THREE.Vector3(0, 1.12, 0.47), undefined, new THREE.Euler(0.36, 0, 0))
-  // 尾巴与马头分列纵轴两端，远近景朝向保持一致。
-  addPart(horseRoot, boxGeometry(0.12, 0.55, 0.12), maneColor, meshes, outlined, new THREE.Vector3(0, 0.7, -0.72), undefined, new THREE.Euler(-0.3, 0, 0))
+  addPart(horseHead, composeGeometry('horse:head', [
+    { geometry: boxGeometry(0.245, 0.30, 0.45), position: new THREE.Vector3(0, -0.035, 0.12), rotation: new THREE.Euler(0.42, 0, 0), color: coat },
+    { geometry: boxGeometry(0.255, 0.17, 0.18), position: new THREE.Vector3(0, -0.17, 0.35), color: mane },
+    { geometry: coneGeometry(0.052, 0.17, 4), position: new THREE.Vector3(-0.08, 0.20, 0.015), color: coat },
+    { geometry: coneGeometry(0.052, 0.17, 4), position: new THREE.Vector3(0.08, 0.20, 0.015), color: coat },
+    { geometry: boxGeometry(0.27, 0.045, 0.055), position: new THREE.Vector3(0, -0.16, 0.32), color: leather },
+  ]), 0xffffff, meshes, outlined)
+  const legGeometry = composeGeometry('horse:leg', [
+    { geometry: cylinderGeometry(0.072, 0.042, 0.75, 6), position: new THREE.Vector3(0, -0.37, 0), color: coat },
+    { geometry: boxGeometry(0.13, 0.12, 0.19), position: new THREE.Vector3(0, -0.77, 0.035), color: mane },
+  ])
   const horseLegs: THREE.Object3D[] = []
-  for (const z of [-0.45, 0.42]) {
-    for (const x of [-0.16, 0.16]) {
+  for (const z of [-0.53, 0.48]) {
+    for (const x of [-0.225, 0.225]) {
       const leg = new THREE.Group()
-      leg.position.set(x, 0.49, z)
+      leg.position.set(x, 0.84, z)
       horseRoot.add(leg)
-      addPart(leg, cylinderGeometry(0.065, 0.045, 0.67, 5), horseColor, meshes, outlined, new THREE.Vector3(0, -0.31, 0))
-      addPart(leg, boxGeometry(0.16, 0.1, 0.13), '#3A2925', meshes, outlined, new THREE.Vector3(0, -0.64, 0.02))
+      const record = addPart(leg, legGeometry, 0xffffff, meshes, false)
+      record.mesh.userData.noOutline = true
       horseLegs.push(leg)
     }
   }
-  return { horseRoot, horseHead, horseLegs }
+  const horseTail = new THREE.Group()
+  horseTail.position.set(0, 1.28, -0.75)
+  horseRoot.add(horseTail)
+  const tail = addPart(horseTail, composeGeometry('horse:tail', [
+    { geometry: coneGeometry(0.085, 0.64, 5), position: new THREE.Vector3(0, -0.28, -0.12), rotation: new THREE.Euler(-0.35, 0, Math.PI), color: mane },
+  ]), 0xffffff, meshes, false)
+  tail.mesh.userData.noOutline = true
+  return { horseRoot, horseHead, horseLegs, horseTail }
 }
 
-// 骑乘切换不销毁马匹，后续上马继续使用现有部件与描边。
+// 步骑切换保留所有节点，实例源根据 mounted 字段跳过隐藏马匹。
 export function setUnitMounted(rig: Lod0UnitRig, mounted: boolean): void {
   if (!rig.horse) return
   rig.horse.horseRoot.visible = mounted
-  rig.bodyPivot.position.y = mounted ? 1.38 : 0.94
+  rig.bodyPivot.position.y = mounted ? 1.64 : 0.98
+  rig.leftLeg.position.x = mounted ? -0.20 : -0.11
+  rig.rightLeg.position.x = mounted ? 0.20 : 0.11
+  rig.leftLeg.rotation.z = mounted ? -0.20 : 0
+  rig.rightLeg.rotation.z = mounted ? 0.20 : 0
 }

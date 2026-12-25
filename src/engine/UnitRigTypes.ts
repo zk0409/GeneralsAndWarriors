@@ -9,7 +9,7 @@ export interface UnitVisualSpec {
   hasShield: boolean
   mounted: boolean
   isHero: boolean
-  tier: 1 | 2 | 3
+  tier: number
   accentColor?: string
 }
 
@@ -30,6 +30,8 @@ export interface Lod0UnitRig {
     horseRoot: THREE.Group
     horseHead: THREE.Object3D
     horseLegs: THREE.Object3D[]
+    // 马尾保留独立关节，奔跑时随速度飘摆。
+    horseTail?: THREE.Object3D
   }
   meshes: THREE.Mesh[]
   originalMaterials: THREE.Material[]
@@ -42,6 +44,7 @@ export type Lod1Archetype = 'infantry' | 'shield' | 'archer' | 'cavalry'
 export type MiniatureTownStyle =
   | 'town'
   | 'city'
+  | 'castle'
   | 'fortress'
   | 'pass'
   | 'banditCamp'

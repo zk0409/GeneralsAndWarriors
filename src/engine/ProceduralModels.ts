@@ -3,5 +3,5 @@ export type { Lod0UnitRig, Lod1Archetype, MiniatureTownStyle, UnitVisualSpec } f
 export { createLod0Unit } from './UnitRigFactory'
 export { setUnitMounted, setUnitWeapon } from './UnitEquipment'
 export { getLod1Geometry, getLod2Geometry } from './SimplifiedUnitGeometry'
-export { createMiniatureTown, createPalisadeSegment, createPineTreeGeometry, createRockGeometry } from './WorldModels'
+export { animateMiniatureFlags, createMiniatureTown, createPalisadeSegment, createPineTreeGeometry, createRockGeometry } from './WorldModels'
 export { disposeProceduralGeometries } from './ProceduralGeometry'

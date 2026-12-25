@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { Lod0UnitRig } from '../engine/ProceduralModels'
+import type { Lod0UnitRig, UnitVisualSpec } from '../engine/ProceduralModels'
 import type { LodLevel } from '../types/battle'
 import type { CommandState, SquadType, WeaponType } from '../types/game'
 import type { VFXUnit } from './BattleVFX'
@@ -12,7 +12,7 @@ export interface CombatUnit extends VFXUnit {
   troopId: string
   troopName: string
   squadType: SquadType
-  tier: 1 | 2 | 3
+  tier: UnitVisualSpec['tier']
   inFrustum: boolean
   lod: LodLevel
   aiState: AIState

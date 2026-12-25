@@ -1,80 +1,242 @@
 [
   {
     "id": "bandit_small",
-    "name": "流寇小股",
+    "name": "劫匪小股",
     "origin": "ranger",
     "faction": "bandit",
-    "power": 150,
+    "power": 132,
     "minSize": 8,
-    "maxSize": 15,
-    "squads": [{ "troopId": "militia", "count": 12, "wounded": 0, "xpPool": 0 }],
-    "troopPools": [{ "troopId": "militia", "minCount": 8, "maxCount": 15 }],
-    "spawnZoneIds": ["zone_yunjing_bandits", "zone_qingxi_bandits"]
+    "maxSize": 16,
+    "squads": [
+      {
+        "troopId": "looter",
+        "count": 12,
+        "wounded": 0,
+        "xpPool": 0
+      }
+    ],
+    "troopPools": [
+      {
+        "troopId": "looter",
+        "minCount": 10,
+        "maxCount": 14
+      }
+    ],
+    "spawnZoneIds": [
+      "zone_empire_bandits",
+      "zone_vlandia_bandits"
+    ]
   },
   {
     "id": "rebel_medium",
-    "name": "叛军偏师",
+    "name": "森林强盗",
     "origin": "commander",
-    "faction": "enemy",
-    "power": 680,
-    "minSize": 20,
-    "maxSize": 35,
+    "faction": "bandit",
+    "power": 690,
+    "minSize": 18,
+    "maxSize": 26,
     "squads": [
-      { "troopId": "shieldman", "count": 14, "wounded": 0, "xpPool": 0 },
-      { "troopId": "archer", "count": 8, "wounded": 0, "xpPool": 0 },
-      { "troopId": "light_cav", "count": 4, "wounded": 0, "xpPool": 0 }
+      {
+        "troopId": "forest_bandit",
+        "count": 14,
+        "wounded": 0,
+        "xpPool": 0
+      },
+      {
+        "troopId": "looter",
+        "count": 8,
+        "wounded": 0,
+        "xpPool": 0
+      }
     ],
     "troopPools": [
-      { "troopId": "shieldman", "minCount": 10, "maxCount": 18 },
-      { "troopId": "archer", "minCount": 5, "maxCount": 10 },
-      { "troopId": "light_cav", "minCount": 2, "maxCount": 6 }
+      {
+        "troopId": "forest_bandit",
+        "minCount": 12,
+        "maxCount": 16
+      },
+      {
+        "troopId": "looter",
+        "minCount": 6,
+        "maxCount": 10
+      }
     ],
-    "spawnZoneIds": ["zone_road_rebels", "zone_heifeng_rebels"]
+    "spawnZoneIds": [
+      "zone_battania_bandits",
+      "zone_battania_raiders"
+    ]
   },
   {
     "id": "elite_large",
-    "name": "敌国精锐",
+    "name": "北境海寇",
     "origin": "commander",
-    "faction": "enemy",
-    "power": 1800,
-    "minSize": 45,
-    "maxSize": 55,
+    "faction": "bandit",
+    "power": 1775,
+    "minSize": 21,
+    "maxSize": 29,
     "squads": [
-      { "troopId": "heavy_inf", "count": 18, "wounded": 0, "xpPool": 0 },
-      { "troopId": "crossbow", "count": 12, "wounded": 0, "xpPool": 0 },
-      { "troopId": "heavy_cav", "count": 10, "wounded": 0, "xpPool": 0 },
-      { "troopId": "shieldman", "count": 10, "wounded": 0, "xpPool": 0 }
+      {
+        "troopId": "sea_raider",
+        "count": 25,
+        "wounded": 0,
+        "xpPool": 0
+      }
     ],
     "troopPools": [
-      { "troopId": "heavy_inf", "minCount": 15, "maxCount": 22 },
-      { "troopId": "crossbow", "minCount": 8, "maxCount": 15 },
-      { "troopId": "heavy_cav", "minCount": 7, "maxCount": 12 },
-      { "troopId": "shieldman", "minCount": 8, "maxCount": 14 }
+      {
+        "troopId": "sea_raider",
+        "minCount": 23,
+        "maxCount": 27
+      }
     ],
-    "spawnZoneIds": ["zone_yanmen_elites"]
+    "spawnZoneIds": [
+      "zone_sturgia_bandits",
+      "zone_sturgia_raiders"
+    ]
   },
   {
     "id": "heifeng_boss",
-    "name": "黑风寨首领偏师",
+    "name": "黑风盗匪首领",
     "origin": "commander",
     "faction": "bandit",
-    "power": 1900,
-    "minSize": 45,
-    "maxSize": 55,
+    "power": 2754,
+    "minSize": 46,
+    "maxSize": 54,
     "squads": [
-      { "troopId": "heavy_inf", "count": 16, "wounded": 0, "xpPool": 0 },
-      { "troopId": "shieldman", "count": 14, "wounded": 0, "xpPool": 0 },
-      { "troopId": "archer", "count": 10, "wounded": 0, "xpPool": 0 },
-      { "troopId": "light_cav", "count": 10, "wounded": 0, "xpPool": 0 }
+      {
+        "troopId": "empire_legionary",
+        "count": 16,
+        "wounded": 0,
+        "xpPool": 0
+      },
+      {
+        "troopId": "empire_infantry",
+        "count": 14,
+        "wounded": 0,
+        "xpPool": 0
+      },
+      {
+        "troopId": "empire_archer",
+        "count": 10,
+        "wounded": 0,
+        "xpPool": 0
+      },
+      {
+        "troopId": "empire_horseman",
+        "count": 10,
+        "wounded": 0,
+        "xpPool": 0
+      }
     ],
     "troopPools": [
-      { "troopId": "heavy_inf", "minCount": 14, "maxCount": 20 },
-      { "troopId": "shieldman", "minCount": 10, "maxCount": 18 },
-      { "troopId": "archer", "minCount": 8, "maxCount": 13 },
-      { "troopId": "light_cav", "minCount": 7, "maxCount": 12 }
+      {
+        "troopId": "empire_legionary",
+        "minCount": 14,
+        "maxCount": 18
+      },
+      {
+        "troopId": "empire_infantry",
+        "minCount": 12,
+        "maxCount": 16
+      },
+      {
+        "troopId": "empire_archer",
+        "minCount": 8,
+        "maxCount": 12
+      },
+      {
+        "troopId": "empire_horseman",
+        "minCount": 8,
+        "maxCount": 12
+      }
     ],
-    "spawnZoneIds": ["zone_heifeng_boss"],
+    "spawnZoneIds": [
+      "zone_empire_raiders"
+    ],
     "objective": "tutorial_step_4",
     "boss": true
+  },
+  {
+    "id": "steppe_raiders",
+    "name": "草原响马",
+    "origin": "ranger",
+    "faction": "bandit",
+    "power": 686,
+    "squads": [
+      {
+        "troopId": "steppe_bandit",
+        "count": 14,
+        "wounded": 0,
+        "xpPool": 0
+      }
+    ],
+    "spawnZoneIds": [
+      "zone_khuzait_bandits",
+      "zone_khuzait_raiders"
+    ],
+    "minSize": 10,
+    "maxSize": 18,
+    "troopPools": [
+      {
+        "troopId": "steppe_bandit",
+        "minCount": 12,
+        "maxCount": 16
+      }
+    ]
+  },
+  {
+    "id": "desert_raiders",
+    "name": "沙漠游匪",
+    "origin": "ranger",
+    "faction": "bandit",
+    "power": 686,
+    "squads": [
+      {
+        "troopId": "desert_bandit",
+        "count": 14,
+        "wounded": 0,
+        "xpPool": 0
+      }
+    ],
+    "spawnZoneIds": [
+      "zone_aserai_bandits",
+      "zone_aserai_raiders"
+    ],
+    "minSize": 10,
+    "maxSize": 18,
+    "troopPools": [
+      {
+        "troopId": "desert_bandit",
+        "minCount": 12,
+        "maxCount": 16
+      }
+    ]
+  },
+  {
+    "id": "coastal_raiders",
+    "name": "海岸劫匪",
+    "origin": "ranger",
+    "faction": "bandit",
+    "power": 994,
+    "squads": [
+      {
+        "troopId": "sea_raider",
+        "count": 14,
+        "wounded": 0,
+        "xpPool": 0
+      }
+    ],
+    "spawnZoneIds": [
+      "zone_vlandia_raiders"
+    ],
+    "minSize": 10,
+    "maxSize": 18,
+    "troopPools": [
+      {
+        "troopId": "sea_raider",
+        "minCount": 12,
+        "maxCount": 16
+      }
+    ]
   }
 ]

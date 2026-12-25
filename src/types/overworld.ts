@@ -1,4 +1,112 @@
-import type { BiomeType, HeroOriginId, TroopStack } from './game'
+import type { BiomeType, ClanBanner, CultureId, HeroOriginId, TroopStack, WorldFactionId } from './game'
+
+// 文化被动集中声明，经济、晋升与行军读取同一份配置。
+export interface CultureConfig {
+  id: CultureId
+  name: string
+  description: string
+  primaryColor: string
+  secondaryColor: string
+  bannerIconId: string
+  passives: {
+    garrisonWageDiscount?: number
+    siegeBuildBonus?: number
+    battleRenownBonus?: number
+    upgradeXpDiscount?: number
+    snowForestSpeedBonus?: number
+    recruitCostDiscount?: number
+    mountedMapSpeedBonus?: number
+    desertSpeedBonus?: number
+    tradePenaltyReduction?: number
+    forestSpeedBonus?: number
+    visionBonus?: number
+  }
+  startingSettlementId: string
+  startingGold: number
+  startingFood: number
+  startingEquipment: import('./game').HeroState['equipment']
+  startingParty: TroopStack[]
+}
+
+export interface LifeBackgroundOption {
+  id: string
+  title: string
+  description: string
+  stats: Partial<import('./game').HeroState['stats']>
+  goldBonus: number
+  foodBonus: number
+  equipmentIds: string[]
+  cultureTroopBonus: number
+}
+
+export interface FactionConfig {
+  id: WorldFactionId
+  name: string
+  cultureId: CultureId
+  primaryColor: string
+  secondaryColor: string
+  banner: ClanBanner
+  kingId: string
+  atWarWith: string[]
+  clans: Array<{ id: string; name: string; leaderId: string }>
+  lords: LordConfig[]
+}
+
+export interface LordConfig {
+  id: string
+  name: string
+  clanName: string
+  clanId: string
+  isKing: boolean
+  traits: string[]
+  territoryPreference: string
+  partyCapacity: number
+  troopTemplate: TroopStack[]
+  initialSettlementId: string
+}
+
+export type LordAction = 'patrol' | 'recruit' | 'hunt_bandits' | 'attack_lord' | 'raid_village' | 'resting'
+export interface WorldLordEntity {
+  id: string
+  factionId: WorldFactionId
+  name: string
+  clanName: string
+  x: number
+  z: number
+  troops: TroopStack[]
+  action: LordAction
+  targetId?: string
+  recoveryUntilDay: number
+  actionProgress: number
+}
+
+export interface VillagerParty {
+  id: string
+  name: string
+  villageId: string
+  destinationId: string
+  factionId: WorldFactionId
+  x: number
+  z: number
+  returning: boolean
+  cargo: { itemId: string; quantity: number }
+}
+
+export interface TownState {
+  lastRefreshDay: number
+  availableRecruits: string[]
+  ownerId: 'player' | 'enemy' | 'neutral'
+  ownerFactionId: WorldFactionId
+  diplomacyStatus: 'neutral' | 'war' | 'vassal'
+  prosperity: number
+  treasury: number
+  foodReserve: number
+  garrison: TroopStack[]
+  raidedUntilDay: number
+  lastVillagerDay: number
+  marketStock: Record<string, number>
+  recruitStock: Record<string, number>
+}
 
 export interface WorldBounds {
   minX: number
@@ -13,6 +121,9 @@ export interface WorldChunkConfig {
   cx: number
   cz: number
   biome: BiomeType
+  culture?: CultureId
+  name?: string
+  terrain?: 'plains' | 'coast' | 'snow_forest' | 'steppe' | 'desert' | 'forest'
   townIds: string[]
   spawnZoneIds: string[]
   width?: number
@@ -40,6 +151,12 @@ export interface RoadSegment {
 export interface TownConfig {
   id: string
   name: string
+  settlementType?: 'town' | 'castle' | 'village'
+  culture?: CultureId
+  ownerFactionId?: WorldFactionId
+  boundSettlementId?: string
+  production?: { itemId: string; dailyAmount: number }
+  facilities?: string[]
   x: number
   z: number
   biome: BiomeType
@@ -52,6 +169,7 @@ export interface TownConfig {
   hasShop?: boolean
   foodPrice?: number
   recruitIds?: string[]
+  recruitWeights?: number[]
   shopItemIds?: string[]
   tags?: string[]
   innHealHours?: number
@@ -83,6 +201,9 @@ export interface EncounterAssessment {
   recommended: boolean
   enemyTroops?: TroopStack[]
   playerTroops?: TroopStack[]
+  encounterType?: 'bandit' | 'lord'
+  factionId?: WorldFactionId
+  hostile?: boolean
   label?: '大优' | '势均力敌' | '极度危险'
 }
 
@@ -109,6 +230,7 @@ export interface ItemConfig {
 
 export interface OriginConfig {
   id: HeroOriginId
+  cultureId?: CultureId
   name: string
   description: string
   stats: { might: number; leadership: number; vitality: number }

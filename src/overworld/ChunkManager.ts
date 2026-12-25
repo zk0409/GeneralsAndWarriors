@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import worldConfigJson from '../config/worldChunks.json'
 import townsJson from '../config/towns.json'
-import { BIOME_PALETTES, getToonMaterial } from '../engine/ToonMaterialFactory'
-import { createMiniatureTown, createPineTreeGeometry, createRockGeometry } from '../engine/ProceduralModels'
+import factionsJson from '../config/factions.json'
+import { BIOME_PALETTES, getProceduralWaterTexture, getToonMaterial } from '../engine/ToonMaterialFactory'
+import { animateMiniatureFlags, createMiniatureTown, createPineTreeGeometry, createRockGeometry } from '../engine/WorldModels'
 import type { TownConfig, WorldBounds, WorldChunkConfig, WorldMapConfig, RoadNode } from '../types/overworld'
 
 const defaultWorldConfig = worldConfigJson as WorldMapConfig
@@ -145,7 +146,8 @@ export class ChunkManager {
   private readonly loadedChunks = new Map<string, LoadedChunk>()
   private readonly townAnchors = new Map<string, THREE.Vector3>()
   private readonly townFactions = new Map<string, TownConfig['faction']>()
-  private playerFlagHex = '#C83E37'
+  private readonly townBanners = new Map<string, string>()
+  private readonly waterTexture = getProceduralWaterTexture()
   private readonly wantedChunks = new Set<string>()
   private bounds: WorldBounds
   private focusCx = Number.NaN
@@ -176,9 +178,15 @@ export class ChunkManager {
     const size = this.config.chunkSize
     const positions: number[] = []
     const colors: number[] = []
+    const waterMask: number[] = []
     const uvs: number[] = []
     const indices: number[] = []
     const palette = BIOME_PALETTES[chunk.biome]
+    // 细分六种地表色，沿用引擎现有基础地貌材质与统一高度场。
+    const terrainColor = chunk.terrain ? {
+      plains: '#8DA654', coast: '#A4B66B', snow_forest: '#CAD7D5',
+      steppe: '#C1AD62', desert: '#D5AD62', forest: '#568050',
+    }[chunk.terrain] : palette.grass
     const color = new THREE.Color()
     for (let row = 0; row <= resolution; row += 1) {
       for (let column = 0; column <= resolution; column += 1) {
@@ -187,7 +195,8 @@ export class ChunkManager {
         const river = isRiver(worldX, worldZ) && !isNearBridge(worldX, worldZ, this.config)
         const road = isOnConfiguredRoad(worldX, worldZ, this.config)
         const height = river ? 0.3 : getWorldHeight(worldX, worldZ)
-        const colorHex = river ? palette.river : road ? palette.road : height > 5 ? palette.mountain : palette.grass
+        waterMask.push(river ? 1 : 0)
+        const colorHex = river ? palette.river : road ? palette.road : height > 5 ? palette.mountain : terrainColor
         color.set(colorHex)
         positions.push(worldX, height, worldZ)
         colors.push(color.r, color.g, color.b)
@@ -203,6 +212,7 @@ export class ChunkManager {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+    geometry.setAttribute('waterMask', new THREE.Float32BufferAttribute(waterMask, 1))
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
     geometry.setIndex(indices)
     geometry.computeVertexNormals()
@@ -212,8 +222,21 @@ export class ChunkManager {
       side: THREE.DoubleSide,
       map: this.terrainTexture,
     })
+    // 在同一地表批次中按河床顶点混合水纹，桥面保持陆地纹理。
+    material.onBeforeCompile = shader => {
+      shader.uniforms.riverMap = { value: this.waterTexture }
+      shader.uniforms.riverFlow = { value: this.waterTexture.offset }
+      shader.vertexShader = `attribute float waterMask; varying float vWater;\n${shader.vertexShader}`
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWater = waterMask;')
+      shader.fragmentShader = `uniform sampler2D riverMap; uniform vec2 riverFlow; varying float vWater;\n${shader.fragmentShader}`
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 waves = texture2D(riverMap, vMapUv * 3.0 + riverFlow).rgb;
+          diffuseColor.rgb *= mix(vec3(1.0), waves * 1.55, smoothstep(0.12, 0.92, vWater));`)
+    }
     geometry.userData.chunkOwned = true
-    return new THREE.Mesh(geometry, material)
+    const terrain = new THREE.Mesh(geometry, material)
+    terrain.receiveShadow = true
+    return terrain
   }
 
   private createTerrainTexture(): THREE.CanvasTexture {
@@ -254,7 +277,8 @@ export class ChunkManager {
   }
 
   private createProps(chunk: WorldChunkConfig, root: THREE.Group): { trees: THREE.InstancedMesh; rocks: THREE.InstancedMesh } {
-    const instanceCount = 14
+    const instanceCount = chunk.terrain === 'forest' ? 48 : chunk.terrain === 'snow_forest' ? 32
+      : chunk.terrain === 'desert' || chunk.terrain === 'steppe' ? 6 : 14
     const treeGeometry = createPineTreeGeometry().clone()
     const rockGeometry = createRockGeometry().clone()
     const treeMaterial = getToonMaterial(BIOME_PALETTES[chunk.biome].grass)
@@ -302,14 +326,15 @@ export class ChunkManager {
     const lights: THREE.PointLight[] = []
     for (const town of defaultTowns.filter((entry) => chunk.townIds.includes(entry.id))) {
       const faction = this.townFactions.get(town.id) ?? town.faction
-      const townRoot = createMiniatureTown(town.style ?? 'town', faction)
+      const bannerHex = this.townBanners.get(town.id) ?? factionsJson.find(entry => entry.id === town.ownerFactionId)?.primaryColor
+      const style = town.settlementType === 'castle' ? 'fortress' : town.settlementType === 'town' ? 'city' : town.settlementType ?? town.style
+      const townRoot = createMiniatureTown(style, faction, bannerHex)
       townRoot.name = town.id
-      this.applyTownFlagMaterial(townRoot, faction)
       townRoot.traverse((object) => {
         const mesh = object as THREE.Mesh
         if (!mesh.geometry) return
-        mesh.geometry = mesh.geometry.clone()
-        mesh.geometry.userData.chunkOwned = true
+        // 共享建筑几何只在退出场景时统一回收，小旗不增加阴影批次。
+        mesh.castShadow = !mesh.userData.isFactionFlag
       })
       const height = getWorldHeight(town.x, town.z)
       townRoot.position.set(town.x, height, town.z)
@@ -370,24 +395,30 @@ export class ChunkManager {
     return this.townAnchors
   }
 
-  setTownFaction(townId: string, faction: TownConfig['faction'], playerFlagHex?: string): void {
-    if (playerFlagHex) this.playerFlagHex = playerFlagHex
+  // 未加载据点也保留动态旗色，跨区块往返后不会恢复初始王国颜色。
+  setTownFaction(townId: string, faction: TownConfig['faction'], playerFlagHex?: string, ownerFactionId?: string): void {
+    const owner = ownerFactionId ?? defaultTowns.find(town => town.id === townId)?.ownerFactionId
+    const color = faction === 'player' || owner === 'player' ? playerFlagHex ?? '#C83E37'
+      : factionsJson.find(entry => entry.id === owner)?.primaryColor ?? '#3A8C7D'
     this.townFactions.set(townId, faction)
+    if (this.townBanners.get(townId) === color) return
+    this.townBanners.set(townId, color)
     const townRoot = [...this.loadedChunks.values()]
       .map((loaded) => loaded.root.getObjectByName(townId))
       .find((object): object is THREE.Object3D => Boolean(object))
     if (!townRoot) return
-    this.applyTownFlagMaterial(townRoot, faction)
-  }
-
-  private applyTownFlagMaterial(townRoot: THREE.Object3D, faction: TownConfig['faction']): void {
-    const color = faction === 'player' ? this.playerFlagHex : faction === 'enemy' ? '#4A4E59' : '#3A8C7D'
     const material = getToonMaterial(color)
     townRoot.traverse((object) => {
       if (object instanceof THREE.Mesh && (object.userData.isFactionFlag === true || object.name === 'town-faction-flags')) {
         object.material = material
       }
     })
+  }
+
+  // 水面与战旗共用视觉时间，静止暂停时仍随风变化。
+  updateEnvironment(elapsedSeconds: number): void {
+    this.waterTexture.offset.set((elapsedSeconds * .018) % 1, (elapsedSeconds * .035) % 1)
+    for (const loaded of this.loadedChunks.values()) animateMiniatureFlags(loaded.root, elapsedSeconds)
   }
 
   setNightLightIntensity(intensity: number): void {

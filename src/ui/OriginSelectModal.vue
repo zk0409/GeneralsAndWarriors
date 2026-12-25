@@ -1,149 +1,197 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import itemsJson from '../config/items.json'
-import originsJson from '../config/origins.json'
-import troopsJson from '../config/troops.json'
-import { assetRegistry, createFallbackPortraitUrl } from '../engine/AssetRegistry'
-import type { HeroOriginId } from '../types/game'
-import type { ItemConfig, OriginConfig } from '../types/overworld'
-import type { TroopConfig } from '../types/battle'
+import { computed, ref } from 'vue'
+import culturesJson from '../config/cultures.json'
+import items from '../config/items.json'
+import towns from '../config/towns.json'
+import troops from '../config/troops.json'
+import quests from '../config/quests.json'
+import type { CharacterCreationPayload, ClanBanner, CultureId } from '../types/game'
+import type { CultureConfig, LifeBackgroundOption } from '../types/overworld'
 
-const props = defineProps<{
-  modelValue: boolean
-}>()
-
-const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-  confirm: [originId: HeroOriginId, heroName: string]
-  cancel: []
-}>()
-
-const origins = originsJson as OriginConfig[]
-const items = itemsJson as ItemConfig[]
-const troops = troopsJson as TroopConfig[]
-const selectedOriginId = ref<HeroOriginId>('commander')
-const heroName = ref('沈长风')
-const portraitUrls = ref<Record<string, string>>({})
-const defaultNames: Record<HeroOriginId, string> = {
-  commander: '沈长风',
-  ranger: '谢青衣',
-  noble: '顾明远',
+defineProps<{ modelValue: boolean }>()
+const emit = defineEmits<{ confirm: [payload: CharacterCreationPayload]; cancel: [] }>()
+const cultures = culturesJson.cultures as CultureConfig[]
+const { stages, bannerIcons, bannerPresets } = culturesJson.characterCreation
+const steps = ['文化', '经历', '姓名', '战旗']
+const step = ref(0)
+const stageIndex = ref(0)
+const culture = ref(cultures[0]!)
+const backgrounds = ref<LifeBackgroundOption[]>(stages.map(stage => stage.options[0]!))
+const heroName = ref('')
+const clanName = ref('')
+const banner = ref<ClanBanner>({ bgColor: culture.value.primaryColor, sigilColor: culture.value.secondaryColor, iconId: culture.value.bannerIconId })
+const colorRows = [{ key: 'bgColor', name: '底色' }, { key: 'sigilColor', name: '纹章' }] as const
+const home = computed(() => towns.find(town => town.id === culture.value.startingSettlementId)?.name)
+const champions = computed(() => troops.filter(t => t.culture === culture.value.id && !('legacyAliasFor' in t) && !t.upgradesTo.length && (t.isNoble || t.squadType !== 'cavalry')).map(t => t.name).join('、'))
+// 加成数值取自文化配置，避免说明与实际效果脱节。
+const passives: Record<keyof CultureConfig['passives'], string> = {
+  garrisonWageDiscount: '驻军军饷 −', siegeBuildBonus: '攻城建造 +', battleRenownBonus: '战斗声望 +',
+  upgradeXpDiscount: '晋升经验需求 −', snowForestSpeedBonus: '雪林行军 +', recruitCostDiscount: '步兵招募费 −',
+  mountedMapSpeedBonus: '骑乘行军 +', desertSpeedBonus: '沙漠行军 +', tradePenaltyReduction: '贸易惩罚 −',
+  forestSpeedBonus: '森林行军 +', visionBonus: '视野 +',
 }
-const displayNames: Record<HeroOriginId, string> = {
-  commander: '边军校尉',
-  ranger: '游侠剑客',
-  noble: '名门少主',
+const names: Record<CultureId, [string[], string[]]> = {
+  empire: [['奥伦','尤莉娅','塞维鲁'], ['金桂','阿奎拉','赤隼']],
+  vlandia: [['阿尔诺','伊莎贝尔','罗兰'], ['白隼堡','红狮','蒙特尔']],
+  sturgia: [['伊戈尔','薇拉','柳德米拉'], ['霜狼','白桦','雪松']],
+  khuzait: [['阿勒坦','萨仁','巴图'], ['苍鹰','银鬃','逐风']],
+  aserai: [['法里德','莱拉','哈桑'], ['金沙','星泉','月牙湾']],
+  battania: [['布兰','艾琳','凯尔'], ['黑荆','长弓','青橡']],
 }
-
-const selectedOrigin = computed(() => origins.find((origin) => origin.id === selectedOriginId.value) ?? origins[0])
-
-function troopName(troopId: string): string {
-  // 出身配置保留稳定 ID，卡片改用兵种中文名展示。
-  return troops.find((troop) => troop.id === troopId)?.name ?? troopId
-}
-
-function equipmentNames(origin: OriginConfig): string[] {
-  // 只展示已配置的装备槽，并从物品配置读取中文名称。
-  return Object.values(origin.equipment)
-    .filter((itemId): itemId is string => Boolean(itemId))
-    .map((itemId) => items.find((item) => item.id === itemId)?.name ?? itemId)
-}
-
-function selectOrigin(originId: HeroOriginId): void {
-  selectedOriginId.value = originId
-  heroName.value = defaultNames[originId]
-}
-
-function confirmOrigin(): void {
-  const name = heroName.value.trim() || defaultNames[selectedOriginId.value]
-  emit('confirm', selectedOriginId.value, name)
-}
-
-function cancel(): void {
-  emit('update:modelValue', false)
-  emit('cancel')
-}
-
-onMounted(() => {
-  for (const origin of origins) {
-    void assetRegistry.getPortraitUrl(origin.id).then((url) => {
-      portraitUrls.value[origin.id] = url
-    })
+function suggestName(): void {
+  // 连续摇名时避开上一次结果。
+  const [heroes, clans] = names[culture.value.id]
+  const pick = (pool: string[], current: string) => {
+    const choices = pool.filter(name => name !== current)
+    return choices[Math.floor(Math.random() * choices.length)]!
   }
+  heroName.value = pick(heroes, heroName.value)
+  clanName.value = pick(clans, clanName.value)
+}
+function chooseCulture(next: CultureConfig): void {
+  if (culture.value.id === next.id) return
+  culture.value = next
+  banner.value = { bgColor: next.primaryColor, sigilColor: next.secondaryColor, iconId: next.bannerIconId }
+}
+// 按实际穿戴顺序覆盖同槽装备，并计入达到初次募兵目标后自动发放的赏金。
+const preview = computed(() => {
+  const base = culture.value
+  const stats = { might: 4, leadership: 4, vitality: 4 }
+  const gear = { ...base.startingEquipment }
+  const party = base.startingParty.map(stack => ({ ...stack }))
+  let gold = base.startingGold
+  let food = base.startingFood
+  for (const option of backgrounds.value) {
+    for (const key of ['might','leadership','vitality'] as const) stats[key] += option.stats[key] ?? 0
+    gold += option.goldBonus
+    food += option.foodBonus
+    if (party[0]) party[0].count += option.cultureTroopBonus
+    for (const id of option.equipmentIds) {
+      const item = items.find(entry => entry.id === id)
+      if (item?.category === 'horse') gear.horseId = id
+      else if (item?.category === 'armor') gear.armorId = id
+      else if (item?.weaponType === 'bow') gear.rangedWeaponId = id
+      else if (item?.category === 'weapon') gear.mainWeaponId = id
+    }
+  }
+  const quest = quests.tutorial[0]
+  if (quest && party.reduce((sum, stack) => sum + stack.count, 0) >= quest.objectives[0]!.required) gold += quest.rewardGold
+  const equipment = Object.values(gear).map(id => items.find(item => item.id === id)?.name).filter(Boolean).join('、')
+  const army = party.map(stack => `${troops.find(t => t.id === stack.troopId)?.name} ×${stack.count}`).join('、')
+  return { stats, gold, food, equipment, army }
 })
+function nextStep(): void {
+  if (step.value === 1 && !heroName.value && !clanName.value) suggestName()
+  if (step.value < 3) {
+    step.value++
+    return
+  }
+  // 只提交四阶段各自的选项编号，开局结算统一交由游戏商店。
+  emit('confirm', { heroName: heroName.value.trim(), clanName: clanName.value.trim(), cultureId: culture.value.id,
+    backgroundIds: backgrounds.value.map(option => option.id), banner: { ...banner.value } })
+}
 </script>
-
 <template>
-  <div v-if="modelValue" class="fixed inset-0 z-40 flex items-start justify-center overflow-hidden bg-[#1F1E1C]/75 p-[max(1rem,var(--safe-area-left))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))] text-[#1F1E1C]" @click.self="cancel">
-    <section class="relative my-auto flex max-h-[calc(100dvh-max(1.5rem,var(--safe-area-top))-max(1.5rem,var(--safe-area-bottom)))] w-full max-w-6xl flex-col overflow-hidden border-2 border-[#9C7639] bg-[#F5EFE2] p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-label="选择出身">
-      <div class="pointer-events-none absolute inset-1 border border-[#9C7639]/35" />
-      <header class="relative shrink-0 text-center">
-        <div class="text-[10px] tracking-[.4em] text-[#76613C]">开局 · 三军点将</div>
-        <h2 class="mt-2 text-2xl font-black tracking-[.16em] sm:text-3xl">选择你的出身</h2>
-        <p class="mt-2 text-sm text-[#76613C]">不同出身将决定初始兵马、装备与行军底蕴</p>
+  <div v-if="modelValue" class="veil">
+    <section class="scroll-panel max-w-4xl" role="dialog" aria-modal="true" aria-label="创建角色">
+      <header class="shrink-0">
+        <h2>建立家族</h2>
+        <ol class="flex gap-2 text-xs sm:gap-5">
+          <li v-for="(title,i) in steps" :key="title" :aria-current="step === i ? 'step' : undefined" :class="step === i ? 'font-bold text-white' : step < i ? 'opacity-55' : ''">{{ i + 1 }} · {{ title }}</li>
+        </ol>
+        <button aria-label="取消创建" @click="emit('cancel')">×</button>
       </header>
-
-      <div class="relative min-h-0 flex-1 overflow-y-auto">
-      <div class="mt-3 grid snap-x grid-flow-col auto-cols-[82%] gap-3 overflow-x-auto pb-2 sm:grid-flow-row sm:grid-cols-3 sm:auto-cols-auto sm:overflow-visible">
-        <button
-          v-for="origin in origins"
-          :key="origin.id"
-          class="origin-card snap-center border-2 bg-white/45 p-3 text-left"
-          :class="selectedOriginId === origin.id ? 'border-[#C83E37] shadow-lg' : 'border-[#9C7639]/35'"
-          :style="{ '--origin-primary': origin.theme.primary }"
-          :aria-pressed="selectedOriginId === origin.id"
-          @click="selectOrigin(origin.id)"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-lg font-black" :style="{ color: origin.theme.primary }">{{ displayNames[origin.id] }}</h3>
-            <span class="border border-[#9C7639]/50 px-2 py-1 text-[10px] tracking-[.15em]">出身</span>
-          </div>
-          <img class="portrait mt-3 h-24 w-full object-contain sm:h-48" :src="portraitUrls[origin.id] ?? createFallbackPortraitUrl(origin.id)" :alt="`${displayNames[origin.id]}立绘`" />
-          <p class="mt-3 min-h-12 text-xs leading-5 text-[#514C43]">{{ origin.description }}</p>
-          <div class="mt-3 grid grid-cols-3 gap-1 text-center text-xs">
-            <span class="border border-[#9C7639]/25 bg-[#FFF7E8]/60 p-2">武力<strong class="mt-1 block text-lg">{{ origin.stats.might }}</strong></span>
-            <span class="border border-[#9C7639]/25 bg-[#FFF7E8]/60 p-2">统御<strong class="mt-1 block text-lg">{{ origin.stats.leadership }}</strong></span>
-            <span class="border border-[#9C7639]/25 bg-[#FFF7E8]/60 p-2">体魄<strong class="mt-1 block text-lg">{{ origin.stats.vitality }}</strong></span>
-          </div>
-          <div class="mt-3 space-y-1 text-xs text-[#76613C]">
-            <p><b class="text-[#1F1E1C]">{{ origin.startingGold }}</b> 铜 · 初始粮草 {{ origin.startingFood }}</p>
-            <p>初始兵力 {{ origin.startingParty.reduce((sum, stack) => sum + stack.count, 0) }} · {{ origin.startingParty.map((stack) => troopName(stack.troopId)).join('、') }}</p>
-            <p>初始装备 {{ equipmentNames(origin).join('、') }}</p>
-          </div>
-        </button>
+      <!-- 切换步骤时重建滚动容器，避免沿用上一步的滚动位置。 -->
+      <div :key="step" class="scroll-body min-h-0 flex-1 overflow-y-auto">
+        <div class="creation-grid grid min-h-full items-center gap-4" :class="{ 'banner-step': step === 3 }">
+          <template v-if="step === 0">
+            <div class="grid grid-cols-2 gap-2">
+              <button v-for="entry in cultures" :key="entry.id" class="flex min-h-14 items-center gap-2 px-2 font-bold" :aria-pressed="entry.id === culture.id" @click="chooseCulture(entry)">
+                <svg viewBox="0 0 64 76" class="w-9" aria-hidden="true"><path d="M2 2H62V53L32 74 2 53Z" :fill="entry.primaryColor" :stroke="entry.secondaryColor" stroke-width="2"/><use :href="`#clan-${entry.bannerIconId}`" :fill="entry.secondaryColor" transform="translate(8 8) scale(.75)"/></svg>
+                {{ entry.name }}
+              </button>
+            </div>
+            <article class="ledger space-y-2 leading-relaxed">
+              <h3 class="text-lg font-bold" :style="{ color: culture.primaryColor }">{{ culture.name }} · {{ home }}</h3>
+              <p>{{ culture.description }}</p>
+              <p class="text-xs"><b>特色兵种</b>　{{ champions }}</p>
+              <div class="flex flex-wrap gap-2 text-xs font-bold text-[#76401b]">
+                <span v-for="(value, key) in culture.passives" :key="key">{{ passives[key] }}{{ Math.round((value ?? 0) * 100) }}%</span>
+              </div>
+            </article>
+          </template>
+          <template v-else-if="step === 1">
+            <div>
+              <nav class="grid grid-cols-4 gap-1">
+                <button v-for="(stage,i) in stages" :key="stage.id" class="text-xs" :aria-pressed="i === stageIndex" @click="stageIndex = i">{{ stage.title }}</button>
+              </nav>
+              <div class="mt-2 grid grid-cols-2 gap-1.5">
+                <button v-for="option in stages[stageIndex].options" :key="option.id" class="px-2 py-1.5 text-left" :aria-pressed="backgrounds[stageIndex].id === option.id" @click="backgrounds[stageIndex] = option">
+                  <b>{{ option.title }}</b><span class="block text-xs leading-4">{{ option.description }}</span>
+                </button>
+              </div>
+            </div>
+            <article class="ledger space-y-2 text-[13px]" aria-live="polite">
+              <h3 class="font-bold">{{ culture.name }} · 起行行装</h3>
+              <p class="text-xs">{{ backgrounds.map(option => option.title).join(' / ') }}</p>
+              <p class="border-y border-[#96703e66] py-2 font-bold">武力 {{ preview.stats.might }}　统御 {{ preview.stats.leadership }}　体魄 {{ preview.stats.vitality }}</p>
+              <p>{{ preview.gold }} 第纳尔　粮草 {{ preview.food }}</p>
+              <p>装备 · {{ preview.equipment }}</p><p>随从 · {{ preview.army }}</p>
+            </article>
+          </template>
+          <template v-else-if="step === 2">
+            <div class="grid gap-2">
+              <label>主角姓名<input v-model="heroName" class="mt-1 block w-full" maxlength="24" autocomplete="off" /></label>
+              <label>家族名称<input v-model="clanName" class="mt-1 block w-full" maxlength="24" autocomplete="off" /></label>
+              <button @click="suggestName">随机推荐 · {{ culture.name }}</button>
+            </div>
+            <article class="ledger space-y-3 text-center break-all">
+              <p>第 1 日 · {{ home }}</p>
+              <h3 class="text-xl font-bold">{{ heroName.trim() || '无名旅人' }}</h3>
+              <p>{{ clanName.trim() || '未命名' }} 家族 · {{ culture.name }}</p>
+              <p class="text-xs">{{ preview.army }} 将在城门外等候你的号令。</p>
+            </article>
+          </template>
+          <template v-else>
+            <div class="grid gap-2">
+              <div v-for="row in colorRows" :key="row.key" class="swatches">
+                <b>{{ row.name }}</b>
+                <button v-for="preset in bannerPresets.slice(0,8)" :key="preset.id" :aria-label="`${row.name}：${preset.name}`" :aria-pressed="banner[row.key] === preset[row.key]" @click="banner[row.key] = preset[row.key]">
+                  <span class="mx-auto grid size-8 place-items-center border border-[#dfc38f]" :style="{ backgroundColor: preset[row.key] }">{{ banner[row.key] === preset[row.key] ? '✓' : '' }}</span>
+                </button>
+              </div>
+              <div class="swatches">
+                <b>图腾</b>
+                <button v-for="icon in bannerIcons" :key="icon.id" :aria-label="icon.name" :title="icon.name" :aria-pressed="banner.iconId === icon.id" @click="banner.iconId = icon.id">
+                  <svg class="mx-auto size-7 fill-current" viewBox="0 0 64 64" aria-hidden="true"><use :href="`#clan-${icon.id}`"/></svg>
+                </button>
+              </div>
+            </div>
+            <figure class="min-w-0 text-center">
+              <svg viewBox="0 0 144 170" class="mx-auto h-[min(43dvh,240px)] drop-shadow-lg" role="img" aria-label="家族战旗预览">
+                <path d="M12 8H132V133L72 166 12 133Z" :fill="banner.bgColor" stroke="#704b27" stroke-width="3"/>
+                <path d="M20 14H124V128L72 156 20 128Z" fill="none" :stroke="banner.sigilColor" stroke-width="2"/>
+                <use :href="`#clan-${banner.iconId}`" transform="translate(29 32) scale(1.34)" :fill="banner.sigilColor"/>
+                <path d="M2 7H142" stroke="#ad8042" stroke-width="7"/>
+              </svg>
+              <figcaption class="mt-1 truncate font-bold">{{ clanName }} · {{ bannerIcons.find(icon => icon.id === banner.iconId)?.name }}</figcaption>
+            </figure>
+          </template>
+        </div>
       </div>
-
-      <section v-if="selectedOrigin" class="relative mt-3 border border-[#9C7639]/45 bg-white/35 p-3">
-        <label class="block text-sm font-bold">
-          <span class="mb-2 block tracking-[.12em]">将领姓名</span>
-          <input v-model="heroName" class="min-h-12 w-full border border-[#9C7639] bg-[#FFF7E8]/75 px-3 outline-none focus:border-[#C83E37]" maxlength="12" :placeholder="defaultNames[selectedOriginId]" />
-        </label>
-        <p class="mt-2 text-xs text-[#76613C]">当前出身：{{ displayNames[selectedOriginId] }} · 点击点将后正式启程</p>
-      </section>
-
-      </div>
-      <footer class="relative mt-3 grid shrink-0 gap-2 border-t border-[#9C7639]/35 pt-3 sm:grid-cols-[1fr_2fr]">
-        <button class="min-h-12 border border-[#9C7639] bg-white/50 px-5 font-semibold" @click="cancel">返回</button>
-        <button class="min-h-12 border border-[#8E2925] bg-[#C83E37] px-5 font-black tracking-[.18em] text-[#FFF7E8]" @click="confirmOrigin">点将出征</button>
+      <footer class="shrink-0">
+        <button @click="step ? step-- : emit('cancel')">{{ step ? '上一步' : '返回' }}</button>
+        <span class="truncate text-xs">{{ culture.name }} · {{ home }}</span>
+        <button class="primary" :disabled="step >= 2 && (!heroName.trim() || !clanName.trim())" @click="nextStep">{{ step === 3 ? '踏入卡拉迪亚' : '下一步' }}</button>
       </footer>
     </section>
   </div>
 </template>
 
 <style scoped>
-.origin-card {
-  min-height: 100%;
-  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
-}
-
-.origin-card:hover,
-.origin-card:focus-visible {
-  transform: translateY(-2px);
-}
-
-.portrait {
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--origin-primary) 16%, transparent), transparent),
-    #efe7d7;
-}
+/* 纹章选择器每格保留完整触摸热区，窄屏时整列换行。 */
+.creation-grid { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); }
+.banner-step { grid-template-columns: minmax(420px,1.7fr) minmax(0,1fr); }
+.swatches { display: grid; grid-template-columns: 32px repeat(8,minmax(44px,1fr)); gap: 4px; align-items: center; }
+@media (max-width: 620px) { .creation-grid { grid-template-columns: 1fr; } .swatches { grid-template-columns: repeat(4,1fr); } .swatches b { grid-column: 1/-1; } }
 </style>

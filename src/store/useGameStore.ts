@@ -2,8 +2,12 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import originsJson from '../config/origins.json'
 import troopsJson from '../config/troops.json'
-import type { OriginConfig } from '../types/overworld'
+import culturesJson from '../config/cultures.json'
+import settlementsJson from '../config/settlements.json'
+import itemsJson from '../config/items.json'
+import type { CultureConfig, LifeBackgroundOption, OriginConfig } from '../types/overworld'
 import type {
+  CharacterCreationPayload,
   HeroOriginId,
   HeroState,
   KingdomFlagColor,
@@ -16,13 +20,14 @@ import { createGameProgression } from './gameProgression'
 
 interface TroopConfig {
   id: string
-  tier: 1 | 2 | 3
+  tier: number
   dailyWage: number
   xpToUpgrade: number
   upgradeCost: number
   upgradesTo: string[]
   powerScore: number
   mounted?: boolean
+  squadType?: string
 }
 
 export interface ActiveBounty {
@@ -37,6 +42,7 @@ export interface ActiveBounty {
 
 const origins = originsJson as OriginConfig[]
 const troops = troopsJson as TroopConfig[]
+const cultures = culturesJson.cultures as CultureConfig[]
 
 function cloneStack(stack: TroopStack): TroopStack {
   return { ...stack }
@@ -49,6 +55,9 @@ function getTroop(troopId: string): TroopConfig | undefined {
 export const useGameStore = defineStore('game', () => {
   const hero = ref<HeroState>({
     name: '无名将领',
+    cultureId: 'empire',
+    clanName: '无名家族',
+    banner: { bgColor: '#6B2D5C', sigilColor: '#D9A441', iconId: 'eagle' },
     originId: 'commander',
     level: 1,
     xp: 0,
@@ -71,12 +80,14 @@ export const useGameStore = defineStore('game', () => {
   const party = ref<TroopStack[]>([])
   const inventory = ref<InventoryEntry[]>([])
   const questsState = ref<QuestProgress>({ tutorialStep: 1, activeBounty: null })
-  const playerMapPos = ref({ x: 42, z: 44 })
+  const playerMapPos = ref({ x: 175, z: 178 })
   const battlesWon = ref(0)
   const renown = ref(0)
   const kingdom = ref<KingdomState | null>(null)
   const originSelected = ref<HeroOriginId | null>(null)
   const lastBountyReward = ref(0)
+  const culture = computed(() => cultures.find((entry) => entry.id === hero.value.cultureId) ?? cultures[0]!)
+  const culturePassives = computed(() => culture.value.passives)
 
   const totalHealthyTroops = computed(() => party.value.reduce((sum, stack) => sum + stack.count, 0))
   const totalWoundedTroops = computed(() => party.value.reduce((sum, stack) => sum + stack.wounded, 0))
@@ -157,6 +168,15 @@ export const useGameStore = defineStore('game', () => {
           .map((general) => general.townId!)
         for (let elapsedDay = previousDay; elapsedDay < day.value; elapsedDay += 1) {
           worldStore.processDailyKingdomEconomy(governorTownIds, strategistTownIds)
+          worldStore.processSandboxDay(elapsedDay + 1)
+          // 驻军军饷从据点金库扣除，帝国文化降低维护负担。
+          for (const state of Object.values(worldStore.townStates)) {
+            if (state.ownerId !== 'player') continue
+            const wage = state.garrison.reduce((sum, stack) => (
+              sum + (getTroop(stack.troopId)?.dailyWage ?? 1) * (stack.count + stack.wounded)
+            ), 0)
+            state.treasury = Math.max(0, state.treasury - Math.ceil(wage * (1 - (culturePassives.value.garrisonWageDiscount ?? 0))))
+          }
         }
         worldStore.refreshTownStates(day.value)
         worldStore.maintainWorldEnemies(day.value)
@@ -197,6 +217,10 @@ export const useGameStore = defineStore('game', () => {
     const maxHp = 100 + origin.stats.vitality * 10
     hero.value = {
       name: heroName,
+      cultureId: origin.cultureId ?? 'empire',
+      clanName: `${heroName.trim() || '无名'}家族`,
+      banner: { bgColor: '#6B2D5C', sigilColor: '#D9A441', iconId: 'eagle' },
+      lifeBackgroundIds: [],
       originId,
       level: 1,
       xp: 0,
@@ -223,7 +247,7 @@ export const useGameStore = defineStore('game', () => {
     }
     questsState.value = { tutorialStep: 1, activeBounty: null }
     progression.checkTutorialProgress({ type: 'recruit', amount: totalHealthyTroops.value })
-    playerMapPos.value = { x: 42, z: 44 }
+    playerMapPos.value = useWorldStore().getSafePosition(175, 178)
     battlesWon.value = 0
     renown.value = 0
     kingdom.value = null
@@ -231,9 +255,77 @@ export const useGameStore = defineStore('game', () => {
     lastBountyReward.value = 0
   }
 
+  // 四个人生阶段各选一项，缺省选项按阶段补齐，避免重复叠加奖励。
+  function initFromCharacterCreation(payload: CharacterCreationPayload): void {
+    const selectedCulture = cultures.find((entry) => entry.id === payload.cultureId)
+    if (!selectedCulture) throw new Error('未知文化')
+    const selected = culturesJson.characterCreation.stages.map((stage) => (
+      stage.options.find((option) => payload.backgroundIds.includes(option.id)) ?? stage.options[0]!
+    )) as LifeBackgroundOption[]
+    const cleanName = payload.heroName.trim().slice(0, 24) || '无名旅人'
+    initFromOrigin('commander', cleanName)
+    useWorldStore().setWorldConfig(useWorldStore().worldConfig)
+    const fallbackBanner = {
+      bgColor: selectedCulture.primaryColor, sigilColor: selectedCulture.secondaryColor,
+      iconId: selectedCulture.bannerIconId,
+    }
+    const banner = payload.banner ?? fallbackBanner
+    hero.value.cultureId = payload.cultureId
+    hero.value.clanName = payload.clanName.trim().slice(0, 24) || `${cleanName}家族`
+    hero.value.banner = {
+      bgColor: /^#[0-9a-f]{6}$/i.test(banner.bgColor) ? banner.bgColor : fallbackBanner.bgColor,
+      sigilColor: /^#[0-9a-f]{6}$/i.test(banner.sigilColor) ? banner.sigilColor : fallbackBanner.sigilColor,
+      iconId: culturesJson.characterCreation.bannerIcons.some((icon) => icon.id === banner.iconId)
+        ? banner.iconId : fallbackBanner.iconId,
+    }
+    hero.value.lifeBackgroundIds = selected.map((option) => option.id)
+    hero.value.stats = { might: 4, leadership: 4, vitality: 4 }
+    hero.value.equipment = { ...selectedCulture.startingEquipment }
+    gold.value = selectedCulture.startingGold
+    food.value = selectedCulture.startingFood
+    party.value = selectedCulture.startingParty.map(cloneStack)
+    inventory.value = []
+    for (const option of selected) {
+      for (const stat of ['might', 'leadership', 'vitality'] as const) hero.value.stats[stat] += option.stats[stat] ?? 0
+      gold.value += option.goldBonus
+      food.value += option.foodBonus
+      if (party.value[0]) party.value[0].count += option.cultureTroopBonus
+      for (const itemId of option.equipmentIds) {
+        const item = itemsJson.find((entry) => entry.id === itemId)
+        if (!item) continue
+        economy.addInventory(itemId, 1)
+        if (item.category === 'horse') hero.value.equipment.horseId = itemId
+        else if (item.category === 'armor') hero.value.equipment.armorId = itemId
+        else if ('weaponType' in item && item.weaponType === 'bow') hero.value.equipment.rangedWeaponId = itemId
+        else if (item.category === 'weapon') hero.value.equipment.mainWeaponId = itemId
+      }
+    }
+    for (const itemId of Object.values(hero.value.equipment)) {
+      if (itemId && !inventory.value.some((entry) => entry.itemId === itemId)) economy.addInventory(itemId, 1)
+    }
+    hero.value.maxHp = 100 + hero.value.stats.vitality * 10
+    hero.value.hp = hero.value.maxHp
+    const home = settlementsJson.find((entry) => entry.id === selectedCulture.startingSettlementId)!
+    playerMapPos.value = useWorldStore().getSafePosition(home.x, home.z + 4)
+    questsState.value = { tutorialStep: 1, activeBounty: null }
+    progression.checkTutorialProgress({ type: 'recruit', amount: totalHealthyTroops.value })
+  }
+
   // 对外保留原双参数招募接口，由主商店提供当前带兵上限。
-  function recruitTroop(troopId: string, cost: number): boolean {
-    return progression.recruitTroop(troopId, cost, partyCapacity.value)
+  function recruitTroop(troopId: string, cost: number, townId?: string): boolean {
+    // 旧界面没有传据点 ID，按当前进城半径找到来源；新界面可直接指定据点。
+    const town = settlementsJson.find((entry) => townId ? entry.id === townId
+      : Math.hypot(entry.x - playerMapPos.value.x, entry.z - playerMapPos.value.z) < 4.2)
+    const state = town ? useWorldStore().townStates[town.id] : undefined
+    if (state && (state.raidedUntilDay > day.value || state.ownerId === 'enemy'
+      || !state.availableRecruits.includes(troopId) || (state.recruitStock[troopId] ?? 0) < 1)) return false
+    const discount = getTroop(troopId)?.squadType === 'infantry' ? culturePassives.value.recruitCostDiscount ?? 0 : 0
+    if (!progression.recruitTroop(troopId, Math.ceil(cost * (1 - discount)), partyCapacity.value)) return false
+    if (state) {
+      state.recruitStock[troopId] = (state.recruitStock[troopId] ?? 1) - 1
+      if (state.recruitStock[troopId] === 0) state.availableRecruits = state.availableRecruits.filter((id) => id !== troopId)
+    }
+    return true
   }
 
   // 体魄点数同时提高气血上限和当前气血。
@@ -312,7 +404,7 @@ export const useGameStore = defineStore('game', () => {
     if (!kingdom.value || !state || state.ownerId === 'player') return false
     if (action === 'declareWar') {
       if (state.ownerId === 'enemy') return false
-      return worldStore.setTownOwnership(townId, 'enemy')
+      return worldStore.setFactionWar(worldStore.playerFactionId ?? 'player', state.ownerFactionId, true)
     }
     if (state.ownerId !== 'neutral' || renown.value < 40 || gold.value < 500) return false
     gold.value -= 500
@@ -365,6 +457,8 @@ export const useGameStore = defineStore('game', () => {
 
   return {
     hero,
+    culture,
+    culturePassives,
     gold,
     food,
     morale,
@@ -392,6 +486,7 @@ export const useGameStore = defineStore('game', () => {
     canFoundKingdom,
     hasUnifiedKingdom,
     initFromOrigin,
+    initFromCharacterCreation,
     advanceTime,
     ...economy,
     ...progression,

@@ -69,6 +69,8 @@ export function planeGeometry(width: number, height: number): THREE.BufferGeomet
 // 合并时只变换临时克隆，绝不改写其他模型正在共享的几何。
 export function composeGeometry(key: string, parts: GeometryPart[]): THREE.BufferGeometry {
   return cachedGeometry(key, () => {
+    // 混合着色部件补齐白色顶点，确保合并属性一致且不把阵营颜色写进几何。
+    const vertexColors = parts.some((part) => part.color || part.geometry.hasAttribute('color'))
     const transformed = parts.map((part) => {
       const cloned = part.geometry.clone()
       const geometry = cloned.index ? cloned.toNonIndexed() : cloned
@@ -78,13 +80,14 @@ export function composeGeometry(key: string, parts: GeometryPart[]): THREE.Buffe
         new THREE.Quaternion().setFromEuler(part.rotation ?? new THREE.Euler()),
         part.scale ?? new THREE.Vector3(1, 1, 1),
       ))
-      if (part.color) {
+      if (part.color || (vertexColors && !geometry.hasAttribute('color'))) {
+        const color = part.color ?? new THREE.Color(0xffffff)
         const position = geometry.getAttribute('position')
         const colors = new Float32Array(position.count * 3)
         for (let index = 0; index < position.count; index++) {
-          colors[index * 3] = part.color.r
-          colors[index * 3 + 1] = part.color.g
-          colors[index * 3 + 2] = part.color.b
+          colors[index * 3] = color.r
+          colors[index * 3 + 1] = color.g
+          colors[index * 3 + 2] = color.b
         }
         geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
       }
@@ -93,6 +96,7 @@ export function composeGeometry(key: string, parts: GeometryPart[]): THREE.Buffe
     try {
       const merged = mergeGeometries(transformed, false)
       if (!merged) throw new Error(`无法合并程序化几何体：${key}`)
+      merged.clearGroups()
       merged.computeBoundingSphere()
       return merged
     } finally {
@@ -112,7 +116,7 @@ export function addPart(
   scale?: THREE.Vector3,
   rotation?: THREE.Euler,
 ): MeshRecord {
-  const wrapper = createOutlinedMesh(geometry, getToonMaterial(color), 1.045, outlined)
+  const wrapper = createOutlinedMesh(geometry, getToonMaterial(color, { vertexColors: geometry.hasAttribute('color') }), 1.035, outlined)
   wrapper.userData.isProceduralPart = true
   const mesh = wrapper.children[0] as THREE.Mesh
   if (position) wrapper.position.copy(position)

@@ -7,7 +7,7 @@ import {
   type Lod0UnitRig,
   type Lod1Archetype,
 } from '../engine/ProceduralModels'
-import { getHitFlashMaterial, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
+import { getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
 import type { BalanceConfig, LodLevel, LodManagedUnit } from '../types/battle'
 import type { QualityLevel } from '../types/game'
 import { Lod0InstanceBatches } from './Lod0InstanceBatches'
@@ -55,7 +55,6 @@ export class LODManager {
     side: THREE.BackSide,
     toneMapped: false,
   })
-  private readonly hitFlashMaterial = getHitFlashMaterial()
   private readonly lod1Interval = 1 / balance.lod.lod1UpdateHz
   private readonly lod2Interval = 1 / balance.lod.lod2UpdateHz
   private quality: QualityLevel
@@ -86,8 +85,8 @@ export class LODManager {
       const rig = unit.rig ?? createLod0Unit(unit, this.outlineEnabled)
       rig.root.visible = false
       for (const part of rig.meshes) part.geometry.clearGroups()
-      if (unit.isHero) this.scene.add(rig.root)
-      else rig.root.removeFromParent()
+      // 主角同样只提供动画矩阵，禁止额外挂载几十个独立网格。
+      rig.root.removeFromParent()
       this.lod0Rigs[index] = rig
       unit.rig = rig
       const pool = this.lod0Pools.get(signature)
@@ -152,8 +151,7 @@ export class LODManager {
         currentRig.root.rotation.y = unit.facing
         for (const part of currentRig.meshes) part.geometry.clearGroups()
         setOutlinesVisible(currentRig.root, this.outlineEnabled)
-        if (unit.isHero) this.scene.add(currentRig.root)
-        else currentRig.root.removeFromParent()
+        currentRig.root.removeFromParent()
         this.lod0Rigs[index] = currentRig
         rigChanged = true
       }
@@ -231,12 +229,12 @@ export class LODManager {
         lod = 0
         lod0Count++
         const rig = this.lod0Rigs[index]!
-        rig.root.visible = unit.isHero
+        rig.root.visible = false
         rig.root.position.copy(unit.position)
         rig.root.rotation.y = unit.facing
         unit.updateLod0?.(rig, deltaSeconds)
-        this.applyHitFlash(unit, rig)
-        if (!unit.isHero) rig.root.updateMatrixWorld(true)
+        // 隐藏骨架仍更新世界矩阵，主角、普通士兵统一写入实例批次。
+        rig.root.updateMatrixWorld(true)
       } else if (this.distanceSquared[index]! <= lod1DistanceSquared) {
         lod = 1
         lod1Count++
@@ -338,20 +336,6 @@ export class LODManager {
     return `${unit.faction}:${troopId ?? `${unit.squadType}:${unit.weapon}:${unit.hasShield}:${unit.mounted}:tier${unit.tier}`}:${unit.isHero}`
   }
 
-  // 白名单内的近景对象使用原有共享闪白材质，受击结束后还原原始材质。
-  private applyHitFlash(unit: LodManagedUnit, rig: Lod0UnitRig): void {
-    const flashing = (unit.flashTime ?? 0) > 0
-    for (let index = 0; index < rig.meshes.length; index++) {
-      const mesh = rig.meshes[index]!
-      const original = rig.originalMaterials[index]!
-      if (flashing) {
-        if (mesh.material !== this.hitFlashMaterial) mesh.material = this.hitFlashMaterial
-      } else if (mesh.material !== original) {
-        mesh.material = original
-      }
-    }
-  }
-
   // 把符合兵种外观的单位压紧写入四类低模实例缓冲区。
   private updateLod1(): void {
     this.writeLod1('infantry')
@@ -367,7 +351,7 @@ export class LODManager {
     for (let index = 0; index < this.units.length; index++) {
       const unit = this.units[index]!
       if (this.desiredLods[index] !== 1) continue
-      const unitArchetype: Lod1Archetype = unit.mounted || unit.squadType === 'cavalry'
+      const unitArchetype: Lod1Archetype = unit.mounted
         ? 'cavalry'
         : unit.squadType === 'archer'
           ? 'archer'
@@ -375,7 +359,7 @@ export class LODManager {
             ? 'shield'
             : 'infantry'
       if (unitArchetype !== archetype) continue
-      this.setUnitTransform(unit, unitArchetype === 'cavalry' ? 1.8 : 0.72)
+      this.setUnitTransform(unit, unitArchetype === 'cavalry' ? 1.64 : 0.98)
       mesh.setMatrixAt(count, this.transform.matrix)
       this.setInstanceFactionColor(mesh, count, unit.faction, 1)
       count++
@@ -398,7 +382,7 @@ export class LODManager {
     for (let index = 0; index < this.units.length; index++) {
       const unit = this.units[index]!
       if (this.desiredLods[index] !== 2 || unit.mounted !== mounted) continue
-      this.setUnitTransform(unit, mounted ? 0.55 : 0)
+      this.setUnitTransform(unit, mounted ? 1.64 : 0.98)
       mesh.setMatrixAt(count, this.transform.matrix)
       this.setInstanceFactionColor(mesh, count, unit.faction, 1)
       count++

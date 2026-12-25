@@ -5,12 +5,12 @@ import { boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeo
 // 中景按兵种合并实体，骑兵的纵轴与近景骑手统一为 +Z。
 function archetypeParts(archetype: Lod1Archetype): GeometryPart[] {
   const parts: GeometryPart[] = [
-    { geometry: boxGeometry(0.48, 0.62, 0.28), position: new THREE.Vector3(0, 0.12, 0) },
-    { geometry: octahedronGeometry(0.2), position: new THREE.Vector3(0, 0.57, 0) },
-    { geometry: boxGeometry(0.18, 0.42, 0.2), position: new THREE.Vector3(-0.3, 0.1, 0) },
-    { geometry: boxGeometry(0.18, 0.42, 0.2), position: new THREE.Vector3(0.3, 0.1, 0) },
-    { geometry: boxGeometry(0.2, 0.48, 0.22), position: new THREE.Vector3(-0.14, -0.4, 0) },
-    { geometry: boxGeometry(0.2, 0.48, 0.22), position: new THREE.Vector3(0.14, -0.4, 0) },
+    { geometry: cylinderGeometry(0.24, 0.17, 0.6, 6), position: new THREE.Vector3(0, 0.13, 0), scale: new THREE.Vector3(1, 1, 0.65) },
+    { geometry: octahedronGeometry(0.16), position: new THREE.Vector3(0, 0.63, 0) },
+    { geometry: boxGeometry(0.14, 0.52, 0.16), position: new THREE.Vector3(-0.285, 0.1, 0) },
+    { geometry: boxGeometry(0.14, 0.52, 0.16), position: new THREE.Vector3(0.285, 0.1, 0) },
+    { geometry: boxGeometry(0.16, 0.79, 0.19), position: new THREE.Vector3(-0.11, -0.585, 0) },
+    { geometry: boxGeometry(0.16, 0.79, 0.19), position: new THREE.Vector3(0.11, -0.585, 0) },
   ]
   if (archetype === 'shield') {
     parts.push({
@@ -27,16 +27,16 @@ function archetypeParts(archetype: Lod1Archetype): GeometryPart[] {
     })
     parts.push({ geometry: cylinderGeometry(0.12, 0.12, 0.38, 5), position: new THREE.Vector3(0, 0.1, -0.22) })
   } else if (archetype === 'cavalry') {
-    parts.push({ geometry: boxGeometry(0.42, 0.52, 1.2), position: new THREE.Vector3(0, -1, 0) })
+    parts.push({ geometry: boxGeometry(0.56, 0.65, 1.48), position: new THREE.Vector3(0, -0.58, 0) })
     parts.push({
-      geometry: boxGeometry(0.33, 0.48, 0.42),
-      position: new THREE.Vector3(0, -0.75, 0.64),
+      geometry: boxGeometry(0.30, 0.62, 0.46),
+      position: new THREE.Vector3(0, -0.15, 0.70),
       rotation: new THREE.Euler(0.35, 0, 0),
     })
-    parts.push({ geometry: boxGeometry(0.1, 0.46, 0.1), position: new THREE.Vector3(0, -1.1, -0.66) })
+    parts.push({ geometry: boxGeometry(0.1, 0.62, 0.1), position: new THREE.Vector3(0, -0.66, -0.80) })
     for (const z of [-0.4, 0.42]) {
       for (const x of [-0.15, 0.15]) {
-        parts.push({ geometry: cylinderGeometry(0.05, 0.04, 0.55, 4), position: new THREE.Vector3(x, -1.48, z) })
+        parts.push({ geometry: cylinderGeometry(0.065, 0.045, 0.82, 4), position: new THREE.Vector3(x, -1.23, z) })
       }
     }
   } else {
@@ -63,19 +63,20 @@ function flagParts(): GeometryPart[] {
   ]
 }
 
-// 骑兵使用纵向马身与前伸马头，保持低于二十四个三角形。
+// 远景与近景共用髋部原点及头身比例，减少切换时的上下跳变。
 export function getLod2Geometry(mounted: boolean): THREE.BufferGeometry {
-  const parts: GeometryPart[] = mounted
-    ? [
-        { geometry: boxGeometry(0.34, 0.42, 1.05), position: new THREE.Vector3(0, -0.3, 0) },
-        { geometry: tetrahedronGeometry(0.2), position: new THREE.Vector3(0, 0.18, 0) },
-        { geometry: tetrahedronGeometry(0.17), position: new THREE.Vector3(0, -0.03, 0.62) },
-        ...flagParts(),
-      ]
-    : [
-        { geometry: tetrahedronGeometry(0.24), position: new THREE.Vector3(0, 0, 0) },
-        { geometry: tetrahedronGeometry(0.16), position: new THREE.Vector3(0, 0.34, 0) },
-        ...flagParts(),
-      ]
+  const parts: GeometryPart[] = [
+    { geometry: octahedronGeometry(0.32), position: new THREE.Vector3(0, 0.12, 0), scale: new THREE.Vector3(0.82, 1.12, 0.55) },
+    { geometry: octahedronGeometry(0.155), position: new THREE.Vector3(0, 0.63, 0) },
+    { geometry: tetrahedronGeometry(0.32), position: new THREE.Vector3(0, -0.54, 0), scale: new THREE.Vector3(1, 2.3, 0.57) },
+    ...flagParts(),
+  ]
+  if (mounted) {
+    parts.push(
+      { geometry: octahedronGeometry(0.56), position: new THREE.Vector3(0, -0.58, 0), scale: new THREE.Vector3(0.65, 0.8, 1.5) },
+      { geometry: octahedronGeometry(0.23), position: new THREE.Vector3(0, -0.06, 0.78), scale: new THREE.Vector3(0.7, 1.4, 1.2) },
+      { geometry: tetrahedronGeometry(0.32), position: new THREE.Vector3(0, -1.21, 0), scale: new THREE.Vector3(1.05, 2.25, 2.1) },
+    )
+  }
   return composeGeometry(`lod2:${mounted ? 'mounted' : 'foot'}`, parts)
 }

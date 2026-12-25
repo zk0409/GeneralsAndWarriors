@@ -16,8 +16,8 @@ import { useSaveStore, type SaveSlotId } from './store/useSaveStore'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useWorldStore } from './store/useWorldStore'
 import type { BattleDebugStats, BattleResultSummary } from './types/battle'
-import type { AppSceneState, KingdomFlagColor, TroopStack } from './types/game'
-import type { EncounterAssessment, EnemyPartyTemplate, OriginConfig, TownConfig } from './types/overworld'
+import type { AppSceneState, CharacterCreationPayload, KingdomFlagColor, TroopStack } from './types/game'
+import type { EncounterAssessment, EnemyPartyTemplate, TownConfig } from './types/overworld'
 import BattleHUD from './ui/BattleHUD.vue'
 import BattleResultModal from './ui/BattleResultModal.vue'
 import DebugOverlay from './ui/DebugOverlay.vue'
@@ -36,6 +36,7 @@ const saveStore = useSaveStore()
 const world = useWorldStore()
 const enemyTemplates = enemyPartiesJson as EnemyPartyTemplate[]
 const towns = townsJson as TownConfig[]
+const debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1'
 const flagHexByColor: Record<KingdomFlagColor, string> = {
   vermilion: '#B8322A',
   jade: '#438A78',
@@ -78,13 +79,15 @@ let activeBattleIsSkirmish = false
 
 const overworldScene = computed(() => scene.value instanceof OverworldScene ? scene.value : null)
 const battleScene = computed(() => scene.value instanceof BattleScene ? scene.value : null)
+const playerFlagHex = computed(() => game.kingdom ? flagHexByColor[game.kingdom.flagColor] : game.hero.banner.bgColor)
 const enemyName = computed(() => {
   if (encounterMode.value === 'siege_attack' && siegeTownId.value) {
     const targetTown = towns.find((entry) => entry.id === siegeTownId.value)
     return `${targetTown?.name ?? '敌方据点'}守军`
   }
   const enemy = world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)
-  const baseName = enemyTemplates.find((template) => template.id === enemy?.templateId)?.name ?? '野外敌军'
+  const lord = world.worldLords.find((entry) => entry.id === encounterEnemyId.value)
+  const baseName = lord?.name ?? enemyTemplates.find((template) => template.id === enemy?.templateId)?.name ?? '野外敌军'
   if (encounterMode.value === 'siege_defense' && siegeTownId.value) {
     const targetTown = towns.find((entry) => entry.id === siegeTownId.value)
     return `${targetTown?.name ?? '城池'}守城战 · ${baseName}`
@@ -107,8 +110,11 @@ function setupOverworld(sceneInstance: OverworldScene): void {
   }
   sceneInstance.onEncounter = (id) => {
     if (showEncounter.value || showTown.value || showParty.value || showKingdom.value) return
-    const nearbyOwnedTown = towns.find((town) => (
-      world.townStates[town.id]?.ownerId === 'player'
+    // 主动拜访领主时，即使身处己方城门也保留交谈选项。
+    const lord = world.worldLords.find((entry) => entry.id === id)
+    if (lord && (lord.action === 'resting' || !lord.troops.some(stack => stack.count > 0))) return
+    const nearbyOwnedTown = !lord && towns.find((town) => (
+      town.settlementType !== 'village' && world.townStates[town.id]?.ownerId === 'player'
       && Math.hypot(game.playerMapPos.x - town.x, game.playerMapPos.z - town.z) <= 7.5
     ))
     if (nearbyOwnedTown) {
@@ -127,8 +133,10 @@ function setupOverworld(sceneInstance: OverworldScene): void {
 function openSiegeAttackEncounter(targetTownId: string): void {
   const targetTown = towns.find((entry) => entry.id === targetTownId)
   if (!targetTown) return
-  game.playerMapPos = { x: targetTown.x, z: targetTown.z + 3.2 }
-  overworldScene.value?.party.position.set(game.playerMapPos.x, overworldScene.value.party.position.y, game.playerMapPos.z)
+  // 从王国列表调兵时同时清掉旧路线，撤围后不会继续走向上一处目标。
+  overworldScene.value?.setWaiting(false)
+  overworldScene.value?.party.resetPosition(targetTown.x, targetTown.z + 3.2)
+  overworldScene.value?.camera.centerOn(targetTown.x, targetTown.z)
   encounterMode.value = 'siege_attack'
   siegeTownId.value = targetTownId
   encounterEnemyId.value = targetTownId === 'heifeng'
@@ -142,8 +150,9 @@ function openSiegeAttackEncounter(targetTownId: string): void {
 function openSiegeDefenseEncounter(targetTownId: string, attackerId: string): void {
   const targetTown = towns.find((entry) => entry.id === targetTownId)
   if (!targetTown) return
-  game.playerMapPos = { x: targetTown.x, z: targetTown.z }
-  overworldScene.value?.party.position.set(targetTown.x, overworldScene.value.party.position.y, targetTown.z)
+  overworldScene.value?.setWaiting(false)
+  overworldScene.value?.party.resetPosition(targetTown.x, targetTown.z)
+  overworldScene.value?.camera.centerOn(targetTown.x, targetTown.z)
   encounterMode.value = 'siege_defense'
   siegeTownId.value = targetTownId
   encounterEnemyId.value = attackerId
@@ -161,9 +170,8 @@ function openSiegeDefenseEncounter(targetTownId: string, attackerId: string): vo
 function syncTownOwnership(): void {
   const current = overworldScene.value
   if (!current) return
-  const playerFlagHex = game.kingdom ? flagHexByColor[game.kingdom.flagColor] : '#C83E37'
   for (const [id, state] of Object.entries(world.townStates)) {
-    current.chunkManager.setTownFaction(id, state.ownerId, playerFlagHex)
+    current.chunkManager.setTownFaction(id, state.ownerId, playerFlagHex.value, state.ownerFactionId)
   }
 }
 
@@ -182,6 +190,7 @@ function initializeRenderer(): boolean {
   if (!canvas.value) return false
   if (!manager) {
     manager = new RendererManager(canvas.value, settings.dprMultiplier)
+    manager.setShadowQuality(settings.quality)
     audioSynth.attachRendererManager(manager)
     manager.onOrientationChange = (portrait) => {
       if (portrait) inputs?.resetTransientInputs()
@@ -243,10 +252,10 @@ function openOverworld(): void {
   showKingdom.value = false
 }
 
-function startNewGame(originId: OriginConfig['id'], heroName: string): void {
-  // 新征程重置世界状态并先写自动档，再进入大地图。
-  game.initFromOrigin(originId, heroName)
-  world.setWorldConfig(world.worldConfig)
+function startNewGame(payload: CharacterCreationPayload): void {
+  // 创建接口已重置沙盒并定位出生城，清掉上一局的临时避战时间。
+  game.initFromCharacterCreation(payload)
+  world.retreatImmunityRemaining = 0
   saveStore.autoSave()
   openOverworld()
 }
@@ -308,14 +317,29 @@ function engageEncounter(): void {
     return
   }
   if (!encounterEnemyId.value) return
-  activeEnemyTemplateId = world.worldEnemies.find((enemy) => enemy.id === encounterEnemyId.value)?.templateId ?? null
+  // 对话本身不改变外交；仅在选择开战后宣战，按本次遭遇的真实编制入场。
+  const assessment = encounterAssessment.value
+  const enemy = world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)
+  if (assessment?.encounterType === 'lord' && assessment.factionId && !assessment.hostile) {
+    world.setFactionWar(world.playerFactionId ?? 'player', assessment.factionId, true)
+  }
+  activeEnemyTemplateId = enemy?.templateId ?? encounterEnemyId.value
+  world.encounterLordId = null
   showEncounter.value = false
-  switchToBattle(buildBattleConfig(game, world.worldEnemies.find((entry) => entry.id === encounterEnemyId.value)))
+  switchToBattle(buildBattleConfig(game, enemy, { enemyStacks: assessment?.enemyTroops }))
 }
 
 function retreatEncounter(): void {
   const current = overworldScene.value
   const enemyId = encounterEnemyId.value
+  world.encounterLordId = null
+  // 礼貌告辞不驱赶领主，也不会触发撤退保护或守城损失。
+  if (encounterAssessment.value?.hostile === false) {
+    showEncounter.value = false
+    encounterAssessment.value = null
+    encounterEnemyId.value = null
+    return
+  }
   if (encounterMode.value === 'siege_defense' && siegeTownId.value) {
     const state = world.townStates[siegeTownId.value]
     if (state) {
@@ -385,7 +409,7 @@ function finishBattleResult(): void {
       }
     }
     if (!result.victory && game.gold > goldBefore + result.copperGained) {
-      postBattleNotice = '官府赈济：已补给铜钱与乡勇'
+      postBattleNotice = '乡民援助：已补给第纳尔与新兵'
     }
     saveStore.autoSave()
   }
@@ -426,6 +450,8 @@ function rematchBattle(): void {
   presentedResult = null
   battleScene.value?.startSkirmish50v50()
   appState.value = 'BATTLE_ACTIVE'
+  // 从暂停菜单撤离后发起重赛，也要恢复渲染循环。
+  manager?.resume()
   inputs?.resetTransientInputs()
   if (inputs) inputs.enabled = true
 }
@@ -450,6 +476,17 @@ function pauseGame(): void {
 function continueGame(): void {
   showPause.value = false
   manager?.resume()
+}
+
+// 主菜单尚无渲染器，全屏请求仍须在点击事件内直接发起。
+async function toggleFullscreen(): Promise<void> {
+  if (manager) return manager.toggleFullscreen()
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    notify('当前设备无法切换全屏')
+  }
 }
 
 function saveManualSlot(slot: SaveSlotId): void {
@@ -508,7 +545,7 @@ function debugGather(): void {
 
 function debugCopper(): void {
   game.gold += 1000
-  notify('已增加 1000 铜钱')
+  notify('已增加 1000 第纳尔')
 }
 
 function debugMorale(): void {
@@ -518,14 +555,21 @@ function debugMorale(): void {
 }
 
 watch(() => settings.bgmVolume, (value) => bgmManager.setVolume(value), { immediate: true })
-watch(() => settings.muted, (value) => bgmManager.setMuted(value), { immediate: true })
-watch([() => Object.values(world.townStates).map((state) => state.ownerId), () => game.kingdom?.flagColor], syncTownOwnership)
+watch(() => settings.sfxVolume, (value) => audioSynth.setVolume(value), { immediate: true })
+watch(() => settings.muted, (value) => {
+  bgmManager.setMuted(value)
+  audioSynth.setMuted(value)
+}, { immediate: true })
+watch([() => Object.values(world.townStates).map((state) => [state.ownerId, state.ownerFactionId]), playerFlagHex], syncTownOwnership)
 watch(() => settings.dprMultiplier, (value) => manager?.setDprMultiplier(value))
 watch(() => settings.cameraSensitivity, (value) => { if (inputs) inputs.cameraSensitivity = value })
 watch(() => settings.joystickMode, (value) => { if (inputs) inputs.joystickMode = value })
 watch(() => settings.outlineEnabled, (value) => battleScene.value?.setOutlineEnabled(value))
 watch(() => settings.particleDensity, (value) => battleScene.value?.setParticleDensity(value))
-watch(() => settings.quality, (value) => battleScene.value?.setQuality(value))
+watch(() => settings.quality, (value) => {
+  manager?.setShadowQuality(value)
+  battleScene.value?.setQuality(value)
+})
 watch(showSettings, (visible) => { if (visible) inputs?.resetTransientInputs() })
 watch(() => [game.hero.originId, game.hero.equipment.horseId], () => {
   // 出身主题或战马槽变化时即时刷新大地图主角棋子。
@@ -565,7 +609,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="relative h-full w-full overflow-hidden bg-[#3A8C7D]">
+  <main class="relative h-full w-full overflow-hidden bg-[#181c21]" :class="{ 'debug-layout': debugEnabled }">
+    <!-- 八种家徽共用矢量轮廓，创建预览与军帐直接引用存档中的纹章编号。 -->
+    <svg class="pointer-events-none absolute h-0 w-0" aria-hidden="true">
+      <defs>
+        <path id="clan-eagle" d="M32 15 23 6 12 9 23 13 25 23 4 13 7 28 16 31 3 34 13 40 23 37 15 49 27 43 22 55 32 61 42 55 37 43 49 49 41 37 51 40 61 34 48 31 57 28 60 13 39 23 41 13 52 9 41 6Z"/>
+        <path id="clan-lion" fill-rule="evenodd" d="M32 2 41 9 55 7 54 18 62 28 55 35 57 48 47 45 42 57 32 62 22 57 17 45 7 48 9 35 2 28 10 18 9 7 23 9ZM14 18 20 35 25 43 32 49 39 43 44 35 50 18 36 23 32 17 28 23ZM19 24 28 27 26 30ZM45 24 36 27 38 30ZM26 35H38L32 41Z"/>
+        <path id="clan-wolf" fill-rule="evenodd" d="M5 3 24 16 32 12 40 16 59 3 54 25 62 39 48 34 43 49 32 61 21 49 16 34 2 39 10 25ZM13 14 17 23 21 21ZM51 14 47 23 43 21ZM16 27 29 31 27 36ZM48 27 35 31 37 36ZM26 46H38L32 53Z"/>
+        <path id="clan-axe" d="M29 3H35V59L32 63 29 59ZM4 6Q16 14 28 12V26Q14 24 5 35Q-2 21 4 6ZM60 6Q48 14 36 12V26Q50 24 59 35Q66 21 60 6Z"/>
+        <path id="clan-crescent" d="M51 9A28 28 0 1 0 59 46 24 24 0 0 1 51 9ZM44 14 47 24 58 24 49 30 53 40 44 34 35 40 39 30 30 24 41 24Z"/>
+        <path id="clan-oak" d="M31 2Q42 3 44 14Q57 11 56 24Q67 35 54 41L43 40 36 45 38 54 50 60H14L26 54 28 45 21 40 10 41Q-3 35 8 24Q7 11 20 14Q22 3 31 2ZM29 38 16 29 27 33 32 19 37 33 48 29 35 38 32 43Z" fill-rule="evenodd"/>
+        <path id="clan-dragon" d="M5 36 8 13 29 25 17 5 42 13 55 4 53 16 63 24 60 32 46 24 37 29Q65 46 43 58Q25 67 11 50L25 55Q49 57 37 44L26 37 15 46 19 31Z"/>
+        <path id="clan-sun" fill-rule="evenodd" d="M32 1 38 16 54 10 48 26 63 32 48 38 54 54 38 48 32 63 26 48 10 54 16 38 1 32 16 26 10 10 26 16ZM20 32a12 12 0 1 0 24 0 12 12 0 1 0-24 0M23 32a9 9 0 1 0 18 0 9 9 0 1 0-18 0"/>
+      </defs>
+    </svg>
     <canvas ref="canvas" class="absolute inset-0 block h-full w-full" aria-label="将领与勇士三维战略地图" />
     <MainMenu
       v-if="appState === 'MAIN_MENU'"
@@ -581,14 +638,13 @@ onBeforeUnmount(() => {
       @confirm="startNewGame"
       @cancel="appState = 'MAIN_MENU'"
     />
-    <OverworldHUD v-if="overworldScene" :scene="overworldScene" :stats="stats" @open-party="showParty = true" />
+    <OverworldHUD v-if="overworldScene" :scene="overworldScene" :player-flag-hex="playerFlagHex" @open-party="showParty = true" />
     <BattleHUD
       v-if="battleScene && inputs && appState === 'BATTLE_ACTIVE'"
       :input="inputs"
       :scene="battleScene"
       :sensitivity="settings.cameraSensitivity"
       :joystick-mode="settings.joystickMode"
-      @toast="notify"
     />
     <!-- 大地图入口留在左下；战场入口独占左上，避开地图、摇杆和技能区。 -->
     <div
@@ -602,7 +658,7 @@ onBeforeUnmount(() => {
     </div>
     <button
       v-if="appState === 'OVERWORLD'"
-      class="absolute bottom-[max(.75rem,var(--safe-area-bottom))] left-[max(4.5rem,var(--safe-area-left))] z-20 min-h-12 min-w-16 border border-[#D9A441] bg-[#B8322A]/95 px-3 font-bold text-[#F5EFE2] shadow-lg"
+      class="primary absolute bottom-[max(.75rem,var(--safe-area-bottom))] left-[calc(max(.75rem,var(--safe-area-left))+56px)] z-20 min-h-12 min-w-16 px-3"
       @click="showKingdom = true"
     >朝政</button>
     <div v-if="appState === 'BATTLE_LOADING'" class="absolute inset-0 z-30 grid place-items-center bg-[#1F1E1C]/75 text-xl font-bold tracking-[.2em] text-[#F5EFE2]">
@@ -613,6 +669,7 @@ onBeforeUnmount(() => {
     </div>
     <PauseMenu
       v-else-if="showPause"
+      :notice="toast"
       :campaign="appState === 'OVERWORLD'"
       @resume="continueGame"
       @settings="showSettings = true"
@@ -622,13 +679,15 @@ onBeforeUnmount(() => {
       @retreat="retreatFromBattle"
     />
     <Transition name="notice">
-      <div v-if="toast" role="status" class="pointer-events-none absolute bottom-[max(1.5rem,var(--safe-area-bottom))] left-1/2 z-50 -translate-x-1/2 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/85 px-5 py-3 text-center text-sm text-[#F5EFE2] shadow-xl">{{ toast }}</div>
+      <div v-if="toast && !showPause && !modalOpen && !showBattleResult" role="status" class="pointer-events-none absolute bottom-[max(1.5rem,var(--safe-area-bottom))] left-1/2 z-20 max-w-[34vw] -translate-x-1/2 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/85 px-3 py-2 text-center text-xs text-[#F5EFE2] shadow-xl">{{ toast }}</div>
     </Transition>
-    <TownModal v-model="showTown" :town-id="townId" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter" />
+    <TownModal v-model="showTown" :town-id="townId" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter"
+      @wait="overworldScene?.setMoveSpeedScale(2); overworldScene?.setWaiting(true)"
+      @visit-lord="overworldScene?.approachLord($event)" />
     <KingdomModal v-model="showKingdom" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter" />
     <PartyModal v-model="showParty" />
     <EncounterModal v-model="showEncounter" :assessment="encounterAssessment" :enemy-name="enemyName" :mode="encounterMode" @engage="engageEncounter" @retreat="retreatEncounter" />
-    <SettingsModal v-model="showSettings" @toggle-fullscreen="manager?.toggleFullscreen()" />
+    <SettingsModal v-model="showSettings" :notice="toast" @toggle-fullscreen="toggleFullscreen" />
     <BattleResultModal
       v-model="showBattleResult"
       :result="battleResult"
@@ -637,7 +696,7 @@ onBeforeUnmount(() => {
       @rematch="rematchBattle"
       @close="finishBattleResult"
     />
-    <DebugOverlay v-if="scene" :stats="stats" @spawn-skirmish="debugSkirmish" @gather-units="debugGather" @add-copper="debugCopper" @max-morale="debugMorale" />
+    <DebugOverlay v-if="debugEnabled && scene && !modalOpen && !showPause && !showBattleResult && !isPortrait" :stats="stats" :overworld="!!overworldScene" @spawn-skirmish="debugSkirmish" @gather-units="debugGather" @add-copper="debugCopper" @max-morale="debugMorale" />
   </main>
 </template>
 

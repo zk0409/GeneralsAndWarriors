@@ -3,11 +3,13 @@
 :root {
   color-scheme: light;
   font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
-  --paper: #F5EFE2;
-  --ink: #1F1E1C;
-  --vermilion: #C83E37;
-  --gold: #D9A441;
-  --jade: #3A8C7D;
+  --paper: #f1e4c9;
+  --ink: #29211c;
+  --vermilion: #8d3026;
+  --gold: #eac782;
+  --jade: #305748;
+  --bronze: #96703e;
+  --iron: linear-gradient(170deg,#414348,#25282c 45%,#17191d);
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-right: env(safe-area-inset-right, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
@@ -19,15 +21,13 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* 游戏画布与页面禁用系统手势，避免触控操作引发缩放或滚动。 */
+/* 只在游戏画布和摇杆拦截手势，卷轴内部保留触摸滚动。 */
 html,
 body,
-#app,
-canvas {
+#app {
   width: 100%;
   height: 100%;
   margin: 0;
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -35,11 +35,61 @@ canvas {
   overflow: hidden;
 }
 
-button,
-input {
-  font: inherit;
-}
-
-button {
+canvas { touch-action: none; }
+/* 调试模式只为中间栏预留一行，不改变左右两侧的操作区。 */
+.debug-layout { --debug-space: 48px; }
+button, input, select {
+  min-height: 44px;
+  min-width: 44px;
   -webkit-tap-highlight-color: transparent;
+}
+input, select { accent-color: var(--vermilion); user-select: text; -webkit-user-select: text; }
+input:not([type=range]), select { border: 1px solid var(--bronze); background-color: #fff7e6; padding-inline: 10px; color: var(--ink); }
+:focus-visible { outline: 2px solid #d48729; outline-offset: 1px; }
+
+/* 锻铁拉丝、上下倒角与内圈金线统一所有操作键。 */
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  border: 1px solid #aa8149;
+  border-top-color: #f3d598;
+  border-radius: 3px;
+  color: #fff1d6;
+  background: repeating-linear-gradient(106deg,#ffffff05 0 1px,transparent 1px 4px),var(--face,var(--iron));
+  box-shadow: inset 0 1px #fff3, inset 0 -2px #0005, inset 0 0 0 2px #19100866, 0 2px 3px #20150630;
+  text-shadow: 0 1px 2px #120c07;
+  transition: scale .12s, filter .12s, box-shadow .12s;
+}
+button.primary, button[aria-pressed=true] { --face: linear-gradient(#a74a36,#863126 48%,#60201e); color: #ffe3ac; border-color: #daae65; }
+button.primary { font-weight: 700; }
+button:enabled:hover { filter: brightness(1.14); }
+button:enabled:active { scale: .95; filter: brightness(.9); }
+button:disabled { opacity: .58; filter: grayscale(.85); cursor: not-allowed; box-shadow: inset 0 1px 4px #0008; }
+
+/* 安全区只在外层扣一次，页头与页脚始终占用固有高度。 */
+.safe-frame, .veil {
+  padding: max(8px,var(--safe-area-top)) max(10px,var(--safe-area-right)) max(8px,var(--safe-area-bottom)) max(10px,var(--safe-area-left));
+}
+.veil {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse,#17171bc2,#090b10ed); overflow: hidden;
+}
+.scroll-panel {
+  display: flex; flex-direction: column; min-height: 0; width: 100%; height: min(100%,40rem); overflow: hidden;
+  border: 2px solid var(--bronze); color: var(--ink); font-size: 14px;
+  background: repeating-linear-gradient(27deg,#67350904 0 1px,transparent 1px 4px),radial-gradient(ellipse at 46% 35%,#fff7e5,var(--paper) 66%,#d6bc8b);
+  box-shadow: 0 12px 48px #0009, inset 0 0 22px #7c4a1d38, 0 0 0 1px #e5be72;
+}
+.scroll-panel > header, .scroll-panel > footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 12px; }
+.scroll-panel > header { background: var(--iron); color: var(--gold); border-bottom: 2px solid #b89155; }
+.scroll-panel > header h2 { font-size: 18px; font-weight: 800; letter-spacing: .1em; }
+.scroll-panel > header > button:last-child { flex: none; width: 44px; font: 22px serif; }
+.scroll-panel > footer { border-top: 1px solid #ac8754; background: #c8a97236; }
+.scroll-panel > footer button { padding-inline: 18px; flex-shrink: 0; }
+.scroll-body { padding: 12px 16px; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #916331 #b5935926; }
+.scroll-body input[type=range] { touch-action: pan-x; }
+.ledger { padding: 10px; border: 1px solid #926d3957; background: #fff9e855; box-shadow: inset 0 0 10px #a2783a12; }
+.gilt-bar { border: 1px solid #cba367b3; background: #171b20de; color: #f9e9ca; box-shadow: 0 2px 9px #080a0f55; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
 }

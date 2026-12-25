@@ -16,6 +16,21 @@ export type QualityLevel = 'low' | 'medium' | 'high'
 export type BiomeType = 'plains' | 'watertown' | 'highland' | 'desert'
 export type JoystickMode = 'fixed' | 'floating'
 export type KingdomFlagColor = 'vermilion' | 'jade' | 'ink' | 'gold'
+// 文化与王国使用独立 ID，战场阵营仍沿用 player/enemy。
+export type CultureId = 'empire' | 'vlandia' | 'sturgia' | 'khuzait' | 'aserai' | 'battania'
+export type WorldFactionId = `${CultureId}_kingdom` | 'player'
+export interface ClanBanner {
+  bgColor: string
+  sigilColor: string
+  iconId: string
+}
+export interface CharacterCreationPayload {
+  heroName: string
+  clanName: string
+  cultureId: CultureId
+  backgroundIds: string[]
+  banner: ClanBanner
+}
 
 export interface TroopStack {
   troopId: string
@@ -26,6 +41,10 @@ export interface TroopStack {
 
 export interface HeroState {
   name: string
+  cultureId: CultureId
+  clanName: string
+  banner: ClanBanner
+  lifeBackgroundIds?: string[]
   originId: HeroOriginId
   level: number
   xp: number
@@ -109,6 +128,11 @@ export interface SaveData {
     treasury?: number
     foodReserve?: number
     garrison?: TroopStack[]
+    ownerFactionId?: WorldFactionId
+    raidedUntilDay?: number
+    lastVillagerDay?: number
+    marketStock?: Record<string, number>
+    recruitStock?: Record<string, number>
   }>
   worldEnemies: Array<{
     id: string
@@ -121,4 +145,10 @@ export interface SaveData {
     defeated?: boolean
     defeatedDay?: number
   }>
+  // 可选字段使旧版存档可先解析，再由世界商店补全生态。
+  worldLords?: import('./overworld').WorldLordEntity[]
+  villagerParties?: import('./overworld').VillagerParty[]
+  factionWars?: Record<string, string[]>
+  playerFactionId?: WorldFactionId | null
+  lastDiplomacyDay?: number
 }

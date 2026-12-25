@@ -1,142 +1,116 @@
 import * as THREE from 'three'
-import { FACTION_COLORS, getOutlineMaterial, getToonMaterial } from './ToonMaterialFactory'
-import { addPart, boxGeometry, composeGeometry, coneGeometry, cylinderGeometry, octahedronGeometry, type GeometryPart } from './ProceduralGeometry'
+import { FACTION_COLORS } from './ToonMaterialFactory'
+import { addPart, boxGeometry, composeGeometry, cylinderGeometry, octahedronGeometry, type GeometryPart } from './ProceduralGeometry'
 import { createHorse, initializeUnitEquipment } from './UnitEquipment'
 import type { Lod0UnitRig, UnitVisualSpec } from './UnitRigTypes'
 
-// 同一关节内的静态部件烘焙顶点色后合并，装备锚点保留以支持热替换。
-function mergeStaticParts(root: THREE.Object3D, meshes: THREE.Mesh[], outlined: boolean, excludedParents: Set<THREE.Object3D>): void {
-  const parents: THREE.Object3D[] = []
-  root.traverse((object) => {
-    if (object.children.some((child) => child.userData.isProceduralPart === true)) parents.push(object)
-  })
-
-  for (const parent of parents) {
-    if (excludedParents.has(parent)) continue
-    const parts = parent.children.filter((child) => child.userData.isProceduralPart === true) as THREE.Group[]
-    if (parts.length < 2) continue
-    const geometryParts: GeometryPart[] = []
-    const partMeshes: THREE.Mesh[] = []
-    const signatures: string[] = []
-    for (const part of parts) {
-      const mesh = part.children.find((item): item is THREE.Mesh => item instanceof THREE.Mesh && item.userData.isOutline !== true)
-      if (!mesh) continue
-      const sourceMaterial = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
-      if (!sourceMaterial) continue
-      const color = sourceMaterial instanceof THREE.MeshToonMaterial ? sourceMaterial.color : undefined
-      part.updateMatrix()
-      geometryParts.push({
-        geometry: mesh.geometry,
-        position: part.position.clone(),
-        rotation: part.rotation.clone(),
-        scale: part.scale.clone(),
-        color,
-      })
-      partMeshes.push(mesh)
-      signatures.push(`${mesh.geometry.uuid}:${color?.getHexString() ?? sourceMaterial.uuid}:${part.matrix.toArray().map((value) => value.toFixed(4)).join(',')}`)
-    }
-    if (geometryParts.length < 2) continue
-
-    const geometry = composeGeometry(`lod0-static:${signatures.join('|')}`, geometryParts)
-    for (const part of parts) parent.remove(part)
-    for (const mesh of partMeshes) {
-      const index = meshes.indexOf(mesh)
-      if (index >= 0) meshes.splice(index, 1)
-    }
-    const merged = new THREE.Group()
-    merged.userData.isProceduralPart = true
-    const body = new THREE.Mesh(geometry, getToonMaterial(0xffffff, { vertexColors: true }))
-    merged.add(body)
-    const outline = new THREE.Mesh(geometry, getOutlineMaterial())
-    outline.scale.setScalar(1.045)
-    outline.visible = outlined
-    outline.userData.isOutline = true
-    merged.add(outline)
-    parent.add(merged)
-    meshes.push(body)
-  }
+// 刚体静态部件只按固定形制缓存，中性顶点色与阵营材质色分离。
+function mergeStaticParts(key: string, parts: GeometryPart[]): THREE.BufferGeometry {
+  return composeGeometry(`knight:${key}`, parts)
 }
 
-// 近景拆分关节和装备节点，动画只改节点变换，不分配新网格。
+// 人物裸盔高约 1.80 米、头高 0.31 米；全部文化最多共享十八种实体几何。
 export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): Lod0UnitRig {
   const root = new THREE.Group()
   root.userData.outlinesVisible = outlineEnabled
   const bodyPivot = new THREE.Group()
-  bodyPivot.position.y = spec.mounted ? 1.38 : 0.94
+  bodyPivot.position.y = spec.mounted ? 1.64 : 0.98
   root.add(bodyPivot)
   const meshes: THREE.Mesh[] = []
-  const primary = FACTION_COLORS[spec.faction].primary
-  const accent = spec.accentColor ?? FACTION_COLORS[spec.faction].accent
-  const cloth = spec.tier === 1 ? primary : accent
-  const helmetColor = spec.tier === 3 ? '#D9A441' : '#455565'
-  const torso = addPart(bodyPivot, boxGeometry(0.54, 0.68, 0.3), cloth, meshes, outlineEnabled, new THREE.Vector3(0, 0.13, 0)).mesh
-  addPart(bodyPivot, boxGeometry(0.58, 0.18, 0.34), helmetColor, meshes, outlineEnabled, new THREE.Vector3(0, 0.48, 0))
-  const head = new THREE.Group()
-  head.position.set(0, 0.59, 0)
-  bodyPivot.add(head)
-  addPart(head, octahedronGeometry(0.22), '#E8C9A6', meshes, outlineEnabled)
-  addPart(head, boxGeometry(0.36, 0.14, 0.36), helmetColor, meshes, outlineEnabled, new THREE.Vector3(0, 0.17, 0))
-  addPart(head, boxGeometry(0.1, 0.28, 0.1), accent, meshes, outlineEnabled, new THREE.Vector3(0, 0.37, 0))
-
-  // 手臂独立保留掌部节点，武器和盾牌可热切换。
-  const createArm = (x: number) => {
-    const arm = new THREE.Group()
-    arm.position.set(x, 0.31, 0)
-    bodyPivot.add(arm)
-    addPart(arm, boxGeometry(0.19, 0.47, 0.21), cloth, meshes, outlineEnabled, new THREE.Vector3(Math.sign(x) * 0.04, -0.19, 0), undefined, new THREE.Euler(0, 0, Math.sign(x) * 0.12))
-    addPart(arm, octahedronGeometry(0.105), '#E8C9A6', meshes, outlineEnabled, new THREE.Vector3(Math.sign(x) * 0.05, -0.43, 0))
-    return arm
-  }
-  const leftArm = createArm(-0.34)
-  const rightArm = createArm(0.34)
-  const weaponAnchor = new THREE.Group()
-  weaponAnchor.position.set(0.04, -0.42, 0.02)
-  rightArm.add(weaponAnchor)
-  const shieldAnchor = new THREE.Group()
-  shieldAnchor.position.set(-0.1, -0.43, 0.04)
-  leftArm.add(shieldAnchor)
-
-  if (spec.squadType === 'archer') {
-    addPart(bodyPivot, cylinderGeometry(0.12, 0.14, 0.4, 7), '#75533B', meshes, outlineEnabled, new THREE.Vector3(0, 0.15, -0.22), undefined, new THREE.Euler(0.12, 0, 0))
-    for (let index = 0; index < 3; index++) {
-      addPart(bodyPivot, cylinderGeometry(0.012, 0.012, 0.47, 4), '#D9C99E', meshes, outlineEnabled, new THREE.Vector3(-0.07 + index * 0.07, 0.23, -0.29), undefined, new THREE.Euler(0.08, 0, 0))
+  const accent = spec.accentColor ?? FACTION_COLORS[spec.faction].primary
+  const armorClass = spec.tier >= 5 ? 2 : spec.tier >= 3 ? 1 : 0
+  const steel = new THREE.Color(armorClass === 2 ? '#A5AFB7' : armorClass === 1 ? '#71818A' : '#79624C')
+  const leather = new THREE.Color('#493A2E')
+  const skin = new THREE.Color('#D8B494')
+  const torsoParts: GeometryPart[] = [
+    // 颈甲与裙甲覆盖关节间隙，动作时头部和双腿保持衔接。
+    { geometry: cylinderGeometry(0.075, 0.115, 0.19, 7), position: new THREE.Vector3(0, 0.46, 0), color: steel },
+    { geometry: cylinderGeometry(0.18, 0.205, 0.13, 8), position: new THREE.Vector3(0, -0.18, 0), scale: new THREE.Vector3(1, 1, 0.70), color: leather },
+    { geometry: cylinderGeometry(0.245, 0.175, 0.56, 8), position: new THREE.Vector3(0, 0.13, 0), scale: new THREE.Vector3(1, 1, 0.63), color: steel },
+    { geometry: boxGeometry(0.37, 0.07, 0.25), position: new THREE.Vector3(0, -0.11, 0), color: leather },
+    { geometry: boxGeometry(0.06, 0.065, 0.028), position: new THREE.Vector3(0, -0.11, 0.14), color: new THREE.Color('#B89B60') },
+  ]
+  if (armorClass >= 1) {
+    // 锁甲与板甲肩部并入胸甲，进阶形制固定为三档。
+    for (const x of [-0.255, 0.255]) {
+      torsoParts.push({ geometry: octahedronGeometry(armorClass === 2 ? 0.155 : 0.125), position: new THREE.Vector3(x, 0.34, 0), scale: new THREE.Vector3(1, 0.62, 1), color: steel })
     }
   }
-
-  // 腿部以膝节点为轴，脚掌与腿共享同一动画变换。
-  const createLeg = (x: number) => {
-    const leg = new THREE.Group()
-    leg.position.set(x, -0.23, 0)
-    bodyPivot.add(leg)
-    addPart(leg, boxGeometry(0.22, 0.5, 0.24), '#3C4650', meshes, outlineEnabled, new THREE.Vector3(0, -0.22, 0))
-    addPart(leg, boxGeometry(0.25, 0.12, 0.34), '#594337', meshes, outlineEnabled, new THREE.Vector3(0, -0.49, 0.04))
-    return leg
+  if (armorClass === 2) {
+    torsoParts.push({ geometry: boxGeometry(0.33, 0.30, 0.075), position: new THREE.Vector3(0, 0.18, 0.14), color: new THREE.Color('#CBD1D2') })
   }
-  const leftLeg = createLeg(-0.16)
-  const rightLeg = createLeg(0.16)
+  const torso = addPart(bodyPivot, mergeStaticParts(`torso:${armorClass}`, torsoParts), 0xffffff, meshes, outlineEnabled).mesh
+
+  // 白底战袍由材质和 instanceColor 染色，所有阶位使用同一几何。
+  const tabard = addPart(bodyPivot, boxGeometry(0.24, 0.61, 0.025), accent, meshes, false, new THREE.Vector3(0, 0.02, 0.18))
+  tabard.mesh.userData.noOutline = true
+  const head = new THREE.Group()
+  head.position.set(0, 0.63, 0)
+  bodyPivot.add(head)
+  const headParts: GeometryPart[] = [
+    { geometry: octahedronGeometry(0.158), scale: new THREE.Vector3(0.83, 1, 0.86), color: skin },
+    { geometry: cylinderGeometry(0.129, 0.14, 0.12, 8), position: new THREE.Vector3(0, 0.105, 0), color: new THREE.Color('#87939B') },
+    { geometry: boxGeometry(0.028, 0.17, 0.035), position: new THREE.Vector3(0, 0.005, 0.132), color: new THREE.Color('#B2B9BC') },
+  ]
+  if (armorClass >= 1) {
+    for (const x of [-0.115, 0.115]) {
+      headParts.push({ geometry: boxGeometry(0.035, 0.16, 0.16), position: new THREE.Vector3(x, -0.02, 0.015), color: new THREE.Color('#7B8990') })
+    }
+  }
+  addPart(head, mergeStaticParts(`head:${armorClass === 0 ? 'light' : 'closed'}`, headParts), 0xffffff, meshes, outlineEnabled)
+
+  // 双臂共用中性皮革护臂与手掌几何，仅保留肩关节用于动作。
+  const armGeometry = mergeStaticParts('arm', [
+    { geometry: cylinderGeometry(0.083, 0.062, 0.45, 6), position: new THREE.Vector3(0, -0.23, 0), color: leather },
+    { geometry: boxGeometry(0.125, 0.17, 0.15), position: new THREE.Vector3(0, -0.33, 0), color: new THREE.Color('#77818A') },
+    { geometry: octahedronGeometry(0.078), position: new THREE.Vector3(0, -0.51, 0), scale: new THREE.Vector3(0.85, 1.1, 0.85), color: skin },
+  ])
+  const leftArm = new THREE.Group()
+  const rightArm = new THREE.Group()
+  for (const [arm, side] of [[leftArm, -1], [rightArm, 1]] as const) {
+    arm.position.set(side * 0.285, 0.36, 0)
+    bodyPivot.add(arm)
+    const record = addPart(arm, armGeometry, 0xffffff, meshes, false)
+    record.mesh.userData.noOutline = true
+  }
+  const weaponAnchor = new THREE.Group()
+  weaponAnchor.position.set(0, -0.51, 0.04)
+  rightArm.add(weaponAnchor)
+  const shieldAnchor = new THREE.Group()
+  shieldAnchor.position.set(-0.08, -0.42, 0.12)
+  leftArm.add(shieldAnchor)
+
+  // 髋部至鞋底约 0.80 米，双腿共享同一份长腿及皮靴几何。
+  const legGeometry = mergeStaticParts('leg', [
+    { geometry: cylinderGeometry(0.087, 0.068, 0.62, 6), position: new THREE.Vector3(0, -0.31, 0), color: new THREE.Color('#4E5355') },
+    { geometry: boxGeometry(0.15, 0.23, 0.17), position: new THREE.Vector3(0, -0.61, 0), color: leather },
+    { geometry: boxGeometry(0.17, 0.09, 0.29), position: new THREE.Vector3(0, -0.745, 0.045), color: leather },
+  ])
+  const leftLeg = new THREE.Group()
+  const rightLeg = new THREE.Group()
+  for (const [leg, side] of [[leftLeg, -1], [rightLeg, 1]] as const) {
+    leg.position.set(side * (spec.mounted ? 0.20 : 0.11), -0.19, 0)
+    bodyPivot.add(leg)
+    const record = addPart(leg, legGeometry, 0xffffff, meshes, false)
+    record.mesh.userData.noOutline = true
+    if (spec.mounted) leg.rotation.z = side * 0.20
+  }
 
   let cape: THREE.Object3D | undefined
-  if (spec.isHero) {
+  if (spec.isHero || spec.tier >= 5) {
     cape = new THREE.Group()
-    cape.position.set(0, 0.3, -0.2)
+    cape.position.set(0, 0.34, -0.16)
     bodyPivot.add(cape)
-    addPart(cape, boxGeometry(0.58, 0.8, 0.08), accent, meshes, outlineEnabled, new THREE.Vector3(0, -0.31, -0.02), undefined, new THREE.Euler(-0.12, 0, 0))
-    addPart(head, coneGeometry(0.1, 0.48, 5), '#D9A441', meshes, outlineEnabled, new THREE.Vector3(0, 0.55, 0))
+    const clothGeometry = tabard.mesh.geometry
+    addPart(cape, clothGeometry, accent, meshes, outlineEnabled, new THREE.Vector3(0, -0.34, -0.04), new THREE.Vector3(2.17, 1.30, 1.4), new THREE.Euler(0.10, 0, 0))
+    // 羽饰复用披风几何缩放，不为主角额外创建形制或批次。
+    const plume = addPart(head, clothGeometry, accent, meshes, false, new THREE.Vector3(0, 0.235, -0.015), new THREE.Vector3(0.22, 0.30, 2.8), new THREE.Euler(-0.38, 0, 0))
+    plume.mesh.userData.noOutline = true
   }
-  const horse = spec.mounted || spec.squadType === 'cavalry' ? createHorse(root, meshes, outlineEnabled) : undefined
+  const horse = spec.mounted || spec.squadType === 'cavalry' ? createHorse(root, meshes, outlineEnabled, spec.isHero || spec.tier >= 5, accent) : undefined
   if (horse) horse.horseRoot.visible = spec.mounted
-  mergeStaticParts(root, meshes, outlineEnabled, new Set([weaponAnchor, shieldAnchor]))
   const rig: Lod0UnitRig = {
-    root,
-    bodyPivot,
-    head,
-    torso,
-    leftArm,
-    rightArm,
-    leftLeg,
-    rightLeg,
-    weaponAnchor,
-    shieldAnchor,
+    root, bodyPivot, head, torso, leftArm, rightArm, leftLeg, rightLeg, weaponAnchor, shieldAnchor,
     ...(cape ? { cape } : {}),
     ...(horse ? { horse } : {}),
     meshes,

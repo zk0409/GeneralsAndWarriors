@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import townsJson from '../config/towns.json'
 import troopsJson from '../config/troops.json'
-import type { BattleDebugStats, TroopConfig } from '../types/battle'
+import type { TroopConfig } from '../types/battle'
 import type { TownConfig } from '../types/overworld'
 import type { OverworldOverlaySnapshot, OverworldScene } from '../overworld/OverworldScene'
 import { useGameStore } from '../store/useGameStore'
@@ -10,10 +10,9 @@ import { useWorldStore } from '../store/useWorldStore'
 
 const props = defineProps<{
   scene: OverworldScene
-  stats: BattleDebugStats
+  playerFlagHex: string
 }>()
 const emit = defineEmits<{
-  openTown: [townId: string]
   openParty: []
 }>()
 
@@ -22,9 +21,15 @@ const world = useWorldStore()
 const towns = townsJson as TownConfig[]
 const troops = troopsJson as TroopConfig[]
 const mapCanvas = ref<HTMLCanvasElement | null>(null)
-const snapshot = ref<OverworldOverlaySnapshot | null>(null)
+const snapshot = shallowRef<OverworldOverlaySnapshot | null>(null)
 const timeScale = ref<0 | 1 | 2>(1)
-const objectivesCollapsed = ref(false)
+const objectivesCollapsed = ref(true)
+const mapCollapsed = ref(false)
+const waiting = ref(false)
+const moving = ref(false)
+const labelArea = ref<HTMLElement | null>(null)
+const palette = new Map<string, string>(world.factions.map(f => [f.id, f.primaryColor]))
+const townIndex = new Map(towns.map(t => [t.id, t]))
 let snapshotTimer = 0
 
 const currentObjective = computed(() => {
@@ -32,7 +37,7 @@ const currentObjective = computed(() => {
   if (step >= 5) return { title: '自由沙盒 · 逐鹿山河', progress: '随心探索四方' }
   const objectives = [
     { title: '整军备战', progress: `队伍 ${game.totalHealthyTroops}/10` },
-    { title: '初试锋芒', progress: `击败流寇 ${game.battlesWon}/1` },
+    { title: '初试锋芒', progress: '击败一队小股流寇' },
     { title: '锻炼乡勇', progress: '完成一次乡勇晋升' },
     { title: '黑风寨之乱', progress: '前往黑风寨讨伐首领' },
   ]
@@ -46,10 +51,8 @@ const timePeriod = computed(() => {
   if (hour < 20) return '黄昏'
   return '月夜'
 })
-const visibleTowns = computed(() => (snapshot.value?.towns ?? []).filter((town) => town.visible))
-const visibleEnemies = computed(() => (snapshot.value?.enemies ?? []).filter((enemy) => enemy.visible))
 const activeBounty = computed(() => game.quests.activeBounty)
-// 红点与晋升结算一致，合计同兵种健康栈经验后再检查铜钱。
+// 红点与晋升结算一致，合计同兵种健康栈经验后再检查第纳尔。
 const hasPromotableTroop = computed(() => {
   const xpByTroop = new Map<string, number>()
   for (const stack of game.party) {
@@ -57,7 +60,7 @@ const hasPromotableTroop = computed(() => {
   }
   return [...xpByTroop].some(([troopId, xp]) => {
     const troop = troops.find((entry) => entry.id === troopId)
-    if (!troop || xp < (troop.xpToUpgrade || (troop.tier === 1 ? 100 : 260))) return false
+    if (!troop || xp < Math.ceil((troop.xpToUpgrade || (troop.tier === 1 ? 100 : 260)) * (1 - (game.culturePassives.upgradeXpDiscount ?? 0)))) return false
     return troop.upgradesTo.some((targetId) => {
       const target = troops.find((entry) => entry.id === targetId)
       return Boolean(target) && game.gold >= (target?.upgradeCost || (troop.tier === 1 ? 30 : 80))
@@ -66,23 +69,52 @@ const hasPromotableTroop = computed(() => {
 })
 const showPartyHint = computed(() => game.hero.statPoints > 0 || hasPromotableTroop.value)
 
-function cycleTimeScale(): void {
-  // 时间按钮按暂停、1 倍、2 倍循环，并同步大地图控制器。
-  timeScale.value = timeScale.value === 1 ? 2 : timeScale.value === 2 ? 0 : 1
-  props.scene.timeScale = timeScale.value
+// 据点颜色始终取当前领主；建国后玩家领地换用王旗。
+function townColor(id: string): string {
+  const state = world.townStates[id]
+  if (state?.ownerId === 'player') return props.playerFlagHex
+  return palette.get(state?.ownerFactionId ?? townIndex.get(id)?.ownerFactionId ?? '') ?? '#48574b'
 }
 
-function townTags(townId: string): string[] {
-  const town = towns.find((entry) => entry.id === townId)
-  const tags = town?.tags ?? []
-  const result = tags.slice(0, 2)
-  if ((world.townStates[townId]?.ownerId ?? town?.faction) === 'enemy') result.unshift('敌对')
-  return result
-}
+// 优先安排可点击的城门与领主，密集点位沿竖向错开，避开四角常驻操作区。
+const labels = computed(() => {
+  const data = snapshot.value
+  const area = labelArea.value?.getBoundingClientRect()
+  if (!data || !area) return []
+  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager'; text: string; flag: string; hostile: boolean; left: number; top: number }> = []
+  for (const kind of ['town','lord','enemy','villager'] as const) {
+    const entries = { town: data.towns, lord: data.lords, villager: data.villagers, enemy: data.enemies }[kind]
+    for (const entry of entries) {
+      if (!entry.visible || (kind === 'lord' && 'troopCount' in entry && !entry.troopCount)) continue
+      const state = world.townStates[entry.id]
+      const town = townIndex.get(entry.id)
+      const icon = town?.settlementType === 'village' ? '⌂' : town?.settlementType === 'castle' ? '♜' : '♛'
+      const raided = state?.raidedUntilDay > game.day
+      const hostile = state?.ownerId === 'enemy' || kind === 'enemy' || ('hostile' in entry && !!entry.hostile)
+      const text = kind === 'town' ? `${icon} ${entry.name}${raided ? ' · 遭劫' : ''}`
+        : kind === 'villager' ? `商队 · ${entry.name}` : `${entry.name} · ${'troopCount' in entry ? entry.troopCount : 0}人`
+      const flag = kind === 'town' ? townColor(entry.id) : 'bannerColor' in entry && entry.bannerColor ? entry.bannerColor : hostile ? '#cc4736' : '#e4c58a'
+      const left = Math.max(area.left, Math.min(area.right - 132, entry.x - 66))
+      for (const shift of [0, -46, 46, -92, 92]) {
+        const top = entry.y - 49 + shift
+        if (top < area.top || top + 44 > area.bottom) continue
+        if (left < area.left + 166 && top < area.top + (objectivesCollapsed.value ? 50 : 126)) continue
+        if (left + 132 > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
+        if (left + 132 > area.right - 174 && top + 44 > area.bottom - 100) continue
+        if (left < area.left + 132 && top + 44 > area.bottom - 58) continue
+        if (placed.some(other => Math.abs(left - other.left) < 134 && Math.abs(top - other.top) < 46)) continue
+        placed.push({ id: entry.id, kind, text, flag, hostile, left, top })
+        break
+      }
+    }
+  }
+  return placed
+})
 
 function moveToTown(townId: string): void {
-  const town = towns.find((entry) => entry.id === townId)
+  const town = townIndex.get(townId)
   if (!town) return
+  props.scene.setWaiting(false)
   props.scene.party.moveTo(town.x, town.z, town.id)
 }
 
@@ -104,9 +136,10 @@ function drawMinimap(): void {
   const mapHeight = spanZ * scale
   const offsetX = (width - mapWidth) / 2
   const offsetY = (height - mapHeight) / 2
+  // 默认镜头朝负 Z 方向，舆图与主视野保持上北下南。
   const toPoint = (x: number, z: number) => ({
     x: offsetX + (x - bounds.minX) * scale,
-    y: height - offsetY - (z - bounds.minZ) * scale,
+    y: offsetY + (z - bounds.minZ) * scale,
   })
   context.clearRect(0, 0, width, height)
   context.fillStyle = '#E8DFC9'
@@ -115,7 +148,7 @@ function drawMinimap(): void {
   context.lineWidth = 1
   for (const chunk of data.chunks) {
     const size = world.worldConfig.chunkSize
-    const topLeft = toPoint(chunk.cx * size, (chunk.cz + 1) * size)
+    const topLeft = toPoint(chunk.cx * size, chunk.cz * size)
     context.strokeRect(topLeft.x, topLeft.y, size * scale, size * scale)
   }
   const roadNodes = new Map(world.worldConfig.roadNodes.map((node) => [node.id, node]))
@@ -134,14 +167,21 @@ function drawMinimap(): void {
   }
   for (const town of towns) {
     const point = toPoint(town.x, town.z)
-    const ownerId = world.townStates[town.id]?.ownerId ?? town.faction
-    const color = ownerId === 'player' ? '#C83E37' : ownerId === 'neutral' ? '#3A8C7D' : '#51545A'
-    context.fillStyle = color
+    // 城堡与城镇用方印、村庄用小方点；领主用带描边的圆点。
+    const size = town.settlementType === 'village' ? 5 : 9
+    context.fillStyle = townColor(town.id)
+    context.fillRect(point.x - size / 2, point.y - size / 2, size, size)
+  }
+  for (const lord of world.worldLords) {
+    if (lord.action === 'resting') continue
+    const point = toPoint(lord.x, lord.z)
+    context.fillStyle = palette.get(lord.factionId) ?? '#4b4341'
+    context.strokeStyle = '#fff2c8'
+    context.lineWidth = 1.3
     context.beginPath()
-    context.arc(point.x, point.y, 4, 0, Math.PI * 2)
+    context.arc(point.x, point.y, 3.5, 0, Math.PI * 2)
     context.fill()
-    context.font = '10px serif'
-    context.fillText(town.name, point.x + 6, point.y - 5)
+    context.stroke()
   }
   for (const enemy of data.enemyPositions) {
     const point = toPoint(enemy.x, enemy.z)
@@ -176,85 +216,79 @@ function centerFromMap(event: MouseEvent): void {
   const offsetX = (canvas.width - mapWidth) / 2
   const offsetY = (canvas.height - mapHeight) / 2
   const x = ((event.clientX - rect.left) * canvas.width / rect.width - offsetX) / scale + bounds.minX
-  const z = ((canvas.height - (event.clientY - rect.top) * canvas.height / rect.height - offsetY) / scale) + bounds.minZ
+  const z = ((event.clientY - rect.top) * canvas.height / rect.height - offsetY) / scale + bounds.minZ
   props.scene.camera.centerOn(x, z)
 }
 
 function refreshSnapshot(): void {
   // 低频读取投影快照，避免把铭牌同步绑定到 Three.js 每帧主循环。
-  snapshot.value = props.scene.getOverlaySnapshot(window.innerWidth, window.innerHeight)
-  drawMinimap()
+  // 场景复用快照对象，浅拷贝外壳使静止时拖动镜头也会触发铭牌更新。
+  snapshot.value = { ...props.scene.getOverlaySnapshot(window.innerWidth, window.innerHeight) }
+  timeScale.value = props.scene.timeScale
+  moving.value = props.scene.party.isMoving
+  waiting.value = props.scene.isWaiting
+  if (!mapCollapsed.value) drawMinimap()
   snapshotTimer = window.setTimeout(refreshSnapshot, 90)
 }
 
 onMounted(refreshSnapshot)
 onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
-watch(snapshot, drawMinimap)
 </script>
-
 <template>
-  <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden text-[#F5EFE2]">
-    <header class="pointer-events-auto absolute left-[max(.5rem,var(--safe-area-left))] right-[max(.5rem,var(--safe-area-right))] top-[max(.5rem,var(--safe-area-top))] flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border border-[#D9A441]/55 bg-[#1F1E1C]/80 px-3 py-2 text-[11px] shadow-lg backdrop-blur-sm sm:gap-x-5 sm:px-4 sm:text-sm">
-      <span class="font-semibold text-[#D9A441]">铜钱 {{ game.gold }}</span>
-      <span :class="foodDays < 1 ? 'text-[#E06458]' : ''">粮草 {{ game.food }} · {{ Number.isFinite(foodDays) ? `${foodDays.toFixed(1)}日` : '充足' }}</span>
-      <span>士气 {{ game.commandMorale }}</span>
-      <span>兵力 {{ game.totalHealthyTroops }}/{{ game.partyCapacity }}<small v-if="game.totalWoundedTroops" class="ml-1 text-[#D9A441]">伤 {{ game.totalWoundedTroops }}</small></span>
-      <span class="ml-auto">{{ `第 ${game.day} 日 · ${timePeriod}` }}</span>
-      <button class="min-h-12 min-w-12 rounded border border-[#D9A441]/65 px-3 font-bold text-[#D9A441]" @click="cycleTimeScale">
-        {{ timeScale === 0 ? '暂停' : `${timeScale}x` }}
-      </button>
+  <div class="world-hud pointer-events-none absolute inset-0 z-10 overflow-hidden text-xs text-[#fff1db]">
+    <!-- 资源分两行，时间与等待按钮不随数值长度换行。 -->
+    <header class="gilt-bar pointer-events-auto absolute flex items-center gap-1 px-1">
+      <div class="grid min-w-0 flex-1 grid-cols-2 gap-x-1 pl-1 leading-5 tabular-nums">
+        <b class="truncate text-[#f4ca7d]">{{ game.gold }} 第纳尔</b><span class="truncate" :class="{ 'text-red-300': foodDays < 1 }">粮草 {{ game.food }} · {{ foodDays.toFixed(1) }} 日</span>
+        <span class="truncate">士气 {{ game.commandMorale }}</span><span class="truncate">兵力 {{ game.totalHealthyTroops }}/{{ game.partyCapacity }} <small v-if="game.totalWoundedTroops">伤 {{ game.totalWoundedTroops }}</small></span>
+      </div>
+      <div class="mr-1 text-center leading-5">
+        <p>第 {{ game.day }} 日 · {{ timePeriod }} {{ Math.floor(game.timeOfDay) }} 时</p>
+        <b class="text-[#f4ca7d]">{{ !timeScale ? '时间暂停' : waiting ? '等待中' : moving ? '行军中' : '静止暂停' }}</b>
+      </div>
+      <button class="px-2" :aria-pressed="waiting" @click="scene.setWaiting(!scene.isWaiting); if (scene.isWaiting && !scene.timeScale) scene.togglePause()">{{ waiting ? '停止等待' : '原地等待' }}</button>
+      <button :aria-pressed="!timeScale" @click="scene.togglePause()">{{ timeScale ? '暂停' : '继续' }}</button>
+      <button v-for="rate in [1,2] as const" :key="rate" :aria-pressed="timeScale === rate" @click="scene.setMoveSpeedScale(rate)">{{ rate }}×</button>
     </header>
-
-    <section class="pointer-events-auto absolute left-[max(.5rem,var(--safe-area-left))] top-[calc(max(.5rem,var(--safe-area-top))+4.2rem)] w-[min(18rem,58vw)] border border-[#D9A441]/45 bg-[#1F1E1C]/75 px-3 py-2 shadow-md">
-      <button class="flex min-h-12 w-full items-center justify-between text-left" @click="objectivesCollapsed = !objectivesCollapsed">
-        <span class="font-semibold text-[#D9A441]">{{ currentObjective.title }}</span>
-        <span>{{ objectivesCollapsed ? '展开' : '收起' }}</span>
+    <section class="missions gilt-bar pointer-events-auto absolute w-40">
+      <button class="flex w-full items-center justify-between px-2" :aria-expanded="!objectivesCollapsed" @click="objectivesCollapsed = !objectivesCollapsed">
+        <span class="truncate text-[#ffdc96]">{{ currentObjective.title }}</span><span>{{ objectivesCollapsed ? '＋' : '−' }}</span>
       </button>
-      <div v-if="!objectivesCollapsed" class="pb-2 text-xs text-[#F5EFE2]/85">
+      <div v-if="!objectivesCollapsed" class="p-2 leading-5">
         <p>{{ currentObjective.progress }}</p>
-        <div v-if="activeBounty" class="mt-2 border-t border-[#D9A441]/35 pt-2">
-          <div class="flex justify-between gap-2"><span>悬赏 {{ activeBounty.type === 'hunt' ? '清剿' : '运粮' }}</span><span>{{ activeBounty.current }}/{{ activeBounty.required }}</span></div>
-          <div class="mt-1 h-1.5 bg-[#F5EFE2]/20"><div class="h-full bg-[#D9A441]" :style="{ width: `${Math.min(100, activeBounty.current / activeBounty.required * 100)}%` }" /></div>
-        </div>
+        <p v-if="activeBounty">悬赏 · {{ activeBounty.type === 'hunt' ? '清剿' : '运粮' }} {{ activeBounty.current }}/{{ activeBounty.required }}</p>
       </div>
     </section>
-
-    <aside class="pointer-events-auto absolute right-[max(.5rem,var(--safe-area-right))] top-[calc(max(.5rem,var(--safe-area-top))+4.2rem)] w-[min(12.5rem,27vw)] border border-[#D9A441]/60 bg-[#1F1E1C]/85 p-1.5 shadow-xl">
-      <div class="mb-1 flex items-center justify-between px-1 text-[10px] text-[#D9A441]"><span>山河舆图</span><span>活动区块 {{ stats.activeChunks }}</span></div>
-      <canvas ref="mapCanvas" width="320" height="220" class="block aspect-[16/11] w-full cursor-crosshair" aria-label="点击定位战略地图" @click="centerFromMap" />
-      <div class="px-1 pt-1 text-[9px] text-[#F5EFE2]/70">玄金：主角 · 朱红：敌军</div>
+    <aside class="world-map gilt-bar pointer-events-auto absolute w-36">
+      <button class="flex w-full items-center justify-between px-2 text-[#ffdc96]" :aria-expanded="!mapCollapsed" @click="mapCollapsed = !mapCollapsed">大陆舆图 <span>{{ mapCollapsed ? '展开' : '收起' }}</span></button>
+      <canvas v-show="!mapCollapsed" ref="mapCanvas" width="288" height="176" class="block h-[88px] w-full cursor-crosshair" aria-label="点击定位战略地图" @click="centerFromMap" />
     </aside>
-
-    <div
-      v-for="town in visibleTowns"
-      :key="town.id"
-      class="pointer-events-auto absolute -translate-x-1/2 -translate-y-full"
-      :style="{ left: `${town.x}px`, top: `${town.y}px` }"
-    >
-      <button class="flex min-h-12 min-w-12 flex-col items-center justify-center border border-[#D9A441]/70 bg-[#1F1E1C]/78 px-2 py-1 text-center shadow-lg" @click="moveToTown(town.id)">
-        <span class="whitespace-nowrap text-xs font-bold">{{ town.name }}</span>
-        <span class="flex gap-1 text-[9px] text-[#D9A441]"><i v-for="tag in townTags(town.id)" :key="tag" class="not-italic">{{ tag }}</i></span>
+    <div ref="labelArea" class="label-area absolute" aria-hidden="true" />
+    <template v-for="label in labels" :key="label.id">
+      <button v-if="label.kind === 'town' || label.kind === 'lord'" class="pointer-events-auto absolute w-[132px] truncate px-1 text-[11px]" :class="{ primary: label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top}px` }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : moveToTown(label.id)">
+        <i class="mr-1 inline-block size-2.5 rounded-full border border-[#f6deab]" :style="{ backgroundColor: label.flag }" />{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
       </button>
-      <span class="mx-auto block h-3 w-px bg-[#D9A441]/75" />
-    </div>
-    <div
-      v-for="enemy in visibleEnemies"
-      :key="enemy.id"
-      class="pointer-events-none absolute -translate-x-1/2 -translate-y-full border border-[#C83E37]/70 bg-[#1F1E1C]/85 px-2 py-1 text-center shadow-lg"
-      :style="{ left: `${enemy.x}px`, top: `${enemy.y}px` }"
-    >
-      <span class="block whitespace-nowrap text-[10px] font-bold text-[#F07469]">{{ enemy.name }} · {{ enemy.troopCount }}人</span>
-      <span class="block text-[9px] text-[#F5EFE2]/75">{{ enemy.tierLabel }}</span>
-    </div>
-
-    <div class="pointer-events-auto absolute bottom-[max(.75rem,var(--safe-area-bottom))] right-[max(.75rem,var(--safe-area-right))] grid grid-cols-2 gap-2">
-      <button class="min-h-12 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/80 px-3 text-xs font-semibold" @click="scene.camera.centerOn(game.playerMapPos.x, game.playerMapPos.z)">回中主角</button>
-      <button class="min-h-12 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/80 px-3 text-xs font-semibold" @click="scene.camera.rotateBy(-0.45)">左旋</button>
-      <button class="min-h-12 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/80 px-3 text-xs font-semibold" @click="scene.camera.rotateBy(0.45)">右旋</button>
-      <button class="relative min-h-12 rounded border border-[#D9A441] bg-[#C83E37]/90 px-3 text-xs font-bold" @click="emit('openParty')">
-        部队与养成
-        <span v-if="showPartyHint" class="absolute -right-1 -top-1 h-3 w-3 rounded-full border border-[#F5EFE2] bg-gradient-to-br from-[#D9A441] to-[#C83E37] shadow-[0_0_8px_#C83E37]" aria-label="有可分配属性点或可晋升兵种" />
-      </button>
-    </div>
+      <span v-else class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px]" :class="{ 'text-[#ff9f8a]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span>
+    </template>
+    <nav class="map-tools pointer-events-auto absolute grid grid-cols-2 gap-1.5">
+      <button @click="scene.camera.centerOn(game.playerMapPos.x, game.playerMapPos.z)">回中主角</button>
+      <button @click="scene.camera.rotateBy(-0.45)">↶ 左旋</button>
+      <button @click="scene.camera.rotateBy(0.45)">右旋 ↷</button>
+      <button class="primary relative" @click="emit('openParty')">部队与养成<span v-if="showPartyHint" class="absolute -top-1 -right-1 size-3 rounded-full border border-[#fff5d6] bg-[#f2ba47]" aria-label="可加点或晋升" /></button>
+    </nav>
   </div>
 </template>
+
+<style scoped>
+/* 844×390 时舆图占右上 144×134，右下操作区仅高 94。 */
+.world-hud { --l: max(10px,var(--safe-area-left)); --r: max(10px,var(--safe-area-right)); --t: max(8px,var(--safe-area-top)); --b: max(12px,var(--safe-area-bottom)); }
+header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 52px; }
+.missions { top: calc(var(--t) + 60px); left: var(--l); }
+.world-map { right: var(--r); top: var(--t); }
+.map-tools { right: var(--r); bottom: var(--b); width: 168px; }
+.label-area { inset: calc(var(--t) + 60px + var(--debug-space,0px)) var(--r) var(--b) var(--l); }
+@media (max-width: 675px) {
+  header { right: var(--r); font-size: 10px; }
+  .world-map { top: calc(var(--t) + 60px); }
+}
+</style>

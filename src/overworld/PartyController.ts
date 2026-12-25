@@ -74,7 +74,14 @@ export class PartyController {
     // 规格书 5.2：玩家战略机动优势、骑兵占比和官道加成按顺序相乘。
     const roadBonus = this.navGrid.isOnRoad(this.position.x, this.position.z) ? 1.25 : 1
     const horseBonus = items.find((item) => item.id === this.gameStore.hero.equipment.horseId)?.speedBonus ?? 0
-    return this.baseSpeed * (1 + this.gameStore.cavalryRatio * 0.35) * roadBonus * 1.1 * (1 + horseBonus)
+    // 文化只强化对应地貌或骑兵占比；沙漠行军惩罚对阿塞莱免除。
+    const biome = this.navGrid.getTerrainAt(this.position.x, this.position.z)
+    const passives = this.gameStore.culturePassives
+    const terrain = biome === 'desert' ? (passives.desertSpeedBonus ? 1 + passives.desertSpeedBonus : 0.85)
+      : biome === 'highland' ? 1 + (passives.snowForestSpeedBonus ?? 0) + (passives.forestSpeedBonus ?? 0)
+        : biome === 'plains' ? 1 + (passives.forestSpeedBonus ?? 0) : 1
+    return this.baseSpeed * (1 + this.gameStore.cavalryRatio * (0.35 + (passives.mountedMapSpeedBonus ?? 0)))
+      * roadBonus * 1.1 * (1 + horseBonus) * terrain
   }
 
   refreshHeroVisual(): void {
@@ -82,7 +89,7 @@ export class PartyController {
     const origin = origins.find((entry) => entry.id === this.gameStore.hero.originId)
     const horse = items.find((item) => item.id === this.gameStore.hero.equipment.horseId && item.category === 'horse')
     this.token.geometry = getLod2Geometry(Boolean(horse))
-    this.token.material = getToonMaterial(origin?.theme.primary ?? '#B13A2E')
+    this.token.material = getToonMaterial(this.gameStore.hero.banner?.bgColor ?? origin?.theme.primary ?? '#B13A2E')
   }
 
   setTimeScale(scale: 0 | 1 | 2): void {
@@ -90,6 +97,7 @@ export class PartyController {
   }
 
   setResting(resting: boolean): void {
+    if (resting) this.clearPath()
     this.resting = resting
   }
 
@@ -102,6 +110,8 @@ export class PartyController {
   }
 
   moveTo(worldX: number, worldZ: number, targetTownId?: string): boolean {
+    // 点击地面即退出等待，随后按当前倍速重新开始行军。
+    this.resting = false
     // 已在进城半径内时直接触发，避免单点路径无法进入移动更新。
     if (targetTownId && Math.hypot(this.position.x - worldX, this.position.z - worldZ) < 4.2) {
       this.clearPath()
@@ -195,6 +205,10 @@ export class PartyController {
     this.targetTownZ = 0
     this.moving = false
     this.updatePathPreview()
+  }
+
+  isWaiting(): boolean {
+    return this.resting
   }
 
   private updatePathPreview(): void {

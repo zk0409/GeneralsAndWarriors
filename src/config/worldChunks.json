@@ -1,69 +1,598 @@
 {
-  "mapVersion": "1.0.0",
-  "chunkSize": 100,
-  "gridResolution": 32,
+  "mapVersion": "2.1.0",
+  "chunkSize": 120,
+  "gridResolution": 48,
   "chunks": [
+    {
+      "id": "chunk_1_1",
+      "cx": 1,
+      "cz": 1,
+      "biome": "plains",
+      "culture": "empire",
+      "name": "帝国中央平原",
+      "townIds": [
+        "zeonica",
+        "thorios",
+        "empire_village_1",
+        "empire_village_2",
+        "empire_village_3"
+      ],
+      "spawnZoneIds": [
+        "zone_empire_bandits",
+        "zone_empire_raiders"
+      ],
+      "terrain": "plains"
+    },
     {
       "id": "chunk_0_0",
       "cx": 0,
       "cz": 0,
       "biome": "plains",
-      "townIds": ["yunjing"],
-      "spawnZoneIds": ["zone_yunjing_bandits"]
+      "culture": "vlandia",
+      "name": "瓦兰迪亚海岸平原",
+      "townIds": [
+        "pravend",
+        "rovalt",
+        "vlandia_village_1",
+        "vlandia_village_2",
+        "vlandia_village_3"
+      ],
+      "spawnZoneIds": [
+        "zone_vlandia_bandits",
+        "zone_vlandia_raiders"
+      ],
+      "terrain": "coast"
+    },
+    {
+      "id": "chunk_2_0",
+      "cx": 2,
+      "cz": 0,
+      "biome": "highland",
+      "culture": "sturgia",
+      "name": "斯特吉亚雪林高地",
+      "townIds": [
+        "balgard",
+        "nevyansk",
+        "sturgia_village_1",
+        "sturgia_village_2",
+        "sturgia_village_3"
+      ],
+      "spawnZoneIds": [
+        "zone_sturgia_bandits",
+        "zone_sturgia_raiders"
+      ],
+      "terrain": "snow_forest"
+    },
+    {
+      "id": "chunk_2_1",
+      "cx": 2,
+      "cz": 1,
+      "biome": "plains",
+      "culture": "khuzait",
+      "name": "库赛特辽阔草原",
+      "townIds": [
+        "makeb",
+        "akiser",
+        "khuzait_village_1",
+        "khuzait_village_2",
+        "khuzait_village_3"
+      ],
+      "spawnZoneIds": [
+        "zone_khuzait_bandits",
+        "zone_khuzait_raiders"
+      ],
+      "terrain": "steppe"
+    },
+    {
+      "id": "chunk_0_1",
+      "cx": 0,
+      "cz": 1,
+      "biome": "desert",
+      "culture": "aserai",
+      "name": "阿塞莱绿洲沙漠",
+      "townIds": [
+        "quyaz",
+        "asqal",
+        "aserai_village_1",
+        "aserai_village_2",
+        "aserai_village_3"
+      ],
+      "spawnZoneIds": [
+        "zone_aserai_bandits",
+        "zone_aserai_raiders"
+      ],
+      "terrain": "desert"
     },
     {
       "id": "chunk_1_0",
       "cx": 1,
       "cz": 0,
       "biome": "highland",
-      "townIds": ["yanmen"],
-      "spawnZoneIds": ["zone_yanmen_elites"]
-    },
-    {
-      "id": "chunk_0_1",
-      "cx": 0,
-      "cz": 1,
-      "biome": "plains",
-      "townIds": ["heifeng"],
-      "spawnZoneIds": ["zone_heifeng_rebels", "zone_heifeng_boss"]
-    },
-    {
-      "id": "chunk_1_1",
-      "cx": 1,
-      "cz": 1,
-      "biome": "watertown",
-      "townIds": ["qingxi"],
-      "spawnZoneIds": ["zone_qingxi_bandits", "zone_road_rebels"]
+      "culture": "battania",
+      "name": "巴旦尼亚山林高地",
+      "townIds": [
+        "marunath",
+        "pen_cannoc",
+        "battania_village_1",
+        "battania_village_2",
+        "battania_village_3"
+      ],
+      "spawnZoneIds": [
+        "zone_battania_bandits",
+        "zone_battania_raiders"
+      ],
+      "terrain": "forest"
     }
   ],
   "roadNodes": [
-    { "id": "yunjing_gate", "x": 42, "z": 44, "neighbors": ["north_pass", "west_bridge"], "kind": "town" },
-    { "id": "north_pass", "x": 100, "z": 45, "neighbors": ["yunjing_gate", "yanmen_gate", "north_bridge"], "kind": "pass" },
-    { "id": "yanmen_gate", "x": 154, "z": 46, "neighbors": ["north_pass", "east_boundary", "qingxi_road"], "kind": "town", "river": true, "bridge": true },
-    { "id": "west_bridge", "x": 45, "z": 100, "neighbors": ["yunjing_gate", "heifeng_road", "south_bridge"], "kind": "bridge", "river": true, "bridge": true },
-    { "id": "north_bridge", "x": 150, "z": 100, "neighbors": ["north_pass", "qingxi_road", "east_boundary"], "kind": "bridge", "river": true, "bridge": true },
-    { "id": "heifeng_road", "x": 46, "z": 130, "neighbors": ["west_bridge", "heifeng_gate", "south_bridge"], "kind": "junction" },
-    { "id": "heifeng_gate", "x": 46, "z": 154, "neighbors": ["heifeng_road", "south_bridge"], "kind": "town" },
-    { "id": "south_bridge", "x": 100, "z": 150, "neighbors": ["west_bridge", "heifeng_gate", "qingxi_road"], "kind": "bridge", "river": true, "bridge": true },
-    { "id": "qingxi_road", "x": 130, "z": 148, "neighbors": ["south_bridge", "north_bridge", "qingxi_gate"], "kind": "junction" },
-    { "id": "qingxi_gate", "x": 152, "z": 148, "neighbors": ["qingxi_road", "yanmen_gate", "east_boundary"], "kind": "town" },
-    { "id": "east_boundary", "x": 200, "z": 100, "neighbors": ["yanmen_gate", "north_bridge", "qingxi_gate"], "kind": "boundary" }
+    {
+      "id": "zeonica_gate",
+      "x": 175,
+      "z": 174,
+      "neighbors": [
+        "empire_village_1_gate",
+        "empire_village_2_gate",
+        "thorios_gate",
+        "marunath_gate",
+        "quyaz_gate",
+        "makeb_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "thorios_gate",
+      "x": 208,
+      "z": 200,
+      "neighbors": [
+        "empire_village_3_gate",
+        "zeonica_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "empire_village_1_gate",
+      "x": 148,
+      "z": 155,
+      "neighbors": [
+        "zeonica_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "empire_village_2_gate",
+      "x": 155,
+      "z": 202,
+      "neighbors": [
+        "zeonica_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "empire_village_3_gate",
+      "x": 208,
+      "z": 154,
+      "neighbors": [
+        "thorios_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "pravend_gate",
+      "x": 55,
+      "z": 54,
+      "neighbors": [
+        "vlandia_village_1_gate",
+        "vlandia_village_2_gate",
+        "rovalt_gate",
+        "marunath_gate",
+        "quyaz_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "rovalt_gate",
+      "x": 88,
+      "z": 80,
+      "neighbors": [
+        "vlandia_village_3_gate",
+        "pravend_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "vlandia_village_1_gate",
+      "x": 28,
+      "z": 35,
+      "neighbors": [
+        "pravend_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "vlandia_village_2_gate",
+      "x": 35,
+      "z": 82,
+      "neighbors": [
+        "pravend_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "vlandia_village_3_gate",
+      "x": 88,
+      "z": 34,
+      "neighbors": [
+        "rovalt_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "balgard_gate",
+      "x": 295,
+      "z": 54,
+      "neighbors": [
+        "sturgia_village_1_gate",
+        "sturgia_village_2_gate",
+        "nevyansk_gate",
+        "marunath_gate",
+        "makeb_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "nevyansk_gate",
+      "x": 328,
+      "z": 80,
+      "neighbors": [
+        "sturgia_village_3_gate",
+        "balgard_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "sturgia_village_1_gate",
+      "x": 268,
+      "z": 35,
+      "neighbors": [
+        "balgard_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "sturgia_village_2_gate",
+      "x": 275,
+      "z": 82,
+      "neighbors": [
+        "balgard_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "sturgia_village_3_gate",
+      "x": 328,
+      "z": 34,
+      "neighbors": [
+        "nevyansk_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "makeb_gate",
+      "x": 295,
+      "z": 174,
+      "neighbors": [
+        "khuzait_village_1_gate",
+        "khuzait_village_2_gate",
+        "akiser_gate",
+        "balgard_gate",
+        "zeonica_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "akiser_gate",
+      "x": 328,
+      "z": 200,
+      "neighbors": [
+        "khuzait_village_3_gate",
+        "makeb_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "khuzait_village_1_gate",
+      "x": 268,
+      "z": 155,
+      "neighbors": [
+        "makeb_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "khuzait_village_2_gate",
+      "x": 275,
+      "z": 202,
+      "neighbors": [
+        "makeb_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "khuzait_village_3_gate",
+      "x": 328,
+      "z": 154,
+      "neighbors": [
+        "akiser_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "quyaz_gate",
+      "x": 55,
+      "z": 174,
+      "neighbors": [
+        "aserai_village_1_gate",
+        "aserai_village_2_gate",
+        "asqal_gate",
+        "pravend_gate",
+        "zeonica_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "asqal_gate",
+      "x": 88,
+      "z": 200,
+      "neighbors": [
+        "aserai_village_3_gate",
+        "quyaz_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "aserai_village_1_gate",
+      "x": 28,
+      "z": 155,
+      "neighbors": [
+        "quyaz_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "aserai_village_2_gate",
+      "x": 35,
+      "z": 202,
+      "neighbors": [
+        "quyaz_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "aserai_village_3_gate",
+      "x": 88,
+      "z": 154,
+      "neighbors": [
+        "asqal_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "marunath_gate",
+      "x": 175,
+      "z": 54,
+      "neighbors": [
+        "battania_village_1_gate",
+        "battania_village_2_gate",
+        "pen_cannoc_gate",
+        "pravend_gate",
+        "balgard_gate",
+        "zeonica_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "pen_cannoc_gate",
+      "x": 208,
+      "z": 80,
+      "neighbors": [
+        "battania_village_3_gate",
+        "marunath_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "battania_village_1_gate",
+      "x": 148,
+      "z": 35,
+      "neighbors": [
+        "marunath_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "battania_village_2_gate",
+      "x": 155,
+      "z": 82,
+      "neighbors": [
+        "marunath_gate"
+      ],
+      "kind": "town"
+    },
+    {
+      "id": "battania_village_3_gate",
+      "x": 208,
+      "z": 34,
+      "neighbors": [
+        "pen_cannoc_gate"
+      ],
+      "kind": "town"
+    }
   ],
   "roadSegments": [
-    { "from": "yunjing_gate", "to": "north_pass", "cost": 1 },
-    { "from": "north_pass", "to": "yanmen_gate", "cost": 1, "river": true, "bridge": true },
-    { "from": "yunjing_gate", "to": "west_bridge", "cost": 1, "river": true, "bridge": true },
-    { "from": "north_pass", "to": "north_bridge", "cost": 1, "river": true, "bridge": true },
-    { "from": "yanmen_gate", "to": "east_boundary", "cost": 1 },
-    { "from": "west_bridge", "to": "heifeng_road", "cost": 1 },
-    { "from": "west_bridge", "to": "south_bridge", "cost": 1, "river": true, "bridge": true },
-    { "from": "heifeng_road", "to": "heifeng_gate", "cost": 1 },
-    { "from": "heifeng_gate", "to": "south_bridge", "cost": 1 },
-    { "from": "south_bridge", "to": "qingxi_road", "cost": 1, "river": true, "bridge": true },
-    { "from": "north_bridge", "to": "qingxi_road", "cost": 1, "river": true, "bridge": true },
-    { "from": "north_bridge", "to": "east_boundary", "cost": 1 },
-    { "from": "qingxi_road", "to": "qingxi_gate", "cost": 1 },
-    { "from": "qingxi_gate", "to": "yanmen_gate", "cost": 1 },
-    { "from": "qingxi_gate", "to": "east_boundary", "cost": 1 }
+    {
+      "from": "empire_village_1_gate",
+      "to": "zeonica_gate",
+      "cost": 1
+    },
+    {
+      "from": "empire_village_2_gate",
+      "to": "zeonica_gate",
+      "cost": 1
+    },
+    {
+      "from": "empire_village_3_gate",
+      "to": "thorios_gate",
+      "cost": 1
+    },
+    {
+      "from": "vlandia_village_1_gate",
+      "to": "pravend_gate",
+      "cost": 1
+    },
+    {
+      "from": "vlandia_village_2_gate",
+      "to": "pravend_gate",
+      "cost": 1
+    },
+    {
+      "from": "vlandia_village_3_gate",
+      "to": "rovalt_gate",
+      "cost": 1
+    },
+    {
+      "from": "sturgia_village_1_gate",
+      "to": "balgard_gate",
+      "cost": 1
+    },
+    {
+      "from": "sturgia_village_2_gate",
+      "to": "balgard_gate",
+      "cost": 1
+    },
+    {
+      "from": "sturgia_village_3_gate",
+      "to": "nevyansk_gate",
+      "cost": 1
+    },
+    {
+      "from": "khuzait_village_1_gate",
+      "to": "makeb_gate",
+      "cost": 1
+    },
+    {
+      "from": "khuzait_village_2_gate",
+      "to": "makeb_gate",
+      "cost": 1
+    },
+    {
+      "from": "khuzait_village_3_gate",
+      "to": "akiser_gate",
+      "cost": 1
+    },
+    {
+      "from": "aserai_village_1_gate",
+      "to": "quyaz_gate",
+      "cost": 1
+    },
+    {
+      "from": "aserai_village_2_gate",
+      "to": "quyaz_gate",
+      "cost": 1
+    },
+    {
+      "from": "aserai_village_3_gate",
+      "to": "asqal_gate",
+      "cost": 1
+    },
+    {
+      "from": "battania_village_1_gate",
+      "to": "marunath_gate",
+      "cost": 1
+    },
+    {
+      "from": "battania_village_2_gate",
+      "to": "marunath_gate",
+      "cost": 1
+    },
+    {
+      "from": "battania_village_3_gate",
+      "to": "pen_cannoc_gate",
+      "cost": 1
+    },
+    {
+      "from": "zeonica_gate",
+      "to": "thorios_gate",
+      "cost": 1
+    },
+    {
+      "from": "pravend_gate",
+      "to": "rovalt_gate",
+      "cost": 1
+    },
+    {
+      "from": "balgard_gate",
+      "to": "nevyansk_gate",
+      "cost": 1
+    },
+    {
+      "from": "makeb_gate",
+      "to": "akiser_gate",
+      "cost": 1
+    },
+    {
+      "from": "quyaz_gate",
+      "to": "asqal_gate",
+      "cost": 1
+    },
+    {
+      "from": "marunath_gate",
+      "to": "pen_cannoc_gate",
+      "cost": 1
+    },
+    {
+      "from": "pravend_gate",
+      "to": "marunath_gate",
+      "cost": 1,
+      "river": true,
+      "bridge": true
+    },
+    {
+      "from": "marunath_gate",
+      "to": "balgard_gate",
+      "cost": 1
+    },
+    {
+      "from": "pravend_gate",
+      "to": "quyaz_gate",
+      "cost": 1,
+      "river": true,
+      "bridge": true
+    },
+    {
+      "from": "marunath_gate",
+      "to": "zeonica_gate",
+      "cost": 1,
+      "river": true,
+      "bridge": true
+    },
+    {
+      "from": "balgard_gate",
+      "to": "makeb_gate",
+      "cost": 1,
+      "river": true,
+      "bridge": true
+    },
+    {
+      "from": "quyaz_gate",
+      "to": "zeonica_gate",
+      "cost": 1,
+      "river": true,
+      "bridge": true
+    },
+    {
+      "from": "zeonica_gate",
+      "to": "makeb_gate",
+      "cost": 1
+    }
   ]
 }

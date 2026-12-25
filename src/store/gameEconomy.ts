@@ -1,8 +1,9 @@
 import type { Ref } from 'vue'
 import itemsJson from '../config/items.json'
 import townsJson from '../config/towns.json'
+import culturesJson from '../config/cultures.json'
 import type { HeroState, TroopStack } from '../types/game'
-import type { ItemConfig, TownConfig } from '../types/overworld'
+import type { CultureConfig, ItemConfig, TownConfig } from '../types/overworld'
 
 export interface InventoryEntry {
   itemId: string
@@ -64,6 +65,9 @@ export function createGameEconomy(
     if (!item || !Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isFinite(qty)) return 0
     const quantity = Math.max(0, Math.floor(qty))
     if (quantity === 0) return 0
+    // 阿塞莱文化缩小买卖价差，调用方仍可直接传入旧式集市报价。
+    const reduction = (culturesJson.cultures as CultureConfig[]).find((culture) => culture.id === hero.value.cultureId)?.passives.tradePenaltyReduction ?? 0
+    unitPrice = Math.max(0, Math.round(unitPrice * (1 - reduction * 0.3)))
     const bought = unitPrice === 0 ? quantity : Math.min(quantity, Math.floor(gold.value / unitPrice))
     if (bought === 0) return 0
     gold.value -= bought * unitPrice
@@ -77,7 +81,8 @@ export function createGameEconomy(
     const item = getItem(itemId)
     if (!item || item.category === 'food' || !Number.isFinite(unitPrice) || unitPrice < 0) return 0
     const sold = removeInventory(itemId, qty)
-    gold.value += sold * unitPrice
+    const reduction = (culturesJson.cultures as CultureConfig[]).find((culture) => culture.id === hero.value.cultureId)?.passives.tradePenaltyReduction ?? 0
+    gold.value += sold * Math.round(unitPrice * (1 + reduction * 0.3))
     return sold
   }
 

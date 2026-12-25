@@ -47,7 +47,7 @@ function collectTaxes(): void {
 
 function holdCoronation(): void {
   if (game.holdCoronation()) {
-    ceremonyMessage.value = '登基大典礼成！赏赐千金、声望+50，全军士气大振。'
+    ceremonyMessage.value = '登基大典礼成！赏赐1000 第纳尔、声望+50，全军士气大振。'
   }
 }
 
@@ -74,29 +74,15 @@ function updateGeneral(generalId: string, event: Event): void {
 </script>
 
 <template>
-  <div
-    v-if="modelValue"
-    class="fixed inset-0 z-40 flex items-center justify-center bg-[#171814]/80 px-2 py-2 backdrop-blur-sm"
-    :style="{
-      paddingTop: 'max(.5rem, var(--safe-area-top))',
-      paddingRight: 'max(.5rem, var(--safe-area-right))',
-      paddingBottom: 'max(.5rem, var(--safe-area-bottom))',
-      paddingLeft: 'max(.5rem, var(--safe-area-left))',
-    }"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="kingdom-title"
-  >
-    <section class="flex h-full max-h-[42rem] w-full max-w-3xl flex-col overflow-hidden border border-[#D9A441]/75 bg-[#F5EFE2] text-[#1F1E1C] shadow-2xl">
-      <header class="flex min-h-14 shrink-0 items-center justify-between border-b border-[#9C7639]/50 bg-[#1F1E1C] px-4 text-[#F5EFE2]">
-        <div>
-          <h2 id="kingdom-title" class="text-lg font-bold">{{ game.kingdom ? `${game.kingdom.name} · 朝政` : '建号称王' }}</h2>
-          <p v-if="game.kingdom" class="text-xs text-[#D9A441]">第 {{ game.day - game.kingdom.foundedDay + 1 }} 日 · {{ world.playerTownCount }}/{{ townRows.length }} 城</p>
-        </div>
-        <button class="grid min-h-11 min-w-11 place-items-center text-2xl text-[#D9A441]" aria-label="关闭朝政" @click="emit('update:modelValue', false)">×</button>
+  <!-- 王国事务与驻军列表共用正文卷轴，建国和税粮操作常驻底栏。 -->
+  <div v-if="modelValue" class="veil">
+    <section class="scroll-panel max-w-3xl" role="dialog" aria-modal="true" aria-labelledby="kingdom-title">
+      <header class="shrink-0">
+        <h2 id="kingdom-title">{{ game.kingdom ? `${game.kingdom.name} · 朝政` : '建立王国' }}</h2>
+        <span class="text-xs">领地 {{ world.playerTownCount }}/{{ townRows.length }} · 声望 {{ game.renown }} · {{ game.gold }} 第纳尔</span>
+        <button aria-label="关闭朝政" @click="emit('update:modelValue', false)">×</button>
       </header>
-
-      <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <div class="scroll-body min-h-0 flex-1 overflow-y-auto">
         <template v-if="!game.kingdom">
           <p class="mb-3 text-sm">占有两座城池，并达到三场胜利或三十声望后，可建立王国。</p>
           <label class="block text-sm font-semibold">
@@ -126,7 +112,7 @@ function updateGeneral(generalId: string, event: Event): void {
         <template v-else>
           <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#9C7639]/35 pb-3">
             <div class="text-sm">
-              <p>胜场 {{ game.battlesWon }} · 声望 {{ game.renown }} · 铜钱 {{ game.gold }} · 粮草 {{ game.food }}</p>
+              <p>胜场 {{ game.battlesWon }} · 声望 {{ game.renown }} · 第纳尔 {{ game.gold }} · 粮草 {{ game.food }}</p>
               <p v-if="game.hasUnifiedKingdom" class="mt-1 font-bold text-[#B8322A]">
                 {{ game.kingdom.coronationHeld ? '山河一统 · 万邦来朝（已行大典）' : '山河一统 · 可举行登基大典' }}
               </p>
@@ -138,7 +124,6 @@ function updateGeneral(generalId: string, event: Event): void {
                 class="min-h-11 border border-[#D9A441] bg-[#1F1E1C] px-4 font-bold text-[#D9A441]"
                 @click="holdCoronation"
               >举行登基大典</button>
-              <button class="min-h-11 border border-[#9C7639] bg-[#B8322A] px-4 font-bold text-white" @click="collectTaxes">征收税粮</button>
             </div>
           </div>
 
@@ -159,21 +144,21 @@ function updateGeneral(generalId: string, event: Event): void {
                     class="min-h-11 border border-[#9C7639] px-3 text-sm disabled:opacity-45"
                     :disabled="game.gold < 500 || game.renown < 40"
                     @click="game.resolveTownDiplomacy(town.id, 'pacify')"
-                  >招安 · 500钱/40望</button>
+                  >招安 · 500 第纳尔 / 40 声望</button>
                   <button
-                    class="min-h-11 border border-[#B8322A] px-3 text-sm text-[#B8322A]"
+                    class="primary px-3 text-sm"
                     @click="game.resolveTownDiplomacy(town.id, 'declareWar')"
                   >宣战</button>
                 </div>
                 <div v-else-if="town.state?.ownerId === 'enemy'" class="flex gap-2">
                   <button
-                    class="min-h-11 border border-[#B8322A] bg-[#B8322A] px-3 text-sm font-bold text-white"
+                    class="primary px-3 text-sm"
                     @click="launchSiege(town.id)"
                   >讨伐攻城</button>
                 </div>
                 <div v-else-if="town.threat" class="flex gap-2">
                   <button
-                    class="min-h-11 border border-[#B8322A] bg-[#B8322A]/15 px-3 text-sm font-bold text-[#B8322A]"
+                    class="primary px-3 text-sm"
                     @click="launchDefense(town.id, town.threat.id)"
                   >守城迎敌</button>
                 </div>
@@ -182,16 +167,17 @@ function updateGeneral(generalId: string, event: Event): void {
                 <template v-for="stack in game.party" :key="`${town.id}-party-${stack.troopId}`">
                   <button
                     v-if="stack.count > 0"
-                    class="min-h-10 border border-[#9C7639]/50 px-2 text-xs"
+                    class="min-h-11 border border-[#9C7639]/50 px-2 text-xs"
                     @click="game.stationGarrison(town.id, stack.troopId, 1)"
-                  >驻 {{ troopNames.get(stack.troopId) ?? stack.troopId }} +1</button>
+                  >驻 {{ troopNames.get(stack.troopId) ?? '未知兵种' }} +1</button>
                 </template>
                 <template v-for="stack in town.state.garrison" :key="`${town.id}-garrison-${stack.troopId}`">
                   <button
                     v-if="stack.count > 0"
-                    class="min-h-10 border border-[#3A8C7D]/60 px-2 text-xs"
+                    class="min-h-11 border border-[#3A8C7D]/60 px-2 text-xs"
                     @click="game.recallGarrison(town.id, stack.troopId, 1)"
-                  >调回 {{ troopNames.get(stack.troopId) ?? stack.troopId }} +1</button>
+                    :disabled="game.totalPartySize >= game.partyCapacity"
+                  >调回 {{ troopNames.get(stack.troopId) ?? '未知兵种' }} +1</button>
                 </template>
               </div>
             </div>
@@ -202,7 +188,7 @@ function updateGeneral(generalId: string, event: Event): void {
             <label v-for="general in game.kingdom.generals" :key="general.id" class="flex min-h-12 items-center justify-between gap-3 border-t border-[#9C7639]/25 py-1 text-sm">
               <span>{{ general.name }} · {{ general.trait === 'warrior' ? '猛将（随军武力+3）' : general.trait === 'strategist' ? '谋士（太守税粮增益）' : '守城校尉（太守协防+4）' }}</span>
               <select
-                class="min-h-10 max-w-44 border border-[#9C7639]/50 bg-white px-2"
+                class="min-h-11 max-w-44 border border-[#9C7639]/50 bg-white px-2"
                 :value="general.appointment === 'companion' ? 'companion' : general.appointment === 'governor' ? `governor:${general.townId}` : ''"
                 @change="updateGeneral(general.id, $event)"
               >
@@ -215,16 +201,11 @@ function updateGeneral(generalId: string, event: Event): void {
         </template>
       </div>
 
-      <footer class="flex min-h-14 shrink-0 items-center justify-between gap-3 border-t border-[#9C7639]/50 bg-[#ECE2CE] px-4">
-        <span v-if="game.kingdom" class="text-xs text-[#76613C]">声望 {{ game.renown }} · 控城 {{ world.playerTownCount }}</span>
-        <span v-else class="text-xs text-[#76613C]">建立后可治理城池与部将</span>
-        <button
-          v-if="!game.kingdom"
-          class="min-h-11 border border-[#9C7639] bg-[#B8322A] px-5 font-bold text-white disabled:opacity-45"
-          :disabled="!game.canFoundKingdom || !/^[\u4e00-\u9fff]{1,4}$/.test(kingdomName.trim())"
-          @click="createKingdom"
-        >登基建国</button>
-        <button v-else class="min-h-11 border border-[#9C7639] px-5 font-semibold" @click="emit('update:modelValue', false)">返回大地图</button>
+      <footer class="shrink-0">
+        <span class="flex-1 truncate text-xs">{{ game.kingdom ? `立国第 ${game.day - game.kingdom.foundedDay + 1} 日` : '国号限一至四个汉字' }}</span>
+        <button v-if="!game.kingdom" class="primary" :disabled="!game.canFoundKingdom || !/^[\u4e00-\u9fff]{1,4}$/.test(kingdomName.trim())" @click="createKingdom">登基建国</button>
+        <button v-else class="primary" @click="collectTaxes">征收税粮</button>
+        <button @click="emit('update:modelValue',false)">返回大地图</button>
       </footer>
     </section>
   </div>

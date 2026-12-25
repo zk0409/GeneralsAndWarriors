@@ -1,21 +1,287 @@
 [
-  { "id": "dao_common", "name": "普通横刀", "category": "weapon", "weaponType": "dao", "basePrice": 60, "atk": 8, "description": "制式横刀，适合日常作战。" },
-  { "id": "dao_steel", "name": "精钢横刀", "category": "weapon", "weaponType": "dao", "basePrice": 180, "atk": 18, "description": "精钢锻打的锋利横刀。" },
-  { "id": "spear_iron", "name": "玄铁长枪", "category": "weapon", "weaponType": "spear", "basePrice": 190, "atk": 20, "description": "沉稳锋利的长枪。" },
-  { "id": "bow_hunter", "name": "猎弓", "category": "weapon", "weaponType": "bow", "basePrice": 120, "atk": 12, "description": "适合野外狩猎的硬木弓。" },
-  { "id": "bow_strong", "name": "强弓", "category": "weapon", "weaponType": "bow", "basePrice": 260, "atk": 24, "description": "需要臂力才能驾驭的强弓。" },
-  { "id": "armor_cloth", "name": "布衣", "category": "armor", "basePrice": 40, "armor": 2, "description": "轻便的布制衣物。" },
-  { "id": "armor_light", "name": "轻甲", "category": "armor", "basePrice": 160, "armor": 10, "description": "便于行动的轻型甲胄。" },
-  { "id": "armor_heavy", "name": "玄甲", "category": "armor", "basePrice": 360, "armor": 24, "description": "防护出色的重型甲胄。" },
-  { "id": "horse_pony", "name": "驽马", "category": "horse", "basePrice": 140, "speedBonus": 0.15, "description": "耐力一般但价格便宜的坐骑。" },
-  { "id": "horse_war", "name": "战马", "category": "horse", "basePrice": 320, "speedBonus": 0.35, "description": "适合冲阵和长途行军的战马。" },
-  { "id": "horse_heavy", "name": "铁骑战马", "category": "horse", "basePrice": 520, "speedBonus": 0.45, "description": "披甲战马，负重和冲击力都很强。" },
-  { "id": "food_ration", "name": "军粮", "category": "food", "basePrice": 12, "description": "一份可供一名士兵一日食用的军粮。" },
-  { "id": "salt", "name": "精盐", "category": "trade", "basePrice": 40, "description": "云京城出产的精盐。" },
-  { "id": "tea", "name": "青溪茗茶", "category": "trade", "basePrice": 35, "description": "青溪镇出产的香茶。" },
-  { "id": "fur", "name": "北地皮毛", "category": "trade", "basePrice": 55, "description": "雁门关一带出产的皮毛。" },
-  { "id": "spoils_blade", "name": "缴获兵刃", "category": "loot", "basePrice": 35, "atk": 3, "description": "战场上缴获的旧兵刃。" },
-  { "id": "spoils_armor", "name": "破损甲片", "category": "loot", "basePrice": 45, "armor": 2, "description": "还能卖给铁匠的破损甲片。" },
-  { "id": "battleSpoils", "name": "战场缴获", "category": "loot", "basePrice": 40, "description": "从敌军营地缴获的杂物。" },
-  { "id": "fieldSupplies", "name": "军需补给", "category": "loot", "basePrice": 25, "description": "可转卖的多余军需。" }
+  {
+    "id": "dao_common",
+    "name": "普通横刀",
+    "category": "weapon",
+    "weaponType": "dao",
+    "basePrice": 60,
+    "atk": 8,
+    "description": "制式横刀，适合日常作战。"
+  },
+  {
+    "id": "dao_steel",
+    "name": "精钢横刀",
+    "category": "weapon",
+    "weaponType": "dao",
+    "basePrice": 180,
+    "atk": 18,
+    "description": "精钢锻打的锋利横刀。"
+  },
+  {
+    "id": "spear_iron",
+    "name": "玄铁长枪",
+    "category": "weapon",
+    "weaponType": "spear",
+    "basePrice": 190,
+    "atk": 20,
+    "description": "沉稳锋利的长枪。"
+  },
+  {
+    "id": "bow_hunter",
+    "name": "猎弓",
+    "category": "weapon",
+    "weaponType": "bow",
+    "basePrice": 120,
+    "atk": 12,
+    "description": "适合野外狩猎的硬木弓。"
+  },
+  {
+    "id": "bow_strong",
+    "name": "强弓",
+    "category": "weapon",
+    "weaponType": "bow",
+    "basePrice": 260,
+    "atk": 24,
+    "description": "需要臂力才能驾驭的强弓。"
+  },
+  {
+    "id": "armor_cloth",
+    "name": "布衣",
+    "category": "armor",
+    "basePrice": 40,
+    "armor": 2,
+    "description": "轻便的布制衣物。"
+  },
+  {
+    "id": "armor_light",
+    "name": "轻甲",
+    "category": "armor",
+    "basePrice": 160,
+    "armor": 10,
+    "description": "便于行动的轻型甲胄。"
+  },
+  {
+    "id": "armor_heavy",
+    "name": "玄甲",
+    "category": "armor",
+    "basePrice": 360,
+    "armor": 24,
+    "description": "防护出色的重型甲胄。"
+  },
+  {
+    "id": "horse_pony",
+    "name": "驽马",
+    "category": "horse",
+    "basePrice": 140,
+    "speedBonus": 0.15,
+    "description": "耐力一般但价格便宜的坐骑。"
+  },
+  {
+    "id": "horse_war",
+    "name": "战马",
+    "category": "horse",
+    "basePrice": 320,
+    "speedBonus": 0.35,
+    "description": "适合冲阵和长途行军的战马。"
+  },
+  {
+    "id": "horse_heavy",
+    "name": "铁骑战马",
+    "category": "horse",
+    "basePrice": 520,
+    "speedBonus": 0.45,
+    "description": "披甲战马，负重和冲击力都很强。"
+  },
+  {
+    "id": "food_ration",
+    "name": "军粮",
+    "category": "food",
+    "basePrice": 12,
+    "description": "一份可供一名士兵一日食用的军粮。"
+  },
+  {
+    "id": "salt",
+    "name": "精盐",
+    "category": "trade",
+    "basePrice": 40,
+    "description": "各地集市通行的贸易货物。"
+  },
+  {
+    "id": "tea",
+    "name": "青溪茗茶",
+    "category": "trade",
+    "basePrice": 35,
+    "description": "各地集市通行的贸易货物。"
+  },
+  {
+    "id": "fur",
+    "name": "北地皮毛",
+    "category": "trade",
+    "basePrice": 55,
+    "description": "各地集市通行的贸易货物。"
+  },
+  {
+    "id": "spoils_blade",
+    "name": "缴获兵刃",
+    "category": "loot",
+    "basePrice": 35,
+    "atk": 3,
+    "description": "战场上缴获的旧兵刃。"
+  },
+  {
+    "id": "spoils_armor",
+    "name": "破损甲片",
+    "category": "loot",
+    "basePrice": 45,
+    "armor": 2,
+    "description": "还能卖给铁匠的破损甲片。"
+  },
+  {
+    "id": "battleSpoils",
+    "name": "战场缴获",
+    "category": "loot",
+    "basePrice": 40,
+    "description": "从敌军营地缴获的杂物。"
+  },
+  {
+    "id": "fieldSupplies",
+    "name": "军需补给",
+    "category": "loot",
+    "basePrice": 25,
+    "description": "可转卖的多余军需。"
+  },
+  {
+    "id": "sword_arming",
+    "name": "骑士单手剑",
+    "category": "weapon",
+    "basePrice": 240,
+    "weaponType": "dao",
+    "atk": 22,
+    "description": "骑士单手剑，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "axe_battle",
+    "name": "北境战斧",
+    "category": "weapon",
+    "basePrice": 260,
+    "weaponType": "dao",
+    "atk": 26,
+    "description": "北境战斧，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "lance_knight",
+    "name": "骑士长枪",
+    "category": "weapon",
+    "basePrice": 360,
+    "weaponType": "spear",
+    "atk": 30,
+    "description": "骑士长枪，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "bow_composite",
+    "name": "复合长弓",
+    "category": "weapon",
+    "basePrice": 340,
+    "weaponType": "bow",
+    "atk": 28,
+    "description": "复合长弓，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "crossbow_medieval",
+    "name": "钢臂十字弩",
+    "category": "weapon",
+    "basePrice": 420,
+    "weaponType": "bow",
+    "atk": 34,
+    "description": "钢臂十字弩，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "armor_gambeson",
+    "name": "绗缝软甲",
+    "category": "armor",
+    "basePrice": 120,
+    "armor": 8,
+    "description": "绗缝软甲，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "armor_mail",
+    "name": "铆接锁子甲",
+    "category": "armor",
+    "basePrice": 480,
+    "armor": 28,
+    "description": "铆接锁子甲，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "armor_plate",
+    "name": "骑士板甲",
+    "category": "armor",
+    "basePrice": 950,
+    "armor": 48,
+    "description": "骑士板甲，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "horse_barded",
+    "name": "具装战马",
+    "category": "horse",
+    "basePrice": 1100,
+    "speedBonus": 0.4,
+    "description": "具装战马，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "horse_steppe",
+    "name": "草原骏马",
+    "category": "horse",
+    "basePrice": 300,
+    "speedBonus": 0.3,
+    "description": "草原骏马，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "grain",
+    "name": "谷物",
+    "category": "food",
+    "basePrice": 10,
+    "description": "谷物，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "hardwood",
+    "name": "硬木",
+    "category": "trade",
+    "basePrice": 42,
+    "description": "硬木，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "iron",
+    "name": "粗铁",
+    "category": "trade",
+    "basePrice": 65,
+    "description": "粗铁，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "flax",
+    "name": "亚麻",
+    "category": "trade",
+    "basePrice": 35,
+    "description": "亚麻，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "wine",
+    "name": "葡萄酒",
+    "category": "trade",
+    "basePrice": 75,
+    "description": "葡萄酒，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "wool",
+    "name": "羊毛",
+    "category": "trade",
+    "basePrice": 38,
+    "description": "羊毛，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "olives",
+    "name": "橄榄",
+    "category": "trade",
+    "basePrice": 32,
+    "description": "橄榄，由卡拉迪亚各地工匠与村庄供应。"
+  }
 ]

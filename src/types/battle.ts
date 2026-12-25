@@ -1,6 +1,6 @@
-import type { CommandState, QualityLevel, SquadType, WeaponType } from './game'
+import type { CommandState, CultureId, QualityLevel, SquadType, WeaponType } from './game'
 import type * as THREE from 'three'
-import type { Lod0UnitRig } from '../engine/ProceduralModels'
+import type { Lod0UnitRig, UnitVisualSpec } from '../engine/ProceduralModels'
 
 // 战斗运行时状态用于渲染、调试和单位行为协调。
 export type LodLevel = 0 | 1 | 2
@@ -54,10 +54,14 @@ export interface BattleUnitRuntime {
 }
 
 // 兵种的战斗数值与外观配置。
-export interface TroopConfig {
+export interface TroopConfig<Tier extends number = UnitVisualSpec['tier']> {
   id: string
   name: string
-  tier: 1 | 2 | 3
+  // 模型阶位跟随引擎声明，战役数据可显式使用完整阶位。
+  tier: Tier
+  culture: CultureId | 'bandit'
+  isNoble: boolean
+  isHorseArcher?: boolean
   squadType: SquadType
   weapon: WeaponType
   hasShield: boolean
@@ -187,7 +191,7 @@ export interface LodManagedUnit {
   hasShield: boolean
   mounted: boolean
   isHero: boolean
-  tier: 1 | 2 | 3
+  tier: UnitVisualSpec['tier']
   position: THREE.Vector3
   hp: number
   maxHp: number

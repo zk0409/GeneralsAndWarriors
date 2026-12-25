@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import townsJson from '../config/towns.json'
+import enemyPartiesJson from '../config/enemyParties.json'
 import type { RendererManager } from '../engine/RendererManager'
 import { disposeAll } from '../engine/ToonMaterialFactory'
 import { disposeProceduralGeometries } from '../engine/ProceduralModels'
@@ -32,9 +33,23 @@ export interface OverlayEnemy {
   visible: boolean
 }
 
+export interface OverlayWorldParty {
+  id: string
+  name: string
+  x: number
+  y: number
+  troopCount: number
+  visible: boolean
+  factionId?: string
+  bannerColor?: string
+  hostile?: boolean
+}
+
 export interface OverworldOverlaySnapshot {
   towns: OverlayTown[]
   enemies: OverlayEnemy[]
+  lords: OverlayWorldParty[]
+  villagers: OverlayWorldParty[]
   worldBounds: { minX: number; maxX: number; minZ: number; maxZ: number }
   chunks: Array<{ id: string; cx: number; cz: number }>
   roads: Array<{ from: string; to: string }>
@@ -56,9 +71,13 @@ export class OverworldScene {
   private readonly worldStore = useWorldStore()
   private readonly ambient: THREE.HemisphereLight
   private readonly sun: THREE.DirectionalLight
+  private readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
+  private elapsedSeconds = 0
   private readonly snapshot: OverworldOverlaySnapshot = {
     towns: [],
     enemies: [],
+    lords: [],
+    villagers: [],
     worldBounds: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
     chunks: [],
     roads: [],
@@ -76,6 +95,8 @@ export class OverworldScene {
   private readonly fogResult = new THREE.Color()
   private disposed = false
   timeScale: 0 | 1 | 2 = 1
+  private lastMoveScale: 1 | 2 = 1
+  private targetLordId: string | null = null
   modalOpen = false
   onEnterTown: ((townId: string) => void) | null = null
   onEncounter: ((enemyId: string) => void) | null = null
@@ -86,24 +107,59 @@ export class OverworldScene {
     height: number,
   ) {
     this.scene.background = new THREE.Color('#8FC4AA')
-    this.scene.fog = new THREE.Fog('#8FC4AA', 80, 430)
+    this.scene.fog = new THREE.FogExp2('#8FC4AA', 0.0055)
+    // 天穹、两层山脊与远处薄雾共用一批；俯视镜头下映入地图边缘的留白区。
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      uniforms: { haze: { value: this.scene.fog.color } },
+      vertexShader: `varying vec3 direction;
+        void main() {
+          direction = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `varying vec3 direction;
+        uniform vec3 haze;
+        void main() {
+          vec3 ray = normalize(direction);
+          float azimuth = atan(ray.z, ray.x);
+          float h = ray.y + 0.56;
+          float peaks = 0.06 * sin(11.0 * azimuth) + 0.024 * sin(35.0 * azimuth) + 0.012 * sin(83.0 * azimuth);
+          vec3 sky = mix(haze * 1.25, haze * vec3(.38,.65,1.03), smoothstep(-.08,.32,h));
+          sky = mix(haze * vec3(.68,.76,.86), sky, smoothstep(peaks, peaks + .004, h));
+          sky = mix(haze * vec3(.45,.58,.68), sky, smoothstep(-.11-peaks, -.106-peaks, h));
+          gl_FragColor = vec4(sky, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }))
+    this.scene.add(this.sky)
     this.chunkManager = new ChunkManager(this.scene, this.worldStore.worldConfig)
     for (const town of townData) {
-      this.chunkManager.setTownFaction(town.id, this.worldStore.townStates[town.id]?.ownerId ?? town.faction)
+      const state = this.worldStore.townStates[town.id]
+      this.chunkManager.setTownFaction(town.id, state?.ownerId ?? town.faction, this.gameStore.hero.banner.bgColor, state?.ownerFactionId)
     }
     this.navGrid = new NavGrid(this.worldStore.worldConfig)
     this.camera = new OverworldCamera(manager.renderer.domElement, this.chunkManager, (x, y) => this.handleTap(x, y))
     this.camera.resize(width, height)
     this.party = new PartyController(this.scene, this.chunkManager, this.navGrid, {
-      onEnterTown: (townId) => this.onEnterTown?.(townId),
+      onEnterTown: (townId) => {
+        this.targetLordId = null
+        this.onEnterTown?.(townId)
+      },
     })
     this.ai = new OverworldAI(this.scene, this.chunkManager, this.navGrid, {
-      onEncounter: (enemyId) => this.onEncounter?.(enemyId),
+      onEncounter: (enemyId) => {
+        this.targetLordId = null
+        this.onEncounter?.(enemyId)
+      },
     })
     this.ambient = new THREE.HemisphereLight('#B7E5D0', '#355748', 1.7)
     this.sun = new THREE.DirectionalLight('#FFD09B', 2.2)
     this.sun.position.set(-80, 120, 60)
-    this.scene.add(this.ambient, this.sun)
+    this.sun.shadow.mapSize.set(1024, 1024)
+    Object.assign(this.sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 250 })
+    this.sun.shadow.camera.updateProjectionMatrix()
+    this.sun.shadow.normalBias = .035
+    this.scene.add(this.ambient, this.sun, this.sun.target)
     this.camera.centerOn(this.party.position.x, this.party.position.z)
     this.chunkManager.updateActiveChunks(this.party.position.x, this.party.position.z)
     this.camera.update(0)
@@ -115,11 +171,31 @@ export class OverworldScene {
     this.timeScale = timeScale
     this.camera.update(dt)
     this.chunkManager.updateActiveChunks(this.party.position.x, this.party.position.z)
-    // 模态暂停与手动倍速共同驱动行军、敌军和世界时钟。
-    const effectiveScale = this.modalOpen ? 0 : this.timeScale
+    this.elapsedSeconds += dt
+    this.chunkManager.updateEnvironment(this.elapsedSeconds)
+    this.sky.position.copy(this.camera.camera.position)
+    // 软阴影范围跟随镜头，仅近景建筑投影，低画质关闭投影。
+    this.sun.castShadow = this.manager.renderer.shadowMap.enabled
+    if (this.sun.castShadow) {
+      this.sun.target.position.set(this.camera.focusX, 0, this.camera.focusZ)
+      this.sun.position.set(this.camera.focusX - 80, 120, this.camera.focusZ + 60)
+    }
+    // 静止且未等待时世界完全暂停；点击移动或主动等待才驱动所有实体。
+    const effectiveScale = this.isTimeFlowing ? this.timeScale : 0
+    if (this.timeScale !== 0) this.lastMoveScale = this.timeScale
     this.party.setTimeScale(this.timeScale)
     this.party.update(dt, effectiveScale)
     this.ai.update(dt, effectiveScale)
+    // 追踪被点击的移动领主，接近后只弹出遭遇，由玩家决定是否开战。
+    if (effectiveScale && this.targetLordId) {
+      const lord = this.worldStore.worldLords.find((entry) => entry.id === this.targetLordId)
+      if (!lord || lord.action === 'resting') this.targetLordId = null
+      else if (Math.hypot(lord.x - this.party.position.x, lord.z - this.party.position.z) < 4.2) {
+        this.targetLordId = null
+        this.party.resetPosition(this.party.position.x, this.party.position.z)
+        this.onEncounter?.(lord.id)
+      } else if (!this.party.isMoving) this.party.moveTo(lord.x, lord.z)
+    }
     this.updateLighting(this.gameStore.timeOfDay)
     this.manager.stats.activeChunks = this.chunkManager.getActiveChunkCount()
   }
@@ -175,8 +251,8 @@ export class OverworldScene {
       output.x = this.screenPoint.x
       output.y = this.screenPoint.y
       output.visible = this.screenPoint.z >= 0 && this.screenPoint.z <= 1
-        && this.screenPoint.x >= -40 && this.screenPoint.x <= aspectWidth + 40
-        && this.screenPoint.y >= 0 && this.screenPoint.y <= aspectHeight + 40
+        && this.screenPoint.x >= 44 && this.screenPoint.x <= aspectWidth - 44
+        && this.screenPoint.y >= 54 && this.screenPoint.y <= aspectHeight - 48
       if (!this.snapshot.towns[townIndex]) this.snapshot.towns.push(output)
       townIndex += 1
     }
@@ -194,7 +270,7 @@ export class OverworldScene {
       if (enemy.defeated || !this.ai.isEnemyMeshActive(enemy.id)) continue
       const heightAtEnemy = getWorldHeight(enemy.x, enemy.z)
       this.project(enemy.x, heightAtEnemy + 2.2, enemy.z, aspectWidth, aspectHeight)
-      const templateName = enemy.templateId === 'bandit_small' ? '流寇' : enemy.templateId === 'rebel_medium' ? '叛军偏师' : enemy.templateId === 'heifeng_boss' ? '黑风寨首领' : '敌国精锐'
+      const templateName = enemyPartiesJson.find((entry) => entry.id === enemy.templateId)?.name ?? '野外盗匪'
       const troopCount = enemy.troops.reduce((sum, stack) => sum + stack.count + stack.wounded, 0)
       const enemyOutput = this.snapshot.enemies[enemyIndex] ?? {
         id: '', name: '', troopCount: 0, tierLabel: '', x: 0, y: 0, visible: false,
@@ -206,13 +282,40 @@ export class OverworldScene {
       enemyOutput.x = this.screenPoint.x
       enemyOutput.y = this.screenPoint.y
       enemyOutput.visible = this.screenPoint.z >= 0 && this.screenPoint.z <= 1
-        && this.screenPoint.x >= -40 && this.screenPoint.x <= aspectWidth + 40
-        && this.screenPoint.y >= 0 && this.screenPoint.y <= aspectHeight + 40
+        && this.screenPoint.x >= 44 && this.screenPoint.x <= aspectWidth - 44
+        && this.screenPoint.y >= 54 && this.screenPoint.y <= aspectHeight - 48
       if (!this.snapshot.enemies[enemyIndex]) this.snapshot.enemies.push(enemyOutput)
       enemyIndex += 1
     }
     this.snapshot.enemies.length = enemyIndex
     this.snapshot.enemyPositions.length = enemyPositionIndex
+    this.snapshot.lords.length = 0
+    for (const lord of this.worldStore.worldLords) {
+      if (!this.ai.isSandboxMeshActive(lord.id)) continue
+      this.project(lord.x, getWorldHeight(lord.x, lord.z) + 2.3, lord.z, aspectWidth, aspectHeight)
+      this.snapshot.lords.push({
+        id: lord.id, name: lord.name, x: this.screenPoint.x, y: this.screenPoint.y,
+        factionId: lord.factionId, hostile: this.worldStore.isFactionHostile(lord.factionId),
+        bannerColor: this.worldStore.factions.find((entry) => entry.id === lord.factionId)?.primaryColor,
+        troopCount: lord.troops.reduce((sum, stack) => sum + stack.count + stack.wounded, 0),
+        visible: this.screenPoint.z >= 0 && this.screenPoint.z <= 1
+          && this.screenPoint.x >= 44 && this.screenPoint.x <= aspectWidth - 44
+          && this.screenPoint.y >= 54 && this.screenPoint.y <= aspectHeight - 48,
+      })
+    }
+    this.snapshot.villagers.length = 0
+    for (const party of this.worldStore.villagerParties) {
+      if (!this.ai.isSandboxMeshActive(party.id)) continue
+      this.project(party.x, getWorldHeight(party.x, party.z) + 1.8, party.z, aspectWidth, aspectHeight)
+      this.snapshot.villagers.push({
+        id: party.id, name: party.name, x: this.screenPoint.x, y: this.screenPoint.y,
+        factionId: party.factionId, troopCount: 8,
+        visible: this.screenPoint.z >= 0 && this.screenPoint.z <= 1
+          && this.screenPoint.x >= 44 && this.screenPoint.x <= aspectWidth - 44
+          && this.screenPoint.y >= 54 && this.screenPoint.y <= aspectHeight - 48,
+      })
+    }
+    // 三类队伍独立投影，避免领主和村民重复显示为盗匪。
     return this.snapshot
   }
 
@@ -225,6 +328,11 @@ export class OverworldScene {
     this.chunkManager.dispose()
     this.ambient.removeFromParent()
     this.sun.removeFromParent()
+    this.sun.target.removeFromParent()
+    this.sun.shadow.dispose()
+    this.sky.removeFromParent()
+    this.sky.geometry.dispose()
+    this.sky.material.dispose()
     disposeProceduralGeometries()
     disposeAll()
   }
@@ -234,6 +342,13 @@ export class OverworldScene {
     if (this.modalOpen) return
     this.screenPoint.set(0, 0, 0)
     if (!this.camera.raycastGround(clientX, clientY, this.screenPoint)) return
+    this.targetLordId = null
+    const lord = this.worldStore.worldLords.find((entry) => entry.action !== 'resting'
+      && Math.hypot(entry.x - this.screenPoint.x, entry.z - this.screenPoint.z) < 2.5)
+    if (lord) {
+      this.approachLord(lord.id)
+      return
+    }
     let townId: string | undefined
     for (const town of townData) {
       if (Math.hypot(town.x - this.screenPoint.x, town.z - this.screenPoint.z) < 5) {
@@ -241,7 +356,45 @@ export class OverworldScene {
         break
       }
     }
-    this.party.moveTo(this.screenPoint.x, this.screenPoint.z, townId)
+    const town = townData.find((entry) => entry.id === townId)
+    this.party.moveTo(town?.x ?? this.screenPoint.x, town?.z ?? this.screenPoint.z, townId)
+  }
+
+  // 供领主铭牌和领主大厅共用的交谈入口。
+  approachLord(lordId: string): boolean {
+    const lord = this.worldStore.worldLords.find((entry) => entry.id === lordId)
+    if (!lord) return false
+    this.party.setResting(false)
+    if (Math.hypot(lord.x - this.party.position.x, lord.z - this.party.position.z) < 4.2) {
+      this.party.resetPosition(this.party.position.x, this.party.position.z)
+      this.onEncounter?.(lord.id)
+      return true
+    }
+    this.targetLordId = lord.id
+    return this.party.moveTo(lord.x, lord.z)
+  }
+
+  get isTimeFlowing(): boolean {
+    return this.timeScale > 0 && (this.party.isMoving || this.party.isWaiting()) && !this.modalOpen
+  }
+
+  get isWaiting(): boolean {
+    return this.party.isWaiting()
+  }
+
+  setWaiting(waiting: boolean): void {
+    this.targetLordId = null
+    this.party.setResting(waiting)
+  }
+
+  setMoveSpeedScale(scale: 1 | 2): void {
+    this.lastMoveScale = scale
+    this.timeScale = scale
+  }
+
+  togglePause(): void {
+    if (this.timeScale !== 0) this.lastMoveScale = this.timeScale
+    this.timeScale = this.timeScale === 0 ? this.lastMoveScale : 0
   }
 
   private updateLighting(timeOfDay: number): void {
@@ -254,7 +407,7 @@ export class OverworldScene {
     const dawnBlend = hour >= 5 && hour < 8 ? (hour - 5) / 3 : 0
     const daylight = hour >= 8 && hour < 17 ? 1 : 0.35
     const sunColor = this.sun.color
-    const fogColor = (this.scene.fog as THREE.Fog).color
+    const fogColor = (this.scene.fog as THREE.FogExp2).color
     this.lightResult.copy(this.lightWarm).lerp(this.lightDay, dawnBlend).lerp(this.lightWarm, warmth).lerp(this.lightNight, night)
     this.fogResult.copy(this.fogDay).lerp(this.fogWarm, warmth).lerp(this.fogNight, night)
     sunColor.copy(this.lightResult)

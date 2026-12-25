@@ -105,196 +105,81 @@ async function importFile(event: Event): Promise<void> {
 </script>
 
 <template>
-  <main class="menu-shell relative flex min-h-full w-full items-center justify-center overflow-y-auto px-[max(1rem,var(--safe-area-left))] py-[max(1rem,var(--safe-area-top))] pb-[max(1rem,var(--safe-area-bottom))] text-[#1F1E1C]">
-    <div class="pointer-events-none absolute inset-0 opacity-45" aria-hidden="true">
-      <div class="absolute -left-20 top-12 h-72 w-72 rounded-full bg-[#3A8C7D]/25 blur-3xl" />
-      <div class="absolute -right-20 bottom-10 h-80 w-80 rounded-full bg-[#D9A441]/20 blur-3xl" />
-      <div class="absolute inset-x-0 bottom-0 h-40 bg-[#3A8C7D]/15 [clip-path:polygon(0_75%,18%_32%,30%_64%,46%_18%,62%_62%,81%_24%,100%_70%,100%_100%,0_100%)]" />
-    </div>
-
-    <section class="menu-panel relative z-10 w-full max-w-3xl border-2 border-[#9C7639] bg-[#F5EFE2]/95 p-5 shadow-[0_18px_70px_rgba(31,30,28,.32)] sm:p-8">
-      <div class="pointer-events-none absolute inset-1 border border-[#9C7639]/45" />
-      <div class="menu-content relative">
-        <header class="menu-header text-center">
-          <div class="text-[10px] tracking-[.5em] text-[#76613C] sm:text-xs">山河万里 · 群雄并起</div>
-          <div class="mx-auto mt-4 h-px max-w-xs bg-[#9C7639]/55" />
-          <h1 class="mt-5 text-4xl font-black tracking-[.2em] text-[#1F1E1C] sm:text-6xl">将领与勇士</h1>
-          <p class="mt-3 text-sm tracking-[.24em] text-[#76613C]">一骑一枪，定山河</p>
-        </header>
-
-        <section class="menu-skirmish mt-8 border border-[#9C7639]/55 bg-[#C83E37]/8 p-3 sm:p-4">
-          <button class="vermilion-button min-h-14 w-full px-5 py-3 text-base font-black tracking-[.14em] sm:text-lg" @click="emit('startSkirmish')">
-            ⚔ 快速演武 · 50v50 百人战
-          </button>
-          <p class="mt-2 text-center text-xs text-[#76613C]">零门槛一键体验百人同屏厮杀</p>
-        </section>
-
-        <div class="menu-actions mt-5 grid gap-3 sm:grid-cols-2">
-          <button
-            class="menu-button min-h-14 border-[#9C7639] bg-[#3A8C7D] font-bold text-[#FFF7E8]"
-            :disabled="!hasAnySave"
-            @click="continueLatest"
-          >
-            继续征程
-            <span v-if="latestSave" class="mt-1 block text-xs font-normal opacity-90">
-              {{ latestSave.heroName }} · 第 {{ latestSave.day }} 日 · {{ latestSave.troopCount }} 兵 · {{ latestSave.gold }} 铜
-            </span>
-            <span v-else class="mt-1 block text-xs font-normal opacity-70">暂无存档</span>
-          </button>
-          <button class="menu-button min-h-14 border-[#9C7639] bg-[#FFF7E8] font-bold" @click="emit('newGame')">开始新征程</button>
-          <button class="menu-button min-h-14 border-[#9C7639] bg-[#FFF7E8] font-bold" @click="drawerOpen = true">读取存档</button>
-          <button class="menu-button min-h-14 border-[#9C7639] bg-[#FFF7E8] font-bold" @click="emit('openSettings')">游戏设置</button>
+  <!-- 双栏共用一片山脊，操作区高度只取决于三排按钮。 -->
+  <main class="menu-shell safe-frame relative grid h-full place-items-center">
+    <svg class="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 450" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#b9895a" opacity=".28" d="M0 265 86 194 112 213 190 105 243 161 262 152 310 210 377 185 420 222 493 151 515 157 555 103 634 175 681 162 700 176 835 89 893 151 913 132 1000 221V450H0Z"/>
+      <path fill="#202329" d="M0 236 56 265 99 239 191 310 267 227 298 258 311 251 381 316 476 242 571 311 638 290 719 332 824 249 877 269 1000 177V450H0Z"/>
+      <path fill="#12161e" d="M0 282 64 302V236L52 238 76 192 101 238 89 236V283H119V258H129V265H139V258H149V323L260 355 378 328 537 385 789 333 843 360 1000 282V450H0Z"/>
+    </svg>
+    <section class="menu-content relative grid w-full max-w-5xl items-center">
+      <header class="min-w-0 text-center">
+        <svg class="crest mx-auto" viewBox="0 0 160 140" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="gilding" x2="0.25" y2="1"><stop stop-color="#fff3ce"/><stop offset=".4" stop-color="#bd8743"/><stop offset=".7" stop-color="#f3ce84"/><stop offset="1" stop-color="#835023"/></linearGradient>
+            <g id="blade"><path fill="#ddd6be" stroke="#9d9077" d="m16 10 16 6 94 96-8 8-96-94Z"/><path stroke="#696666" d="m16 10 105 105"/><path stroke="url(#gilding)" stroke-width="7" d="m118 111 18 18m-35-2 32-32"/><circle cx="138" cy="131" r="6" fill="url(#gilding)"/></g>
+          </defs>
+          <use href="#blade"/><use href="#blade" transform="translate(160 0) scale(-1 1)"/>
+          <path fill="#411917" stroke="url(#gilding)" stroke-width="6" d="M80 6Q53 21 32 21V66Q32 100 80 130Q128 100 128 66V21Q107 21 80 6Z"/>
+          <path fill="#8c3227" stroke="#e2b770" stroke-width="1.5" d="M80 16Q55 29 41 29V66Q41 95 80 119Q119 95 119 66V29Q105 29 80 16Z"/>
+          <path fill="url(#gilding)" d="m80 28 9 19-5 31h15l6-4v12l-21-3v12l4 5-8 8-8-8 4-5V83l-21 3V74l6 4h15l-5-31Z"/>
+          <path fill="#ffeaba" d="m54 43 5 9-5 9-5-9zm52 0 5 9-5 9-5-9Z"/>
+        </svg>
+        <h1 class="font-black">将领与勇士</h1>
+        <div class="mx-auto mt-3 max-w-72 border-t border-[#d7af6c88] pt-2 text-xs leading-5">
+          <p class="truncate text-[#f6d494]">最近存档 · {{ latestSave?.heroName ?? '暂无征程' }}</p>
+          <p v-if="latestSave" class="truncate">第 {{ latestSave.day }} 日 · {{ latestSave.troopCount }} 兵 · {{ latestSave.gold }} 第纳尔</p>
         </div>
-
-        <p v-if="feedback" class="menu-feedback mt-4 border border-[#C83E37]/45 bg-[#C83E37]/10 px-3 py-2 text-center text-sm text-[#8E2925]" role="status">{{ feedback }}</p>
-        <p class="menu-motto mt-7 text-center text-[11px] tracking-[.2em] text-[#76613C]">玄金为骨 · 朱砂为印 · 青绿为魂</p>
+      </header>
+      <div class="orders grid grid-cols-2 gap-3">
+        <button class="primary col-span-2 tracking-wider" @click="emit('startSkirmish')">⚔ 快速演武 · 50v50 六国百人战</button>
+        <button :disabled="!hasAnySave" @click="continueLatest">继续征程</button>
+        <button @click="emit('newGame')">开始新征程</button>
+        <button @click="drawerOpen = true">读取存档</button>
+        <button @click="emit('openSettings')">游戏设置</button>
+        <p v-if="feedback && !drawerOpen" class="col-span-2 text-center text-xs" role="status">{{ feedback }}</p>
       </div>
     </section>
-
-    <div v-if="drawerOpen" class="fixed inset-0 z-30 flex items-start justify-center overflow-hidden bg-[#1F1E1C]/65 p-[max(.75rem,var(--safe-area-left))] pt-[max(.75rem,var(--safe-area-top))] pb-[max(.75rem,var(--safe-area-bottom))]" @click.self="drawerOpen = false">
-      <section class="my-auto flex max-h-[calc(100dvh-max(1.5rem,var(--safe-area-top))-max(1.5rem,var(--safe-area-bottom)))] w-full max-w-2xl flex-col overflow-hidden border-2 border-[#9C7639] bg-[#F5EFE2] p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-label="读取存档">
-        <header class="shrink-0 flex items-center justify-between border-b border-[#9C7639]/45 pb-3">
-          <div>
-            <div class="text-[10px] tracking-[.35em] text-[#76613C]">卷宗 · 存档备份</div>
-            <h2 class="mt-1 text-2xl font-bold tracking-[.12em]">读取存档</h2>
-          </div>
-          <button class="min-h-12 min-w-12 text-2xl text-[#76613C]" aria-label="关闭存档抽屉" @click="drawerOpen = false">×</button>
+    <!-- 导入目标与文件入口常驻底栏，存档列表独立滚动。 -->
+    <div v-if="drawerOpen" class="veil" @click.self="drawerOpen = false">
+      <section class="scroll-panel max-w-2xl" role="dialog" aria-modal="true" aria-label="读取存档">
+        <header class="shrink-0">
+          <h2>读取存档</h2><span role="status" class="text-xs">{{ feedback }}</span>
+          <button aria-label="关闭存档" @click="drawerOpen = false">×</button>
         </header>
-
-        <div class="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-          <article v-for="slot in slots" :key="slot.slot" class="border border-[#9C7639]/35 bg-white/35 p-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="font-bold">{{ slotNames[slot.slot] }}</h3>
-                <p v-if="slot.exists" class="mt-1 text-xs text-[#76613C]">
-                  {{ slot.heroName }} · 第 {{ slot.day }} 日 · {{ slot.troopCount }} 兵 · {{ slot.gold }} 铜 · {{ formatTime(slot.timestamp) }}
-                </p>
-                <p v-else class="mt-1 text-xs text-[#76613C]">空槽位</p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button class="min-h-12 border border-[#C83E37] px-3 text-sm font-semibold text-[#8E2925] disabled:opacity-40" :disabled="!slot.exists" @click="loadSlot(slot.slot)">读取</button>
-                <button class="min-h-12 border border-[#9C7639] px-3 text-sm disabled:opacity-40" :disabled="!slot.exists" @click="exportSlot(slot.slot)">导出</button>
-                <button class="min-h-12 border border-[#9C7639] px-3 text-sm disabled:opacity-40" :disabled="!slot.exists" @click="deleteSlot(slot.slot)">删除</button>
-              </div>
+        <div class="scroll-body min-h-0 flex-1 space-y-2 overflow-y-auto">
+          <article v-for="slot in slots" :key="slot.slot" class="ledger flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <h3 class="truncate font-bold">{{ slotNames[slot.slot] }} · {{ slot.heroName || '空槽位' }}</h3>
+              <p v-if="slot.exists" class="text-xs">第 {{ slot.day }} 日 · {{ slot.troopCount }} 兵 · {{ slot.gold }} 第纳尔 · {{ formatTime(slot.timestamp) }}</p>
+            </div>
+            <div class="flex gap-2">
+              <button class="primary px-3" :disabled="!slot.exists" @click="loadSlot(slot.slot)">读取</button>
+              <button class="px-3" :disabled="!slot.exists" @click="exportSlot(slot.slot)">导出</button>
+              <button class="px-3" :disabled="!slot.exists" @click="deleteSlot(slot.slot)">删除</button>
             </div>
           </article>
         </div>
-
-        <div class="mt-3 grid shrink-0 gap-2 border-t border-[#9C7639]/35 pt-3 sm:grid-cols-[1fr_auto]">
-          <select v-model="importTarget" class="min-h-12 border border-[#9C7639] bg-white/60 px-3">
-            <option value="slot_1">导入到手动存档一</option>
-            <option value="slot_2">导入到手动存档二</option>
-            <option value="slot_3">导入到手动存档三</option>
-            <option value="auto">导入到自动存档</option>
+        <footer class="shrink-0">
+          <select v-model="importTarget" aria-label="导入槽位" class="flex-1">
+            <option v-for="(name,id) in slotNames" :key="id" :value="id">导入到{{ name }}</option>
           </select>
-          <button class="min-h-12 border border-[#C83E37] bg-[#C83E37] px-4 font-bold text-[#FFF7E8]" @click="chooseImportFile">导入 JSON 备份</button>
+          <button class="primary" @click="chooseImportFile">导入 JSON 备份</button>
           <input ref="fileInput" class="hidden" type="file" accept="application/json,.json" @change="importFile" />
-        </div>
+        </footer>
       </section>
     </div>
   </main>
 </template>
 
 <style scoped>
-.menu-shell {
-  background:
-    radial-gradient(circle at 50% 0%, rgba(255, 247, 232, .96), rgba(245, 239, 226, .82) 48%, rgba(217, 164, 65, .2)),
-    linear-gradient(135deg, #d7e1c9 0%, #f5efe2 48%, #e8d6b2 100%);
-}
-
-@media (orientation: landscape) and (max-height: 430px) {
-  .menu-shell {
-    padding-top: max(.5rem, var(--safe-area-top));
-    padding-bottom: max(.5rem, var(--safe-area-bottom));
-  }
-
-  .menu-panel {
-    max-width: 48rem;
-    padding: .75rem 1rem;
-  }
-
-  .menu-content {
-    display: grid;
-    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
-    column-gap: 1.25rem;
-    align-items: center;
-  }
-
-  .menu-header {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-
-  .menu-header > div:nth-child(2) {
-    margin-top: .5rem;
-  }
-
-  .menu-header h1 {
-    margin-top: .75rem;
-    font-size: 2.25rem;
-  }
-
-  .menu-header p {
-    margin-top: .5rem;
-  }
-
-  .menu-skirmish {
-    grid-column: 2;
-    grid-row: 1;
-    margin-top: 0;
-    padding: .5rem;
-  }
-
-  .menu-skirmish button {
-    min-height: 2.75rem;
-    padding-block: .5rem;
-  }
-
-  .menu-skirmish p,
-  .menu-motto {
-    display: none;
-  }
-
-  .menu-actions {
-    grid-column: 2;
-    grid-row: 2;
-    margin-top: .5rem;
-    gap: .5rem;
-  }
-
-  .menu-actions button {
-    min-height: 2.75rem;
-  }
-
-  .menu-feedback {
-    grid-column: 1 / -1;
-    margin-top: .5rem;
-  }
-}
-
-.menu-button {
-  border-width: 1px;
-  padding: .65rem 1rem;
-  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease;
-}
-
-.menu-button:hover:not(:disabled),
-.menu-button:focus-visible:not(:disabled),
-.vermilion-button:hover,
-.vermilion-button:focus-visible {
-  transform: translateY(-1px);
-  box-shadow: 0 7px 16px rgba(31, 30, 28, .16);
-}
-
-.menu-button:disabled {
-  cursor: not-allowed;
-  opacity: .6;
-}
-
-.vermilion-button {
-  border: 1px solid #8e2925;
-  background: #c83e37;
-  color: #fff7e8;
-  transition: transform .16s ease, box-shadow .16s ease;
-}
+/* 战旗与档案共用铜色天光，山麓压暗以衬托文字。 */
+.menu-shell { background: radial-gradient(ellipse at 24% 36%,#ab7944 0,#48352c 39%,#151921 83%); color: #fff1d7; }
+.menu-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); padding-inline: 3vw; gap: 4vw; text-shadow: 0 2px 5px #140d06; }
+.crest { height: clamp(80px,30dvh,190px); filter: drop-shadow(0 6px 5px #110a05aa); }
+h1 { font-size: clamp(28px,4.6vw,60px); letter-spacing: .14em; color: #ffdfa1; }
+.orders { padding: clamp(14px, 2.4vw, 36px); border: 1px solid #ad8957; outline: 1px solid #b78a4e77; outline-offset: -6px; background: #17191de8; box-shadow: 0 10px 34px #08070688; }
+.orders button { height: clamp(48px,14dvh,68px); font-size: clamp(14px,1.9vw,19px); }
+.orders .primary { height: clamp(54px,17dvh,80px); font-size: clamp(15px,2vw,22px); }
+@media (orientation: portrait) { .menu-content { grid-template-columns: 1fr; } .crest { height: 18dvh; } .menu-shell { overflow-y: auto; } }
 </style>

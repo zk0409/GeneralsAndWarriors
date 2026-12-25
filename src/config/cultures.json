@@ -1,0 +1,550 @@
+{
+  "cultures": [
+    {
+      "id": "empire",
+      "name": "帝国",
+      "description": "旧皇座已经空悬，石道仍通向每一座边堡。军团在紫金鹰旗下列盾，誓要把破碎的疆土重新连成一片。",
+      "primaryColor": "#6B2D5C",
+      "secondaryColor": "#D9A441",
+      "theme": {
+        "primary": "#6B2D5C",
+        "accent": "#D9A441"
+      },
+      "bannerIconId": "eagle",
+      "passives": {
+        "garrisonWageDiscount": 0.2,
+        "siegeBuildBonus": 0.15
+      },
+      "startingSettlementId": "zeonica",
+      "startingGold": 500,
+      "startingFood": 30,
+      "startingEquipment": {
+        "mainWeaponId": "sword_arming",
+        "rangedWeaponId": null,
+        "armorId": "armor_gambeson",
+        "horseId": null
+      },
+      "startingParty": [
+        {
+          "troopId": "empire_recruit",
+          "count": 6,
+          "wounded": 0,
+          "xpPool": 0
+        }
+      ]
+    },
+    {
+      "id": "vlandia",
+      "name": "瓦兰迪亚",
+      "description": "西海的渡船载来一群雇佣骑士。他们用长枪换得封地，又让子孙在绯红狮旗下宣誓，守住祖辈赢下的城墙。",
+      "primaryColor": "#9E2A2B",
+      "secondaryColor": "#E09F3E",
+      "theme": {
+        "primary": "#9E2A2B",
+        "accent": "#E09F3E"
+      },
+      "bannerIconId": "lion",
+      "passives": {
+        "battleRenownBonus": 0.15,
+        "upgradeXpDiscount": 0.15
+      },
+      "startingSettlementId": "pravend",
+      "startingGold": 500,
+      "startingFood": 30,
+      "startingEquipment": {
+        "mainWeaponId": "sword_arming",
+        "rangedWeaponId": null,
+        "armorId": "armor_gambeson",
+        "horseId": null
+      },
+      "startingParty": [
+        {
+          "troopId": "vlandia_recruit",
+          "count": 6,
+          "wounded": 0,
+          "xpPool": 0
+        }
+      ]
+    },
+    {
+      "id": "sturgia",
+      "name": "斯特吉亚",
+      "description": "北境的河流每年封冻，松林间却从不缺少足迹。猎户与舟师听见长角声，便携圆盾和重斧赶往王公的火塘。",
+      "primaryColor": "#2B547E",
+      "secondaryColor": "#C8D6E5",
+      "theme": {
+        "primary": "#2B547E",
+        "accent": "#C8D6E5"
+      },
+      "bannerIconId": "wolf",
+      "passives": {
+        "snowForestSpeedBonus": 0.12,
+        "recruitCostDiscount": 0.15
+      },
+      "startingSettlementId": "balgard",
+      "startingGold": 500,
+      "startingFood": 30,
+      "startingEquipment": {
+        "mainWeaponId": "sword_arming",
+        "rangedWeaponId": null,
+        "armorId": "armor_gambeson",
+        "horseId": null
+      },
+      "startingParty": [
+        {
+          "troopId": "sturgia_recruit",
+          "count": 6,
+          "wounded": 0,
+          "xpPool": 0
+        }
+      ]
+    },
+    {
+      "id": "khuzait",
+      "name": "库赛特",
+      "description": "东部草海没有城墙，牧民以星辰辨认归途。可汗召集诸部时，成千上万张短弓随马蹄一道越过地平线。",
+      "primaryColor": "#2A7B6F",
+      "secondaryColor": "#E2B75F",
+      "theme": {
+        "primary": "#2A7B6F",
+        "accent": "#E2B75F"
+      },
+      "bannerIconId": "axe",
+      "passives": {
+        "mountedMapSpeedBonus": 0.1
+      },
+      "startingSettlementId": "makeb",
+      "startingGold": 500,
+      "startingFood": 30,
+      "startingEquipment": {
+        "mainWeaponId": "sword_arming",
+        "rangedWeaponId": "bow_composite",
+        "armorId": "armor_gambeson",
+        "horseId": "horse_steppe"
+      },
+      "startingParty": [
+        {
+          "troopId": "khuzait_nomad",
+          "count": 6,
+          "wounded": 0,
+          "xpPool": 0
+        }
+      ]
+    },
+    {
+      "id": "aserai",
+      "name": "阿塞莱",
+      "description": "南方商路串起一座座绿洲。沙海中的氏族世代守护水井，熟知每一条驼道，也懂得何时让弯刀替契约说话。",
+      "primaryColor": "#B67B2B",
+      "secondaryColor": "#F2C14E",
+      "theme": {
+        "primary": "#B67B2B",
+        "accent": "#F2C14E"
+      },
+      "bannerIconId": "crescent",
+      "passives": {
+        "desertSpeedBonus": 0.15,
+        "tradePenaltyReduction": 0.15
+      },
+      "startingSettlementId": "quyaz",
+      "startingGold": 500,
+      "startingFood": 30,
+      "startingEquipment": {
+        "mainWeaponId": "sword_arming",
+        "rangedWeaponId": "bow_composite",
+        "armorId": "armor_gambeson",
+        "horseId": "horse_steppe"
+      },
+      "startingParty": [
+        {
+          "troopId": "aserai_tribesman",
+          "count": 6,
+          "wounded": 0,
+          "xpPool": 0
+        }
+      ]
+    },
+    {
+      "id": "battania",
+      "name": "巴旦尼亚",
+      "description": "群山深处的古橡林里，氏族长老仍以歌谣传下疆界。入侵者往往还未看见山寨，便先听见长弓的弦响。",
+      "primaryColor": "#2F6B3F",
+      "secondaryColor": "#C48F47",
+      "theme": {
+        "primary": "#2F6B3F",
+        "accent": "#C48F47"
+      },
+      "bannerIconId": "oak",
+      "passives": {
+        "forestSpeedBonus": 0.15,
+        "visionBonus": 0.15
+      },
+      "startingSettlementId": "marunath",
+      "startingGold": 500,
+      "startingFood": 30,
+      "startingEquipment": {
+        "mainWeaponId": "sword_arming",
+        "rangedWeaponId": null,
+        "armorId": "armor_gambeson",
+        "horseId": null
+      },
+      "startingParty": [
+        {
+          "troopId": "battania_volunteer",
+          "count": 6,
+          "wounded": 0,
+          "xpPool": 0
+        }
+      ]
+    }
+  ],
+  "characterCreation": {
+    "stages": [
+      {
+        "id": "family",
+        "title": "家族出身",
+        "options": [
+          {
+            "id": "family_retainers",
+            "title": "落魄贵族",
+            "description": "家族曾在领主麾下效力，传授统率之道。",
+            "stats": {
+              "leadership": 2
+            },
+            "goldBonus": 120,
+            "foodBonus": 4,
+            "equipmentIds": [
+              "sword_arming"
+            ],
+            "cultureTroopBonus": 2
+          },
+          {
+            "id": "family_merchants",
+            "title": "商旅之家",
+            "description": "跟随商队了解各地物产，积累旅行盘缠。",
+            "stats": {
+              "leadership": 1,
+              "vitality": 1
+            },
+            "goldBonus": 200,
+            "foodBonus": 8,
+            "equipmentIds": [],
+            "cultureTroopBonus": 0
+          },
+          {
+            "id": "family_foresters",
+            "title": "林地猎户",
+            "description": "靠狩猎与伐木维生，熟悉弓箭和荒野。",
+            "stats": {
+              "might": 1,
+              "vitality": 1
+            },
+            "goldBonus": 50,
+            "foodBonus": 12,
+            "equipmentIds": [
+              "bow_hunter"
+            ],
+            "cultureTroopBonus": 0
+          },
+          {
+            "id": "family_farmers",
+            "title": "自由农户",
+            "description": "熟知乡民的辛劳，能带领同乡共谋生计。",
+            "stats": {
+              "vitality": 2
+            },
+            "goldBonus": 60,
+            "foodBonus": 20,
+            "equipmentIds": [],
+            "cultureTroopBonus": 2
+          }
+        ]
+      },
+      {
+        "id": "childhood",
+        "title": "童年天赋",
+        "options": [
+          {
+            "id": "childhood_strong",
+            "title": "天生强健",
+            "description": "乡间劳作使你拥有坚实体魄。",
+            "stats": {
+              "might": 1,
+              "vitality": 1
+            },
+            "goldBonus": 0,
+            "foodBonus": 5,
+            "equipmentIds": [],
+            "cultureTroopBonus": 0
+          },
+          {
+            "id": "childhood_leader",
+            "title": "孩子王",
+            "description": "善于组织同伴，遇事总有人愿意追随。",
+            "stats": {
+              "leadership": 2
+            },
+            "goldBonus": 20,
+            "foodBonus": 0,
+            "equipmentIds": [],
+            "cultureTroopBonus": 1
+          },
+          {
+            "id": "childhood_keen",
+            "title": "敏锐猎手",
+            "description": "能够辨认林间踪迹，习得精准射术。",
+            "stats": {
+              "might": 2
+            },
+            "goldBonus": 0,
+            "foodBonus": 3,
+            "equipmentIds": [
+              "bow_hunter"
+            ],
+            "cultureTroopBonus": 0
+          },
+          {
+            "id": "childhood_numbers",
+            "title": "精于计数",
+            "description": "帮助家人打理账目，对买卖颇有心得。",
+            "stats": {
+              "leadership": 1
+            },
+            "goldBonus": 100,
+            "foodBonus": 8,
+            "equipmentIds": [],
+            "cultureTroopBonus": 0
+          }
+        ]
+      },
+      {
+        "id": "youth",
+        "title": "青年军旅",
+        "options": [
+          {
+            "id": "youth_infantry",
+            "title": "步兵服役",
+            "description": "在盾墙中学会坚守阵线，结识几位战友。",
+            "stats": {
+              "might": 1,
+              "vitality": 1
+            },
+            "goldBonus": 40,
+            "foodBonus": 6,
+            "equipmentIds": [
+              "armor_mail"
+            ],
+            "cultureTroopBonus": 2
+          },
+          {
+            "id": "youth_scout",
+            "title": "边境斥候",
+            "description": "沿边境巡逻，骑马传递紧急军情。",
+            "stats": {
+              "vitality": 2
+            },
+            "goldBonus": 20,
+            "foodBonus": 8,
+            "equipmentIds": [
+              "horse_steppe"
+            ],
+            "cultureTroopBonus": 0
+          },
+          {
+            "id": "youth_archer",
+            "title": "弓弩训练",
+            "description": "在城防部队练习远程射术。",
+            "stats": {
+              "might": 2
+            },
+            "goldBonus": 30,
+            "foodBonus": 4,
+            "equipmentIds": [
+              "bow_composite"
+            ],
+            "cultureTroopBonus": 1
+          },
+          {
+            "id": "youth_squire",
+            "title": "贵族侍从",
+            "description": "照料战马，跟随骑士学习马上作战。",
+            "stats": {
+              "leadership": 1,
+              "might": 1
+            },
+            "goldBonus": 60,
+            "foodBonus": 4,
+            "equipmentIds": [
+              "lance_knight"
+            ],
+            "cultureTroopBonus": 1
+          }
+        ]
+      },
+      {
+        "id": "adulthood",
+        "title": "成年契机",
+        "options": [
+          {
+            "id": "adulthood_rescue",
+            "title": "解救乡民",
+            "description": "从劫匪手中救回村民，赢得追随者。",
+            "stats": {
+              "leadership": 1,
+              "might": 1
+            },
+            "goldBonus": 80,
+            "foodBonus": 8,
+            "equipmentIds": [],
+            "cultureTroopBonus": 3
+          },
+          {
+            "id": "adulthood_caravan",
+            "title": "护送商旅",
+            "description": "完成横跨大陆的护送，获得佣金和补给。",
+            "stats": {
+              "leadership": 1,
+              "vitality": 1
+            },
+            "goldBonus": 180,
+            "foodBonus": 12,
+            "equipmentIds": [],
+            "cultureTroopBonus": 1
+          },
+          {
+            "id": "adulthood_duel",
+            "title": "竞技获胜",
+            "description": "在地方比武中夺魁，获得武器与赏金。",
+            "stats": {
+              "might": 2
+            },
+            "goldBonus": 120,
+            "foodBonus": 4,
+            "equipmentIds": [
+              "axe_battle"
+            ],
+            "cultureTroopBonus": 0
+          },
+          {
+            "id": "adulthood_survivor",
+            "title": "战乱余生",
+            "description": "带领幸存者离开战火，寻找新的家园。",
+            "stats": {
+              "vitality": 2
+            },
+            "goldBonus": 30,
+            "foodBonus": 20,
+            "equipmentIds": [],
+            "cultureTroopBonus": 4
+          }
+        ]
+      }
+    ],
+    "bannerPresets": [
+      {
+        "id": "banner_1",
+        "name": "帝国紫金",
+        "bgColor": "#6B2D5C",
+        "sigilColor": "#D9A441",
+        "iconId": "eagle"
+      },
+      {
+        "id": "banner_2",
+        "name": "绯红金狮",
+        "bgColor": "#9E2A2B",
+        "sigilColor": "#E09F3E",
+        "iconId": "lion"
+      },
+      {
+        "id": "banner_3",
+        "name": "凛冬钢蓝",
+        "bgColor": "#2B547E",
+        "sigilColor": "#C8D6E5",
+        "iconId": "wolf"
+      },
+      {
+        "id": "banner_4",
+        "name": "苍狼青金",
+        "bgColor": "#2A7B6F",
+        "sigilColor": "#E2B75F",
+        "iconId": "axe"
+      },
+      {
+        "id": "banner_5",
+        "name": "大漠琥珀",
+        "bgColor": "#B67B2B",
+        "sigilColor": "#F2C14E",
+        "iconId": "crescent"
+      },
+      {
+        "id": "banner_6",
+        "name": "古森翠铜",
+        "bgColor": "#2F6B3F",
+        "sigilColor": "#C48F47",
+        "iconId": "oak"
+      },
+      {
+        "id": "banner_7",
+        "name": "黑铁银鹰",
+        "bgColor": "#252A34",
+        "sigilColor": "#E4E5E6",
+        "iconId": "dragon"
+      },
+      {
+        "id": "banner_8",
+        "name": "象牙赤龙",
+        "bgColor": "#E9DDC7",
+        "sigilColor": "#A33332",
+        "iconId": "sun"
+      },
+      {
+        "id": "banner_9",
+        "name": "海蓝烈日",
+        "bgColor": "#254B73",
+        "sigilColor": "#F4CD61",
+        "iconId": "eagle"
+      },
+      {
+        "id": "banner_10",
+        "name": "深棕青铜",
+        "bgColor": "#573A2D",
+        "sigilColor": "#C48F47",
+        "iconId": "lion"
+      }
+    ],
+    "bannerIcons": [
+      {
+        "id": "eagle",
+        "name": "双头鹰"
+      },
+      {
+        "id": "lion",
+        "name": "雄狮"
+      },
+      {
+        "id": "wolf",
+        "name": "苍狼"
+      },
+      {
+        "id": "axe",
+        "name": "战斧"
+      },
+      {
+        "id": "crescent",
+        "name": "新月弯刀"
+      },
+      {
+        "id": "oak",
+        "name": "橡树"
+      },
+      {
+        "id": "dragon",
+        "name": "飞龙"
+      },
+      {
+        "id": "sun",
+        "name": "烈日"
+      }
+    ]
+  }
+}

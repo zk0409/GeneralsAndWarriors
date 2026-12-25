@@ -5,7 +5,9 @@ import townsJson from '../config/towns.json'
 import enemyPartiesJson from '../config/enemyParties.json'
 import itemsJson from '../config/items.json'
 import troopsJson from '../config/troops.json'
-import type { TroopStack } from '../types/game'
+import factionsJson from '../config/factions.json'
+import type { SaveData, TroopStack, WorldFactionId } from '../types/game'
+import { NavGrid } from '../overworld/NavGrid'
 import type {
   EncounterAssessment,
   EnemyPartyTemplate,
@@ -14,29 +16,19 @@ import type {
   WorldEnemyEntity,
   WorldMapConfig,
   WorldBounds,
+  FactionConfig,
+  TownState,
+  WorldLordEntity,
+  VillagerParty,
 } from '../types/overworld'
-
-interface TownState {
-  lastRefreshDay: number
-  availableRecruits: string[]
-  ownerId: 'player' | 'enemy' | 'neutral'
-  diplomacyStatus: 'neutral' | 'war' | 'vassal'
-  prosperity: number
-  treasury: number
-  foodReserve: number
-  garrison: TroopStack[]
-}
-
-interface TroopPowerConfig {
-  id: string
-  powerScore: number
-}
+import type { TroopConfig } from '../types/battle'
 
 const defaultWorldConfig = worldConfigJson as WorldMapConfig
 const towns = townsJson as TownConfig[]
 const enemyTemplates = enemyPartiesJson as EnemyPartyTemplate[]
 const items = itemsJson as ItemConfig[]
-const troops = troopsJson as TroopPowerConfig[]
+const troops = troopsJson as TroopConfig<number>[]
+const factions = factionsJson as FactionConfig[]
 
 function calculateBounds(config: WorldMapConfig): WorldBounds {
   if (config.chunks.length === 0) return { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }
@@ -60,22 +52,22 @@ function cloneTroops(troopsToClone: TroopStack[]): TroopStack[] {
   return troopsToClone.map((stack) => ({ ...stack }))
 }
 
+// 对外的招募列表保持 ID 唯一，库存单独记录各兵种可募人数。
+function recruitStock(town: TownConfig): Record<string, number> {
+  return Object.fromEntries((town.recruitIds ?? []).map((id, index) => [id, town.recruitWeights?.[index] ?? 1]))
+}
+
 function getItem(itemId: string): ItemConfig | undefined {
   return items.find((item) => item.id === itemId)
 }
 
-function getTemplatePower(template: EnemyPartyTemplate): number {
-  if (template.power > 0) return template.power
-  return template.squads.reduce((sum, stack) => {
-    const troop = troops.find((entry) => entry.id === stack.troopId)
-    return sum + (troop?.powerScore ?? 0) * stack.count
-  }, 0)
-}
-
 function createEnemyEntity(template: EnemyPartyTemplate, index: number, zoneId: string): WorldEnemyEntity {
   const zoneSeed = [...zoneId].reduce((sum, char) => sum + char.charCodeAt(0), 0)
-  const x = 12 + ((zoneSeed * 17 + index * 29) % 176)
-  const z = 12 + ((zoneSeed * 31 + index * 11) % 176)
+  // 刷新点按来源区块计算，避免扩图后全部盗匪仍堆在旧地图。
+  const chunk = defaultWorldConfig.chunks.find((entry) => entry.spawnZoneIds.includes(zoneId))
+  const size = defaultWorldConfig.chunkSize
+  const x = (chunk?.cx ?? 1) * size + 18 + ((zoneSeed * 17 + index * 29) % (size - 36))
+  const z = (chunk?.cz ?? 1) * size + 18 + ((zoneSeed * 31 + index * 11) % (size - 36))
   return {
     id: `${template.id}_${zoneId}_${index}`,
     templateId: template.id,
@@ -97,6 +89,12 @@ export const useWorldStore = defineStore('world', () => {
   const townStates = ref<Record<string, TownState>>({})
   const playerTownCount = computed(() => Object.values(townStates.value).filter((state) => state.ownerId === 'player').length)
   const worldEnemies = ref<WorldEnemyEntity[]>([])
+  const worldLords = ref<WorldLordEntity[]>([])
+  const encounterLordId = ref<string | null>(null)
+  const villagerParties = ref<VillagerParty[]>([])
+  const factionWars = ref<Record<string, string[]>>({})
+  const playerFactionId = ref<WorldFactionId | null>(null)
+  const lastDiplomacyDay = ref(1)
   const retreatImmunityRemaining = ref(0)
   const worldDay = ref(1)
 
@@ -112,6 +110,11 @@ export const useWorldStore = defineStore('world', () => {
         treasury: 0,
         foodReserve: 0,
         garrison: [],
+        ownerFactionId: town.ownerFactionId ?? 'empire_kingdom',
+        raidedUntilDay: 0,
+        lastVillagerDay: 0,
+        marketStock: {},
+        recruitStock: recruitStock(town),
       }
     }
     townStates.value = next
@@ -121,10 +124,140 @@ export const useWorldStore = defineStore('world', () => {
     if (Object.keys(townStates.value).length === 0) initializeTownStates(currentDay)
     for (const town of towns) {
       const state = townStates.value[town.id]
-      if (!state || currentDay - state.lastRefreshDay < 3) continue
+      if (!state || state.raidedUntilDay > currentDay) continue
+      if (currentDay - state.lastRefreshDay < 2) continue
       state.lastRefreshDay = currentDay
       state.availableRecruits = [...(town.recruitIds ?? [])]
+      state.recruitStock = recruitStock(town)
     }
+  }
+
+  // 领主与外交属于世界状态，新游戏重建，读档按 ID 合并。
+  function initializeSandbox(): void {
+    encounterLordId.value = null
+    factionWars.value = Object.fromEntries(factions.map((faction) => [faction.id, [...faction.atWarWith]]))
+    factionWars.value.player = []
+    playerFactionId.value = null
+    lastDiplomacyDay.value = 1
+    villagerParties.value = []
+    worldLords.value = factions.flatMap((faction) => faction.lords.map((lord, index) => {
+      const home = towns.find((town) => town.id === lord.initialSettlementId)!
+      return {
+        id: lord.id, name: lord.name, clanName: lord.clanName, factionId: faction.id,
+        x: home.x + index * 1.5, z: home.z + 4, troops: cloneTroops(lord.troopTemplate),
+        action: 'patrol' as const, recoveryUntilDay: 0, actionProgress: 0,
+      }
+    }))
+  }
+
+  // 返回安全可走点；旧坐标、损坏坐标及河道中的实体统一修正。
+  function getSafePosition(x: number, z: number): { x: number; z: number } {
+    const bounds = worldBounds.value
+    const nav = new NavGrid(worldConfig.value)
+    const safeX = Math.min(bounds.maxX - 1, Math.max(bounds.minX + 1, Number.isFinite(x) ? x : 175))
+    const safeZ = Math.min(bounds.maxZ - 1, Math.max(bounds.minZ + 1, Number.isFinite(z) ? z : 178))
+    if (nav.isWalkable(safeX, safeZ)) return { x: safeX, z: safeZ }
+    for (let radius = 2; radius <= 32; radius += 2) {
+      for (let step = 0; step < 16; step++) {
+        const angle = step * Math.PI / 8
+        const candidate = { x: safeX + Math.cos(angle) * radius, z: safeZ + Math.sin(angle) * radius }
+        if (nav.isWalkable(candidate.x, candidate.z)) return candidate
+      }
+    }
+    const home = towns.find((town) => nav.isWalkable(town.x, town.z))!
+    return { x: home.x, z: home.z }
+  }
+
+  // 双向维护战争表，同时更新旧 UI 使用的据点外交字段。
+  function areFactionsAtWar(a: string, b: string): boolean {
+    if (a === b) return false
+    return Boolean(factionWars.value[a]?.includes(b) || factionWars.value[b]?.includes(a))
+  }
+
+  function isFactionHostile(factionId: string): boolean {
+    return areFactionsAtWar(playerFactionId.value ?? 'player', factionId)
+  }
+
+  function setFactionWar(a: string, b: string, atWar: boolean): boolean {
+    if (a === b || ![...factions.map((entry) => entry.id), 'player'].includes(a as WorldFactionId)
+      || ![...factions.map((entry) => entry.id), 'player'].includes(b as WorldFactionId)) return false
+    for (const [from, to] of [[a, b], [b, a]]) {
+      const current = new Set(factionWars.value[from!] ?? [])
+      if (atWar) current.add(to!)
+      else current.delete(to!)
+      factionWars.value[from!] = [...current]
+    }
+    for (const state of Object.values(townStates.value)) {
+      if (state.ownerFactionId === 'player') continue
+      state.ownerId = isFactionHostile(state.ownerFactionId) ? 'enemy' : 'neutral'
+      state.diplomacyStatus = state.ownerId === 'enemy' ? 'war' : 'neutral'
+    }
+    return true
+  }
+
+  // 跨日逐日执行生产、运输派遣与外交，长时间等待不会跳过中间日。
+  function processSandboxDay(currentDay: number): void {
+    worldDay.value = currentDay
+    if (currentDay > lastDiplomacyDay.value) {
+      for (let i = 0; i < factions.length; i++) {
+        for (let j = i + 1; j < factions.length; j++) {
+          const a = factions[i]!.id
+          const b = factions[j]!.id
+          const war = areFactionsAtWar(a, b)
+          if (Math.random() < (war ? 0.04 : currentDay % 7 === 0 ? 0.10 : 0.008)) setFactionWar(a, b, !war)
+        }
+      }
+      lastDiplomacyDay.value = currentDay
+    }
+    for (const village of towns.filter((town) => town.settlementType === 'village')) {
+      const state = townStates.value[village.id]!
+      if (state.raidedUntilDay > currentDay || !village.production) continue
+      const product = village.production
+      state.marketStock[product.itemId] = (state.marketStock[product.itemId] ?? 0) + product.dailyAmount
+      if (villagerParties.value.some((party) => party.villageId === village.id) || state.lastVillagerDay >= currentDay) continue
+      const bound = towns.find((town) => town.id === village.boundSettlementId)
+      const destination = bound?.settlementType === 'town' ? bound : towns.find((town) => (
+        town.culture === village.culture && town.settlementType === 'town'
+      ))
+      if (!destination || townStates.value[destination.id]?.ownerFactionId !== state.ownerFactionId) continue
+      const quantity = Math.min(24, state.marketStock[product.itemId] ?? 0)
+      state.marketStock[product.itemId] = (state.marketStock[product.itemId] ?? 0) - quantity
+      state.lastVillagerDay = currentDay
+      villagerParties.value.push({
+        id: `villagers_${village.id}_${currentDay}`, name: `${village.name}村民`,
+        villageId: village.id, destinationId: destination.id, factionId: state.ownerFactionId,
+        x: village.x, z: village.z, returning: false, cargo: { itemId: product.itemId, quantity },
+      })
+    }
+    refreshTownStates(currentDay)
+  }
+
+  // 劫掠会立即清空招募与产出，恢复期按游戏日持久化。
+  function raidVillage(villageId: string): boolean {
+    const village = towns.find((town) => town.id === villageId && town.settlementType === 'village')
+    const state = townStates.value[villageId]
+    if (!village || !state || state.raidedUntilDay > worldDay.value) return false
+    state.raidedUntilDay = worldDay.value + 2
+    state.availableRecruits = []
+    state.recruitStock = {}
+    state.marketStock = {}
+    state.prosperity = Math.max(0, state.prosperity - 20)
+    state.lastRefreshDay = worldDay.value
+    return true
+  }
+
+  // 战败领主撤回仍属本国的据点休整，保留实体与具名身份。
+  function recoverLord(lordId: string): void {
+    const lord = worldLords.value.find((entry) => entry.id === lordId)
+    if (!lord) return
+    const home = towns.find((town) => town.settlementType !== 'village'
+      && townStates.value[town.id]?.ownerFactionId === lord.factionId)
+    if (home) Object.assign(lord, getSafePosition(home.x, home.z + 3))
+    lord.troops = []
+    lord.action = 'resting'
+    lord.targetId = home?.id
+    lord.recoveryUntilDay = worldDay.value + 1
+    lord.actionProgress = 0
   }
 
   // 每个新游戏日累计领地税粮，并应用太守与谋士特质的税收加成。
@@ -156,10 +289,14 @@ export const useWorldStore = defineStore('world', () => {
 
   // 归属写入统一入口，供存档和大地图旗色同步使用。
   function setTownOwnership(townId: string, ownerId: TownState['ownerId']): boolean {
+    // 旧版主线完成仍会传入旧据点 ID。
+    if (townId === 'heifeng') townId = 'thorios'
     const state = townStates.value[townId]
     if (!state) return false
     const changed = state.ownerId !== ownerId
     state.ownerId = ownerId
+    if (ownerId === 'player') state.ownerFactionId = 'player'
+    else if (state.ownerFactionId === 'player') state.ownerFactionId = getTownConfig(townId)?.ownerFactionId ?? 'empire_kingdom'
     state.diplomacyStatus = ownerId === 'enemy' ? 'war' : ownerId === 'player' ? 'vassal' : 'neutral'
     if (changed && ownerId === 'player') {
       state.garrison = []
@@ -175,6 +312,13 @@ export const useWorldStore = defineStore('world', () => {
       return cloneTroops(state.garrison.filter((stack) => stack.count > 0))
     }
     const town = towns.find((entry) => entry.id === townId)
+    if (town?.culture) {
+      const defenders = troops.filter((troop) => troop.culture === town.culture && !troop.isNoble
+        && troop.tier === (town.settlementType === 'village' ? 2 : 4))
+      return defenders.slice(0, 3).map((troop) => ({
+        troopId: troop.id, count: town.settlementType === 'village' ? 5 : 14, wounded: 0, xpPool: 0,
+      }))
+    }
     if (townId === 'heifeng') {
       const boss = worldEnemies.value.find((enemy) => enemy.templateId === 'heifeng_boss' && !enemy.defeated)
       if (boss) return cloneTroops(boss.troops)
@@ -223,9 +367,12 @@ export const useWorldStore = defineStore('world', () => {
     wardenBonus = false,
   ): EncounterAssessment {
     const state = townStates.value[townId]
+    // 旧界面会把玩家城门附近的领主遭遇转为守城战，仍须读取真实领主编制。
+    const attackerLord = worldLords.value.find((lord) => lord.id === attackerEnemyId)
+    if (attackerLord) encounterLordId.value = attackerLord.id
     const enemyStacks = mode === 'siege_attack'
       ? getTownDefenseTroops(townId)
-      : cloneTroops(worldEnemies.value.find((entry) => entry.id === attackerEnemyId)?.troops ?? [])
+      : cloneTroops(attackerLord?.troops ?? worldEnemies.value.find((entry) => entry.id === attackerEnemyId)?.troops ?? [])
     const estimatedPower = enemyStacks.reduce((sum, stack) => {
       const power = troops.find((entry) => entry.id === stack.troopId)?.powerScore ?? 0
       return sum + power * stack.count
@@ -307,24 +454,17 @@ export const useWorldStore = defineStore('world', () => {
   }
 
   function hydrateState(
-    savedTownStates: Record<string, {
-      lastRefreshDay: number
-      availableRecruits: string[]
-      ownerId?: 'player' | 'enemy' | 'neutral'
-      diplomacyStatus?: 'neutral' | 'war' | 'vassal'
-      prosperity?: number
-      treasury?: number
-      foodReserve?: number
-      garrison?: TroopStack[]
-    }>,
+    savedTownStates: SaveData['townStates'],
     savedEnemies: Array<WorldEnemyEntity & { spawnZoneId?: string }>,
     currentDay = 1,
   ): void {
     worldDay.value = Number.isFinite(currentDay) ? Math.max(1, Math.floor(currentDay)) : 1
-    // 保留旧存档中的城镇状态，再为当前地图新增的据点填入默认招募列表。
+    // 只载入当前大陆的据点，旧地图据点由迁移层映射到新 ID。
     const nextTownStates: Record<string, TownState> = {}
     for (const [townId, state] of Object.entries(savedTownStates ?? {})) {
       if (!state || !Array.isArray(state.availableRecruits)) continue
+      const town = towns.find((entry) => entry.id === townId)
+      if (!town) continue
       nextTownStates[townId] = {
         lastRefreshDay: Number.isFinite(state.lastRefreshDay) ? state.lastRefreshDay : currentDay,
         availableRecruits: [...state.availableRecruits],
@@ -335,6 +475,11 @@ export const useWorldStore = defineStore('world', () => {
         treasury: Math.max(0, Math.floor(Number.isFinite(state.treasury) ? state.treasury! : 0)),
         foodReserve: Math.max(0, Math.floor(Number.isFinite(state.foodReserve) ? state.foodReserve! : 0)),
         garrison: cloneTroops(Array.isArray(state.garrison) ? state.garrison : []),
+        ownerFactionId: state.ownerId === 'player' ? 'player' : state.ownerFactionId ?? town.ownerFactionId ?? 'empire_kingdom',
+        raidedUntilDay: state.raidedUntilDay ?? 0,
+        lastVillagerDay: state.lastVillagerDay ?? 0,
+        marketStock: { ...(state.marketStock ?? {}) },
+        recruitStock: { ...(state.recruitStock ?? recruitStock(town)) },
       }
     }
     for (const town of towns) {
@@ -348,6 +493,11 @@ export const useWorldStore = defineStore('world', () => {
         treasury: 0,
         foodReserve: 0,
         garrison: [],
+        ownerFactionId: town.ownerFactionId ?? 'empire_kingdom',
+        raidedUntilDay: 0,
+        lastVillagerDay: 0,
+        marketStock: {},
+        recruitStock: recruitStock(town),
       }
     }
     townStates.value = nextTownStates
@@ -357,8 +507,7 @@ export const useWorldStore = defineStore('world', () => {
     worldEnemies.value = (savedEnemies ?? []).map((enemy) => ({
       id: enemy.id,
       templateId: enemy.templateId,
-      x: enemy.x,
-      z: enemy.z,
+      ...getSafePosition(enemy.x, enemy.z),
       troops: cloneTroops(enemy.troops ?? []),
       ...(enemy.spawnZoneId
         ? { spawnZoneId: enemy.spawnZoneId }
@@ -371,8 +520,42 @@ export const useWorldStore = defineStore('world', () => {
     maintainWorldEnemies(worldDay.value)
   }
 
+  // 先创建全部新领主，再覆盖存档已有实体；旧存档自动补齐外交与村民。
+  function hydrateSandbox(data: Pick<SaveData, 'worldLords' | 'villagerParties' | 'factionWars' | 'playerFactionId' | 'lastDiplomacyDay'>): void {
+    initializeSandbox()
+    playerFactionId.value = data.playerFactionId ?? null
+    // 旧版只保存据点敌对标记，将其归并为玩家与对应王国的战争。
+    if (!data.factionWars || Object.keys(data.factionWars).length === 0) {
+      const enemies = new Set(Object.values(townStates.value)
+        .filter((state) => state.ownerId === 'enemy').map((state) => state.ownerFactionId))
+      for (const factionId of enemies) setFactionWar(playerFactionId.value ?? 'player', factionId, true)
+    }
+    for (const [id, wars] of Object.entries(data.factionWars ?? {})) {
+      if (!(id in factionWars.value)) continue
+      factionWars.value[id] = wars.filter((target) => target !== id && target in factionWars.value)
+    }
+    // 规范化双向关系，损坏或单向旧战争表不会导致 AI 判断不一致。
+    for (const [id, wars] of Object.entries(factionWars.value)) {
+      for (const target of wars) {
+        if (!factionWars.value[target]!.includes(id)) factionWars.value[target]!.push(id)
+      }
+    }
+    lastDiplomacyDay.value = data.lastDiplomacyDay ?? worldDay.value
+    worldLords.value = worldLords.value.map((lord) => {
+      const saved = data.worldLords?.find((entry) => entry.id === lord.id)
+      return saved ? { ...lord, ...saved, ...getSafePosition(saved.x, saved.z), troops: cloneTroops(saved.troops) } : lord
+    })
+    villagerParties.value = (data.villagerParties ?? []).filter((party) => (
+      towns.some((town) => town.id === party.villageId) && towns.some((town) => town.id === party.destinationId)
+    )).map((party) => ({ ...party, ...getSafePosition(party.x, party.z), cargo: { ...party.cargo } }))
+  }
+
   // 记录敌军击败日，普通敌军次日刷新，首领则永久保留击败状态。
   function markEnemyDefeated(enemyId: string, defeatedDay = worldDay.value): void {
+    if (worldLords.value.some((lord) => lord.id === enemyId)) {
+      recoverLord(enemyId)
+      return
+    }
     const enemy = worldEnemies.value.find((entry) => entry.id === enemyId)
     if (!enemy) return
     enemy.defeated = true
@@ -389,6 +572,7 @@ export const useWorldStore = defineStore('world', () => {
     initializeTownStates(1)
     worldDay.value = 1
     worldEnemies.value = []
+    initializeSandbox()
     maintainWorldEnemies()
   }
 
@@ -404,10 +588,19 @@ export const useWorldStore = defineStore('world', () => {
     return demanded?.sellPrice ?? Math.floor(item.basePrice * 0.7)
   }
 
+  function getTownConfig(townId: string): TownConfig | undefined {
+    return towns.find((town) => town.id === townId)
+  }
+
   function assessEncounter(enemyId: string, playerPower: number): EncounterAssessment {
+    const lord = worldLords.value.find((entry) => entry.id === enemyId)
+    if (lord) encounterLordId.value = lord.id
     const enemy = worldEnemies.value.find((entry) => entry.id === enemyId)
     const template = enemyTemplates.find((entry) => entry.id === enemy?.templateId || entry.id === enemyId)
-    const estimatedPower = template ? getTemplatePower(template) : 0
+    const source = lord?.troops ?? enemy?.troops ?? template?.squads ?? []
+    const estimatedPower = source.reduce((sum, stack) => (
+      sum + (troops.find((troop) => troop.id === stack.troopId)?.powerScore ?? 0) * stack.count
+    ), 0)
     const ratio = estimatedPower > 0 ? playerPower / estimatedPower : Number.POSITIVE_INFINITY
     const outcome = ratio >= 1.35 ? 'favorable' : ratio >= 0.75 ? 'even' : 'dangerous'
     const label = outcome === 'favorable' ? '大优' : outcome === 'even' ? '势均力敌' : '极度危险'
@@ -418,7 +611,10 @@ export const useWorldStore = defineStore('world', () => {
       outcome,
       label,
       recommended: outcome !== 'dangerous',
-      enemyTroops: enemy ? cloneTroops(enemy.troops) : template ? cloneTroops(template.squads) : [],
+      enemyTroops: cloneTroops(source),
+      encounterType: lord ? 'lord' : 'bandit',
+      hostile: lord ? isFactionHostile(lord.factionId) : true,
+      ...(lord ? { factionId: lord.factionId } : {}),
     }
   }
 
@@ -431,6 +627,7 @@ export const useWorldStore = defineStore('world', () => {
   }
 
   initializeTownStates()
+  initializeSandbox()
   maintainWorldEnemies()
 
   return {
@@ -439,6 +636,23 @@ export const useWorldStore = defineStore('world', () => {
     townStates,
     playerTownCount,
     worldEnemies,
+    worldLords,
+    encounterLordId,
+    villagerParties,
+    factionWars,
+    playerFactionId,
+    lastDiplomacyDay,
+    worldDay,
+    factions,
+    getSafePosition,
+    initializeSandbox,
+    hydrateSandbox,
+    processSandboxDay,
+    raidVillage,
+    recoverLord,
+    areFactionsAtWar,
+    isFactionHostile,
+    setFactionWar,
     retreatImmunityRemaining,
     initializeTownStates,
     refreshTownStates,
@@ -455,6 +669,7 @@ export const useWorldStore = defineStore('world', () => {
     hydrateState,
     setWorldConfig,
     getItemTownPrice,
+    getTownConfig,
     assessEncounter,
     startRetreatImmunity,
     tickRetreatImmunity,

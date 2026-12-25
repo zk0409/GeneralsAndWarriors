@@ -8,9 +8,10 @@ const SETTINGS_STORAGE_KEY = 'gw_settings_v1'
 export const useSettingsStore = defineStore('settings', () => {
   const quality = ref<QualityLevel>('high')
   const muted = ref(false)
-  const volume = ref(0.7)
   const bgmVolume = ref(0.7)
-  const sfxVolume = volume
+  // 保留旧 volume 入口作为音效别名，背景音乐拥有独立存储值。
+  const sfxVolume = ref(0.8)
+  const volume = sfxVolume
   const cameraSensitivity = ref(1.0)
   const joystickMode = ref<JoystickMode>('fixed')
 

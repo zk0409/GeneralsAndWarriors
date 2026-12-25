@@ -1,9 +1,13 @@
 [
   {
     "id": "commander",
-    "name": "边军校尉",
-    "description": "熟悉边地军务的前线校尉，攻守兼备。",
-    "stats": { "might": 6, "leadership": 5, "vitality": 6 },
+    "name": "边境军官",
+    "description": "曾在帝国边境服役，擅长统率步兵与骑兵。",
+    "stats": {
+      "might": 6,
+      "leadership": 5,
+      "vitality": 6
+    },
     "startingGold": 400,
     "startingFood": 25,
     "equipment": {
@@ -11,14 +15,29 @@
       "armorId": "armor_light",
       "horseId": "horse_war"
     },
-    "startingParty": [{ "troopId": "militia", "count": 6, "wounded": 0, "xpPool": 0 }],
-    "theme": { "primary": "#C83E37", "accent": "#D9A441" }
+    "startingParty": [
+      {
+        "troopId": "empire_recruit",
+        "count": 6,
+        "wounded": 0,
+        "xpPool": 0
+      }
+    ],
+    "theme": {
+      "primary": "#C83E37",
+      "accent": "#D9A441"
+    },
+    "cultureId": "empire"
   },
   {
     "id": "ranger",
-    "name": "游侠剑客",
-    "description": "行走江湖的剑客，个人战力强，善于远近配合。",
-    "stats": { "might": 8, "leadership": 4, "vitality": 5 },
+    "name": "游侠猎手",
+    "description": "独自行走于卡拉迪亚荒野，精通剑术与弓箭。",
+    "stats": {
+      "might": 8,
+      "leadership": 4,
+      "vitality": 5
+    },
     "startingGold": 350,
     "startingFood": 20,
     "equipment": {
@@ -26,21 +45,47 @@
       "rangedWeaponId": "bow_hunter",
       "armorId": "armor_cloth"
     },
-    "startingParty": [{ "troopId": "militia", "count": 4, "wounded": 0, "xpPool": 0 }],
-    "theme": { "primary": "#3A8C7D", "accent": "#1F1E1C" }
+    "startingParty": [
+      {
+        "troopId": "empire_recruit",
+        "count": 4,
+        "wounded": 0,
+        "xpPool": 0
+      }
+    ],
+    "theme": {
+      "primary": "#3A8C7D",
+      "accent": "#1F1E1C"
+    },
+    "cultureId": "empire"
   },
   {
     "id": "noble",
-    "name": "名门少主",
-    "description": "出身名门，拥有充足财力与号召乡勇的声望。",
-    "stats": { "might": 4, "leadership": 8, "vitality": 5 },
+    "name": "贵族后裔",
+    "description": "家族留下财产与追随者，期待重振旗帜。",
+    "stats": {
+      "might": 4,
+      "leadership": 8,
+      "vitality": 5
+    },
     "startingGold": 800,
     "startingFood": 35,
     "equipment": {
       "mainWeaponId": "dao_common",
       "armorId": "armor_light"
     },
-    "startingParty": [{ "troopId": "militia", "count": 10, "wounded": 0, "xpPool": 0 }],
-    "theme": { "primary": "#D9A441", "accent": "#2B4C7E" }
+    "startingParty": [
+      {
+        "troopId": "empire_recruit",
+        "count": 10,
+        "wounded": 0,
+        "xpPool": 0
+      }
+    ],
+    "theme": {
+      "primary": "#D9A441",
+      "accent": "#2B4C7E"
+    },
+    "cultureId": "empire"
   }
 ]

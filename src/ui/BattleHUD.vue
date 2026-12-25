@@ -10,7 +10,6 @@ const props = defineProps<{
   sensitivity: number
   joystickMode: 'fixed' | 'floating'
 }>()
-const changed = defineEmits<{ toast: [message: string] }>()
 const refresh = ref(0)
 const tutorial = ref(true)
 const floats = ref<DamageFloat[]>([])
@@ -23,9 +22,9 @@ let tutorialTimer = 0
 let detachJoystick: (() => void) | undefined
 let detachCamera: (() => void) | undefined
 
-const battleState = computed(() => { void refresh.value; return props.scene.getBattleHudState() })
-const hero = computed(() => { void refresh.value; return props.scene.getHudSnapshot() })
-const weapon = computed(() => { void refresh.value; return props.scene.getHudSnapshot().weapon })
+// 引擎原地更新战场与英雄对象，浅拷贝使兵力变化、冷却和摇杆都能触发重绘。
+const battleState = computed(() => { void refresh.value; return { ...props.scene.getBattleHudState() } })
+const hero = computed(() => { void refresh.value; return { ...props.scene.getHudSnapshot() } })
 const mounted = computed(() => { void refresh.value; return props.scene.mounted })
 const aiming = computed(() => { void refresh.value; return props.scene.isAiming })
 const lock = computed(() => { void refresh.value; return props.scene.lockScreen })
@@ -52,7 +51,7 @@ const visibleFeed = computed(() => {
 })
 const joystick = computed(() => {
   void refresh.value
-  return props.input.joystickVisual
+  return { ...props.input.joystickVisual }
 })
 const hint = computed(() => props.joystickMode === 'fixed'
   ? '固定摇杆 · 右侧拖动转向 · 点击按钮出招'
@@ -60,6 +59,35 @@ const hint = computed(() => props.joystickMode === 'fixed'
 const heldBlock = computed(() => {
   void refresh.value
   return props.input.state.held.block
+})
+// 每个动作都有独立轮廓，攻击、闪避、弓弦与战意直接使用战场计时。
+const icons: Record<InputAction, string> = {
+  light: 'M7 17 4 20l-1 2 3-1 3-3M5 12l7 7M8 14 18 3l4-1-1 5-11 9M12 12l5-5',
+  heavy: 'M3 22 18 5M10 6l6 6M9 6l3-4 9 2 1 9-4 2-2-6Z M5 15l4 4',
+  block: 'M12 2 3 5v6q1 7 9 11 8-4 9-11V5ZM12 5 6 7v4q1 5 6 8 5-3 6-8V7ZM12 5v14',
+  dodge: 'M2 8h6M1 12h5M2 16h6M8 5l7 7-7 7M15 5l7 7-7 7',
+  rage: 'M13 2Q5 8 9 13L5 10Q1 18 11 22Q8 18 13 14L15 21Q24 17 18 7L16 11Z',
+  mount: 'M5 22Q5 16 12 12L6 14 2 11 8 5 7 2 13 4Q21 5 22 20L15 16 17 22M9 8h1M4 10l3 3M13 4q4 3 4 8',
+  weapon: 'M3 10Q5 3 13 3l-2-2m2 2-2 3M21 14q-2 7-10 7l2 2m-2-2 2-3M4 20 20 4M14 6l6-2-2 6M5 15l4 4',
+  overview: 'M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2ZM8 3v15M16 6v15M5 13l7-4 7 4M17 10l2 3-3 1',
+}
+const actions = computed(() => {
+  const unit = hero.value
+  const bow = unit.weapon === 'bow'
+  const cooldown = Math.max(unit.cooldown, unit.attackTime)
+  const attack = cooldown / Math.max(.01, unit.attackKind === 'shot' ? .4 : unit.attackDuration)
+  const dodge = unit.dodgeTime / (unit.mounted ? .4 : .3)
+  const busy = unit.dodgeTime > 0 || unit.blocking
+  return [
+    { id: 'overview', label: props.scene.camera.isOverview ? '近战' : '俯视', mask: 0, disabled: false },
+    { id: 'mount', label: unit.mounted ? '下马' : '上马', mask: 0, disabled: !unit.canMount },
+    { id: 'weapon', label: bow ? '弓箭' : unit.weapon === 'spear' ? '长枪' : '单手剑', mask: 0, disabled: !unit.hasBow },
+    { id: 'rage', label: unit.rage >= 100 ? '爆发' : `战意${Math.floor(unit.rage)}%`, mask: 1 - unit.rage / 100, disabled: unit.rage < 100 || dodge > 0 },
+    { id: 'dodge', label: unit.mounted ? '冲锋' : '闪避', mask: Math.max(dodge, 1 - unit.stamina / 20), disabled: unit.stamina < 20 || unit.stagger > 0 || dodge > 0 },
+    { id: 'block', label: '格挡', mask: Math.max(attack, dodge), disabled: unit.stamina <= 1 || unit.stagger > 0 || dodge > 0 || unit.attackTime > 0 },
+    { id: 'heavy', label: '重击', mask: attack, disabled: bow || unit.stamina < 18 || busy || cooldown > 0 },
+    { id: 'light', label: bow ? '拉弓' : '轻击', mask: aiming.value ? 1 - unit.bowCharge / 1.1 : attack, disabled: busy || cooldown > 0 || (!bow && unit.stamina < 6) },
+  ] as const
 })
 const edgeStyle = (direction: HitDirection) => ({
   opacity: props.scene.vfx.hitEdges[direction],
@@ -217,17 +245,19 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 状态栏与左上暂停入口分行，横屏短视口也不占用摇杆触点。 -->
-    <header class="hero-status pointer-events-none absolute left-[max(0.75rem,var(--safe-area-left))] top-[calc(max(.5rem,var(--safe-area-top))+4.8rem)] w-[min(230px,34vw)] rounded-sm border-l-[3px] border-[#D9A441] bg-[#1F1E1C]/72 px-3 py-2 shadow-lg">
+    <header class="hero-status pointer-events-none absolute left-[max(0.75rem,var(--safe-area-left))] top-[calc(max(.5rem,var(--safe-area-top))+56px)] w-[min(192px,24vw)] rounded-sm border-l-[3px] border-[#D9A441] bg-[#1F1E1C]/72 px-3 py-2 shadow-lg">
       <div class="flex items-baseline justify-between gap-2"><span class="text-sm font-semibold tracking-[0.18em]">先锋将领</span><span class="text-[10px] text-[#D9A441]">{{ mounted ? '马上突击' : '步战前线' }}</span></div>
       <div class="mt-1.5 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">气血</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#C83E37] transition-[width]" :style="{ width: `${Math.max(0, hero.hp / hero.maxHp * 100)}%` }" /></div><span>{{ Math.max(0, Math.ceil(hero.hp)) }}</span></div>
       <div class="mt-1 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">体力</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#7FA67C]" :style="{ width: `${hero.stamina}%` }" /></div><span>{{ Math.floor(hero.stamina) }}</span></div>
       <div class="mt-1 flex items-center gap-2 text-[10px] text-[#F5EFE2]/75"><span class="w-8">战意</span><div class="h-1.5 flex-1 bg-[#F5EFE2]/15"><i class="block h-full bg-[#D9A441] transition-[width]" :style="{ width: `${hero.rage}%` }" /></div><span class="text-[#D9A441]">{{ Math.floor(hero.rage) }}</span></div>
     </header>
 
-    <section class="army-comparison pointer-events-none absolute left-1/2 top-[max(0.5rem,var(--safe-area-top))] w-[min(340px,calc(100vw-250px))] -translate-x-1/2 rounded-sm border border-[#D9A441]/55 bg-[#1F1E1C]/78 px-3 py-2 shadow-lg" aria-label="敌我兵力与士气">
+    <!-- 播报在兵力条下按文档流排布，调试栏出现时整组下移。 -->
+    <div class="battle-center pointer-events-none absolute left-1/2 z-[11] w-[min(310px,39vw)] -translate-x-1/2">
+    <section class="army-comparison gilt-bar px-2 py-1" aria-label="敌我兵力与士气">
       <div class="flex items-center justify-between gap-2 text-[11px] font-semibold tabular-nums">
         <span class="text-[#F5EFE2]">我军 {{ battleState.playerAlive }}<i v-if="battleState.playerReinforcements > 0" class="ml-1 not-italic text-[#D9A441]">+援</i></span>
-        <span class="text-[9px] tracking-[0.16em] text-[#D9A441]">兵力 · 士气</span>
+        <span class="text-[9px] tracking-[0.16em] text-[#D9A441]">{{ streakLabel || '兵力 · 士气' }}</span>
         <span class="text-[#F5EFE2]">敌军 {{ battleState.enemyAlive }}<i v-if="battleState.enemyReinforcements > 0" class="ml-1 not-italic text-[#D9A441]">+援</i></span>
       </div>
       <div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-[#F5EFE2]/15">
@@ -240,24 +270,20 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <Transition name="streak-callout">
-      <div v-if="streakLabel" class="pointer-events-none absolute left-1/2 top-[calc(max(0.5rem,var(--safe-area-top))+4.25rem)] -translate-x-1/2 rounded-sm border-y border-[#D9A441]/75 bg-[#1F1E1C]/75 px-4 py-1 text-[11px] font-bold tracking-[0.2em] text-[#E2B75F] shadow-lg">连斩 · {{ streakLabel }}</div>
-    </Transition>
-
+    <div class="kill-feed mx-auto mt-1 flex max-w-[230px] flex-col gap-0.5" aria-live="polite">
+      <div v-for="item in visibleFeed" :key="item.id" class="truncate border-l-2 border-[#e7be74] bg-[#17191dc2] px-2 text-center text-[11px] leading-[18px]" :style="{ opacity: Math.min(1, (item.expiresAt - Date.now()) / 500) }">
+        <span class="text-[#f2ce84]">{{ item.attackerName }}</span>　斩　{{ item.targetName }}
+      </div>
+    </div>
+    </div>
     <div class="tactical-map pointer-events-auto absolute right-[max(0.75rem,var(--safe-area-right))] top-[max(0.5rem,var(--safe-area-top))]">
       <button class="block overflow-hidden rounded-sm border border-[#C6A45E] bg-[#173F3A] shadow-[0_5px_18px_#1F1E1C66]" :aria-label="scene.camera.isOverview ? '切回3D动作视角' : '切换到2D俯视总览'" @click="toggleOverview">
-        <canvas ref="mapCanvas" width="108" height="108" class="block h-[108px] w-[108px] max-[700px]:h-[92px] max-[700px]:w-[92px]" />
+        <canvas ref="mapCanvas" width="108" height="108" class="block size-[clamp(78px,23dvh,108px)]" />
         <span class="block min-h-5 border-t border-[#C6A45E]/65 px-1 text-center text-[9px] leading-5 tracking-[0.12em] text-[#E2B75F]">{{ scene.camera.isOverview ? '返回3D' : '俯视总览' }}</span>
       </button>
     </div>
 
-    <div class="kill-feed pointer-events-none absolute left-1/2 top-[calc(max(0.5rem,var(--safe-area-top))+4.8rem)] flex w-[min(220px,34vw)] -translate-x-1/2 flex-col gap-1">
-      <div v-for="item in visibleFeed" :key="item.id" class="rounded-sm border-l-2 border-[#D9A441] bg-[#1F1E1C]/76 px-2 py-1 text-right text-[10px] shadow-md" :style="{ opacity: Math.min(1, (item.expiresAt - Date.now()) / 500) }">
-        <span class="text-[#E2B75F]">{{ item.attackerName }}</span><span class="px-1 text-[#F5EFE2]/60">斩</span><span>{{ item.targetName }}</span>
-      </div>
-    </div>
-
-    <div class="pointer-events-none absolute left-1/2 top-[42%] grid -translate-x-1/2 -translate-y-1/2 place-items-center">
+    <div class="pointer-events-none absolute left-1/2 top-[47%] grid -translate-x-1/2 -translate-y-1/2 place-items-center">
       <div class="relative grid h-10 w-10 place-items-center" :class="aiming && lock.visible ? 'text-[#C83E37]' : 'text-[#F5EFE2]'">
         <span class="absolute h-[1px] w-7 bg-current" /><span class="absolute h-7 w-[1px] bg-current" /><span class="h-1.5 w-1.5 rounded-full border border-current" />
       </div>
@@ -266,7 +292,7 @@ onBeforeUnmount(() => {
     <span v-if="aiming && lock.visible" class="pointer-events-none absolute h-[58px] w-[58px] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-[#C83E37]/85" :style="{ left: `${lock.x}px`, top: `${lock.y}px` }" />
 
     <Transition name="battle-callout">
-      <div v-if="announcement && announcementTime > 0" class="pointer-events-none absolute left-1/2 top-[24%] -translate-x-1/2 rounded border-y border-[#D9A441]/70 bg-[#1F1E1C]/65 px-5 py-2 text-sm tracking-[.35em] text-[#F5EFE2]">{{ announcement }}</div>
+      <div v-if="announcement && announcementTime > 0" class="pointer-events-none absolute left-1/2 top-[56%] w-[min(32vw,320px)] -translate-x-1/2 rounded border-y border-[#D9A441]/70 bg-[#1F1E1C]/65 px-2 py-1 text-center text-xs text-[#F5EFE2]">{{ announcement }}</div>
     </Transition>
 
     <div v-for="float in floats" :key="float.id" class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-bold tabular-nums drop-shadow-[0_2px_2px_#1F1E1C]" :class="float.critical ? 'text-xl text-[#D9A441]' : 'text-base text-[#F5EFE2]'" :style="{ left: `${float.x}px`, top: `${float.y}px`, opacity: float.opacity }">
@@ -283,31 +309,33 @@ onBeforeUnmount(() => {
       <button class="min-h-12 rounded-sm bg-[#C83E37] px-4 text-xs font-bold tracking-[0.08em] text-[#FFF4D6] shadow-md" @click="scene.simulateToResult()">直接模拟结算</button>
     </div>
 
-    <div v-if="!battleState.heroDown" class="pointer-events-none absolute bottom-[max(1rem,var(--safe-area-bottom))] right-[max(1rem,var(--safe-area-right))] h-[194px] w-[min(310px,52vw)]">
-      <button class="battle-control absolute bottom-0 right-0 h-[72px] w-[72px] border-[#D9A441] bg-[#C83E37]/95 text-base font-bold shadow-[0_0_22px_#D9A44155]" aria-label="轻击，按住连续攻击" @pointerdown="setPressed('light', true, $event)" @pointerup="setPressed('light', false, $event)" @pointercancel="setPressed('light', false, $event)" @lostpointercapture="pointerUp">轻击</button>
-      <button class="battle-control absolute top-[58px] right-0 w-[54px]" aria-label="重击破防" @pointerdown="setPressed('heavy', true, $event)" @pointerup="setPressed('heavy', false, $event)" @pointercancel="setPressed('heavy', false, $event)" @lostpointercapture="pointerUp">重击</button>
-      <button class="battle-control absolute top-[58px] right-[64px] w-[54px]" :class="heldBlock ? 'border-[#D9A441] text-[#D9A441]' : ''" aria-label="按住防御" @pointerdown="setPressed('block', true, $event)" @pointerup="setPressed('block', false, $event)" @pointercancel="setPressed('block', false, $event)" @lostpointercapture="pointerUp">防</button>
-      <button class="battle-control absolute top-[58px] right-[128px] w-[58px]" aria-label="闪避或冲锋突围" @pointerdown="setPressed('dodge', true, $event)" @pointerup="setPressed('dodge', false, $event)" @pointercancel="setPressed('dodge', false, $event)" @lostpointercapture="pointerUp">{{ mounted ? '冲锋' : '闪避' }}</button>
-      <button class="battle-control absolute top-0 right-0 w-12" :class="hero.rage >= 100 ? 'rage-ready' : ''" aria-label="战意爆发" @pointerdown="setPressed('rage', true, $event)" @pointerup="setPressed('rage', false, $event)" @pointercancel="setPressed('rage', false, $event)" @lostpointercapture="pointerUp">战意</button>
-      <button class="battle-control absolute top-0 right-[58px] w-16" aria-label="切换刀枪弓" @pointerdown="setPressed('weapon', true, $event)" @pointerup="setPressed('weapon', false, $event)" @pointercancel="setPressed('weapon', false, $event)" @lostpointercapture="pointerUp">{{ weapon === 'dao' ? '单手刀' : weapon === 'spear' ? '长枪' : '弓箭' }}</button>
-      <button class="battle-control absolute top-0 right-[132px] w-14" aria-label="上下马" @pointerdown="setPressed('mount', true, $event)" @pointerup="setPressed('mount', false, $event)" @pointercancel="setPressed('mount', false, $event)" @lostpointercapture="pointerUp">{{ mounted ? '下马' : '上马' }}</button>
-      <button class="battle-control absolute top-0 right-[198px] w-14" aria-label="切换战场视角" @pointerdown="setPressed('overview', true, $event)" @pointerup="setPressed('overview', false, $event)" @pointercancel="setPressed('overview', false, $event)" @lostpointercapture="pointerUp">3D / 2D</button>
+    <!-- 按住连击或格挡期间保留指针捕获，冷却只阻止新按下的触点。 -->
+    <div v-if="!battleState.heroDown" class="action-grid pointer-events-none absolute z-20 grid grid-cols-4 gap-1.5">
+      <button v-for="action in actions" :key="action.id" class="battle-control pointer-events-auto relative grid touch-none place-items-center content-center overflow-hidden active:scale-90"
+        :class="{ primary: action.id === 'light' || (action.id === 'block' && heldBlock), 'rage-ready': action.id === 'rage' && hero.rage >= 100 }"
+        :disabled="action.disabled && !input.state.held[action.id]" :aria-label="action.label"
+        @pointerdown="setPressed(action.id, true, $event)" @pointerup="setPressed(action.id, false, $event)" @pointercancel="setPressed(action.id, false, $event)" @lostpointercapture="pointerUp">
+        <svg class="size-6 fill-none stroke-current" viewBox="0 0 24 24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="icons[action.id]"/></svg>
+        <i v-if="action.mask > 0" class="absolute inset-x-0 top-0 border-b border-[#ffe19d99] bg-black/60" :style="{ height: `${Math.min(1,action.mask) * 100}%` }"/>
+        <span class="relative text-[11px] leading-4">{{ action.label }}</span>
+      </button>
     </div>
-
-    <span v-if="tutorial && !battleState.heroDown" class="pointer-events-none absolute bottom-[max(1.1rem,var(--safe-area-bottom))] left-1/2 max-w-[70vw] -translate-x-1/2 rounded-full border border-[#D9A441]/40 bg-[#1F1E1C]/55 px-4 py-2 text-center text-[10px] tracking-[.08em] text-[#F5EFE2]/90 max-md:bottom-[calc(max(1.1rem,var(--safe-area-bottom))+50px)]">{{ hint }} · WASD 移动 · 空格防御 · Shift 闪避 · R 切换武器</span>
+    <span v-if="tutorial && !battleState.heroDown" class="pointer-events-none absolute bottom-[max(1rem,var(--safe-area-bottom))] left-[43%] w-[min(30vw,310px)] -translate-x-1/2 bg-[#16191bbd] px-2 py-1 text-center text-[10px]">{{ hint }}<br />WASD 移动 · 空格防御 · Shift 闪避 · R 换武器</span>
   </section>
 </template>
 
 <style scoped>
-.battle-control{pointer-events:auto;display:grid;min-height:48px;min-width:48px;place-items:center;touch-action:none;border:1px solid rgba(217,164,65,.72);border-radius:999px;background:rgba(31,30,28,.78);padding:0 6px;color:#f5efe2;font-size:10px;letter-spacing:.08em;box-shadow:0 4px 16px rgba(31,30,28,.27);transition:background 120ms,transform 120ms,border-color 120ms}
-.battle-control:active{transform:scale(.92);background:rgba(200,62,55,.95)}
-.battle-control.rage-ready{border-color:#ffe3a3;color:#ffe3a3;background:rgba(145,91,23,.8);animation:rage-pulse 1.1s ease-in-out infinite}
-.morale-critical{animation:morale-warning .75s ease-in-out infinite alternate}
-.battle-callout-enter-active,.battle-callout-leave-active,.streak-callout-enter-active,.streak-callout-leave-active{transition:opacity .14s,transform .14s}
-.battle-callout-enter-from,.battle-callout-leave-to{opacity:0;transform:translate(-50%,-6px)}
-.streak-callout-enter-from,.streak-callout-leave-to{opacity:0;transform:translate(-50%,-6px)}
-.hero-status,.army-comparison,.tactical-map,.kill-feed{z-index:11}
-@media (max-width:700px){.hero-status{width:min(220px,36vw)}}
-@keyframes rage-pulse{50%{box-shadow:0 0 22px rgba(217,164,65,.8)}}
-@keyframes morale-warning{to{opacity:.35}}
+/* 右上战术地图和两排技能键独立锚定安全区。 */
+.battle-center { top: calc(max(8px,var(--safe-area-top)) + var(--debug-space,0px)); }
+.action-grid { right: max(12px,var(--safe-area-right)); bottom: max(12px,var(--safe-area-bottom)); }
+.battle-control { touch-action: none; width: clamp(48px,7vw,68px); height: clamp(50px,15dvh,68px); color: #ffe1a7; border-radius: 22%; }
+.battle-control:enabled:active { scale: .9; }
+.battle-control:disabled { opacity: .77; }
+.battle-control.rage-ready { border-color:#ffe3a3; color:#ffe3a3; background:#915b17; animation:rage-pulse 1.1s ease-in-out infinite; }
+.morale-critical { animation:morale-warning .75s ease-in-out infinite alternate; }
+.battle-callout-enter-active,.battle-callout-leave-active { transition:opacity .14s; }
+.battle-callout-enter-from,.battle-callout-leave-to { opacity:0; }
+.hero-status,.tactical-map { z-index:11; }
+@keyframes rage-pulse { 50% { box-shadow:0 0 22px rgba(217,164,65,.8); } }
+@keyframes morale-warning { to { opacity:.35; } }
 </style>
