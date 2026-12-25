@@ -89,6 +89,9 @@ export class CombatSimulation extends CombatActions {
     for (const unit of this.units) {
       if (unit.isHero || unit.hp <= 0) continue
       if (!this.campAlerted && unit.team === 'enemy') continue
+      // 自动 AI 只改当前移动点，玩家的坚守与撤离军令保持优先。
+      unit.siegeWaypoint = this.siege.active && unit.command !== 'HOLD' && unit.command !== 'RETREAT'
+        ? this.siege.getAiWaypoint(unit) : null
       this.unitAI.update(
         unit,
         this.units,
@@ -189,6 +192,7 @@ export class CombatSimulation extends CombatActions {
       unit.position.x += unit.velocity.x * dt
       unit.position.z += unit.velocity.z * dt
       unit.velocity.multiplyScalar(Math.exp(-12 * dt))
+      if (this.siege.active) this.siege.resolveMovement(unit, dt)
       unit.gait += Math.hypot(unit.velocity.x, unit.velocity.z) * dt
     }
     this.refreshSpatialGrid()
@@ -257,19 +261,6 @@ export class CombatSimulation extends CombatActions {
         b.position.z += dz / distance * push
       }
     }
-    // 所有位移、垫步和推挤之后执行硬钳制，攻守城模式下同时约束城墙与中门通道。
-    const hasSiegeWall = this.battleType === 'siege_attack' || this.battleType === 'siege_defense'
-    // 任一攻方单位接近中门即可掩护冲车；远射编队停在射程内时仍有后续器械支援。
-    if (this.gateHp > 0) {
-      this.ramTimer -= dt
-      const attackingSide = this.battleType === 'siege_attack' ? 'ally' : 'enemy'
-      if (this.ramTimer <= 0 && (this.time >= 6 || this.units.some(unit => unit.team === attackingSide && unit.hp > 0
-        && Math.abs(unit.position.x) < 10 && Math.abs(unit.position.z) < 5))) {
-        this.gateHp = Math.max(0, this.gateHp - this.ramDamage)
-        this.ramTimer = 1.6
-        this.announce(this.gateHp > 0 ? `冲车撞门 · 剩余门防 ${Math.ceil(this.gateHp)}` : '城门已破 · 争夺门楼')
-      }
-    }
     for (const unit of this.units) {
       if (unit.hp <= 0 || unit.withdrawn) continue
       // 演武场为圆形，击退、闪避、挤压都不得穿过护栏。
@@ -277,18 +268,11 @@ export class CombatSimulation extends CombatActions {
         const radius = Math.hypot(unit.position.x, unit.position.z)
         if (radius > ARENA_RADIUS) unit.position.multiplyScalar(ARENA_RADIUS / radius)
       }
-      if (this.gateHp > 0 && Math.abs(unit.position.x) <= 8.2 && Math.abs(unit.position.z) < 2.2) {
-        unit.position.z = unit.team === 'ally' ? 2.2 : -2.2
-      } else if (hasSiegeWall && Math.abs(unit.position.x) > 8.2 && Math.abs(unit.position.z) < 2.2) {
-        unit.position.z = unit.position.z >= 0 ? 2.2 : -2.2
-        if (!unit.isHero) {
-          unit.position.x -= Math.sign(unit.position.x) * Math.min(0.45, Math.abs(unit.position.x) - 7.8) * dt * 6
-        }
-      }
       const bound = this.battleType === 'hideout' ? 24 : 78
       unit.position.x = THREE.MathUtils.clamp(unit.position.x, -bound, bound)
       unit.position.z = THREE.MathUtils.clamp(unit.position.z, -bound, bound)
-      unit.position.y = 0
+      if (this.siege.active) this.siege.resolveMovement(unit, dt)
+      else unit.position.y = 0
       // 撤离者到达任意边界即离场，不扣作战损或继续阻塞胜负判断。
       if (
         unit.command === 'RETREAT'
@@ -307,6 +291,18 @@ export class CombatSimulation extends CombatActions {
         const withdrawn = unit.team === 'ally' ? this.playerWithdrawnByTroop : this.enemyWithdrawnByTroop
         withdrawn[unit.troopId] = (withdrawn[unit.troopId] ?? 0) + 1
       }
+    }
+    if (this.siege.active) {
+      this.siege.update(dt, this.units, this.hero,
+        (source, victim, amount) => {
+          // 系统只读取战斗单位的公共字段，命中结算回到完整战斗单位类型。
+          const attacker = source as CombatUnit
+          const target = victim as CombatUnit
+          const facing = Math.atan2(attacker.position.x - target.position.x, attacker.position.z - target.position.z)
+          this.damage(attacker, target, this.applyDamageCounters(attacker, target, amount, 0, facing), true, true, 'rage')
+        },
+        this.vfx, 1 + (this.skillModifiers.engineeringSiegeBonus ?? 0))
+      this.gateHp = this.siege.outerGateHp
     }
     // 推挤与撤离落定后统一刷新，箭矢和下一帧索敌都读取最终坐标。
     this.refreshSpatialGrid()
@@ -435,6 +431,7 @@ export class CombatSimulation extends CombatActions {
     unit.maxHp = troop.maxHp
     unit.hp = troop.maxHp
     unit.position.set((unit.id % 10 - 4.5) * 1.5, 0, hideout ? -18 : unit.team === 'ally' ? 70 : -70)
+    this.siege.deployUnit(unit, true)
     unit.spawn.copy(unit.position)
     unit.velocity.set(0, 0, 0)
     unit.facing = unit.team === 'ally' ? Math.PI : 0

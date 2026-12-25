@@ -189,6 +189,28 @@ export interface BattleResultSummary {
   killFeed: BattleKillFeedItem[]
 }
 
+// 大地图围城状态转换为战斗场景可直接消费的攻守器械与城墙快照。
+export interface SiegeBattleSetup {
+  townId: string
+  wallLevel: number
+  ramBuilt: boolean
+  leftTowerBuilt: boolean
+  rightTowerBuilt: boolean
+  attackerEngines: Array<{
+    slotIndex: number
+    type: import('./game').SiegeEngineType
+    active: boolean
+    reserved: boolean
+  }>
+  defenderEngines: Array<{
+    slotIndex: number
+    type: import('./game').SiegeEngineType
+    active: boolean
+  }>
+  leftWallBreached: boolean
+  rightWallBreached: boolean
+}
+
 // LOD 管理器更新模型、生命值显示和可见性所需的轻量单位接口。
 export interface LodManagedUnit {
   id: number | string

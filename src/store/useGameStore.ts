@@ -22,6 +22,7 @@ import { useWorldStore } from './useWorldStore'
 import { createGameSkills, heroDevelopment } from './gameSkills'
 import { createGameClan } from './gameClan'
 import { createGameQuests } from './gameQuests'
+import { createGameSiege } from './gameSiege'
 
 interface TroopConfig {
   id: string
@@ -95,6 +96,7 @@ export const useGameStore = defineStore('game', () => {
   const originSelected = ref<HeroOriginId | null>(null)
   const lastBountyReward = ref(0)
   const world = useWorldStore()
+  let siege: ReturnType<typeof createGameSiege> | undefined
   // 同伴换装通过经济模块进出背包；回调仅在招募完成后的交互中执行。
   const clan = createGameClan({ hero, gold, day, renown, kingdom, playerMapPos, party,
     addInventory: (id, n): void => economy.addInventory(id, n),
@@ -223,6 +225,7 @@ export const useGameStore = defineStore('game', () => {
   // 逐日完成一次完整结算，使长时间等待与分日行军结果一致。
   function advanceTime(deltaHours: number): void {
     if (!Number.isFinite(deltaHours) || deltaHours <= 0) return
+    siege?.advanceSiegeHours(deltaHours)
     if (economy.smithingStamina.value < 100 && economy.currentTownId.value
       && useWorldStore().isOpenCity(economy.currentTownId.value)) {
       economy.smithingStamina.value = Math.min(100, economy.smithingStamina.value + deltaHours * 10)
@@ -273,6 +276,29 @@ export const useGameStore = defineStore('game', () => {
   })
   const questSystem = createGameQuests({ hero, gold, day, timeOfDay, food, renown, party, inventory, playerMapPos,
     grantSkillXp, activeSkillModifiers, lordRelations: progression.lordRelations, removeInventory: economy.removeInventory })
+  siege = createGameSiege({
+    world,
+    hero,
+    honor: progression.honor,
+    gold,
+    day,
+    playerMapPos,
+    party,
+    activeSkillModifiers,
+    cultureSiegeBonus: computed(() => culturePassives.value.siegeBuildBonus ?? 0),
+    lordRelations: progression.lordRelations,
+    grantSkillXp,
+    addInventory: economy.addInventory,
+  })
+  // 战斗结算后清除解围标记；胜利保留营地，失败自动撤营。
+  function applyPostBattleResult(
+    result: Parameters<typeof progression.applyPostBattleResult>[0],
+    enemyTemplateId: string,
+  ): void {
+    progression.applyPostBattleResult(result, enemyTemplateId)
+    const reliefLordId = siege?.siegeReliefLordId.value
+    if (reliefLordId) siege?.resolveSiegeReliefEncounter(reliefLordId, result.victory === true)
+  }
   // 只从健康随队同伴计算坐镇战力，伤员仍需口粮与军饷。
   const woundedCompanionIds = computed(() => Object.entries(questSystem.questCooldowns.value)
     .filter(([key, until]) => key.startsWith('wound:') && until > day.value).map(([key]) => key.slice(6)))
@@ -282,11 +308,9 @@ export const useGameStore = defineStore('game', () => {
 
   // 搭建攻城器械需要在敌方城门附近消耗实际时间，工程师与文化被动缩短工期。
   function prepareSiege(townId: string): boolean {
-    const town = world.getTownConfig(townId)
-    if (!town || town.settlementType === 'village' || world.townStates[townId]?.ownerId !== 'enemy'
-      || Math.hypot(town.x - playerMapPos.value.x, town.z - playerMapPos.value.z) > 6) return false
-    advanceTime(12 / (1 + world.siegeBonus))
-    grantSkillXp('engineering', 65)
+    if (!siege || (!siege.activeSiegeCamp.value && !siege.startSiegeCamp(townId))) return false
+    if (siege.activeSiegeCamp.value?.townId !== townId) return false
+    advanceTime(12 / Math.max(1, siege.buildRatePerHour.value))
     return true
   }
 
@@ -590,11 +614,13 @@ export const useGameStore = defineStore('game', () => {
     processNewDay,
     advanceTime,
     prepareSiege,
+    ...siege,
     ...economy,
     ...clan,
     ...skills,
     ...questSystem,
     ...progression,
+    applyPostBattleResult,
     recruitTroop,
     allocateStat,
     foundKingdom,

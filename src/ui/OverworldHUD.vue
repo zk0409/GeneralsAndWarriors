@@ -4,6 +4,7 @@ import townsJson from '../config/towns.json'
 import troopsJson from '../config/troops.json'
 import type { TroopConfig } from '../types/battle'
 import type { TownConfig } from '../types/overworld'
+import type { UrgentDefenseAlert } from '../types/game'
 import type { OverworldOverlaySnapshot, OverworldScene } from '../overworld/OverworldScene'
 import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
@@ -15,6 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   openParty: []
   openClan: []
+  respondSiegeAlert: [alert: UrgentDefenseAlert]
 }>()
 
 const game = useGameStore()
@@ -354,6 +356,12 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
       <button :aria-pressed="!timeScale" @click="scene.togglePause()">{{ timeScale ? '暂停' : '继续' }}</button>
       <button v-for="rate in [1,2] as const" :key="rate" :aria-pressed="timeScale === rate" @click="scene.setMoveSpeedScale(rate)">{{ rate }}×</button>
     </header>
+    <section v-if="game.urgentDefenseAlerts.length" class="siege-alert pointer-events-auto absolute z-30 space-y-1" role="alert" aria-label="紧急守城军情">
+      <article v-for="alert in game.urgentDefenseAlerts" :key="alert.id" class="flex min-h-11 items-center gap-2 border border-[#D45A45] bg-[#421E1D]/95 px-2 text-[#FFF0DB] shadow-lg">
+        <span class="min-w-0 flex-1 truncate text-[10px] font-semibold">{{ alert.townName }} 遭 {{ alert.besiegerName }} 围攻！（进度 {{ Math.round(alert.progress * 100) }}% · 断粮倒计时 {{ alert.defenderFoodDays.toFixed(1) }} 天）</span>
+        <button class="min-h-11 shrink-0 border border-[#E08A67] bg-[#A53A2D] px-2 font-bold text-[#FFF5E5]" @click="emit('respondSiegeAlert', alert)">驰援解围</button>
+      </article>
+    </section>
     <section class="missions gilt-bar pointer-events-auto absolute flex w-52 flex-col">
       <button class="flex w-full shrink-0 items-center justify-between px-2" :aria-expanded="!objectivesCollapsed" @click="objectivesCollapsed = !objectivesCollapsed">
         <span class="truncate text-[#ffdc96]">任务 {{ trackedQuests.length }}/3 · {{ currentObjective.title }}</span><span>{{ objectivesCollapsed ? '＋' : '−' }}</span>
@@ -400,6 +408,7 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
 /* 844×390 时舆图占右上 144×134，右下操作区仅高 94。 */
 .world-hud { --l: max(10px,var(--safe-area-left)); --r: max(10px,var(--safe-area-right)); --t: max(8px,var(--safe-area-top)); --b: max(12px,var(--safe-area-bottom)); }
 header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 52px; }
+.siege-alert { top: calc(var(--t) + 60px); left: 50%; width: min(400px, 48vw); transform: translateX(-50%); max-height: 100px; overflow-y: auto; }
 .missions { top: calc(var(--t) + 60px); left: var(--l); max-height: calc(100% - var(--t) - var(--b) - 118px); }
 /* 左下依次为暂停、朝政、家族，商队简报从安全区后第 228 像素开始。 */
 .clan-entry { left: calc(max(12px,var(--safe-area-left)) + 128px); bottom: var(--b); width: 90px; height: 48px; --face: linear-gradient(#416b59,#193d35); color: #ffdf9e; }
@@ -409,5 +418,6 @@ header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 5
 @media (max-width: 675px) {
   header { right: var(--r); font-size: 10px; }
   .world-map { top: calc(var(--t) + 60px); }
+  .siege-alert { top: calc(var(--t) + 60px); width: min(400px, 48vw); }
 }
 </style>

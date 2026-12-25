@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { disposeAll, getBiomePalette, getProceduralGroundTexture, getProceduralStoneWallTexture, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
+import { disposeAll, getBiomePalette, getProceduralGroundTexture, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
 import { createLod0Unit, createPineTreeGeometry, createRockGeometry, disposeProceduralGeometries, type Lod0UnitRig, type UnitVisualSpec } from '../engine/ProceduralModels'
 import { boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry, type GeometryPart } from '../engine/ProceduralGeometry'
 import type { RendererManager } from '../engine/RendererManager'
@@ -9,6 +9,7 @@ import { CombatEngine, createSkirmish50v50Config, createTournamentConfig } from 
 import { ARENA_RADIUS, battleRoster, troopById } from './CombatConfig'
 import { BattleCamera } from './BattleCamera'
 import { BattleVFX } from './BattleVFX'
+import type { SiegeHudSnapshot } from './SiegeTypes'
 import { LODManager } from './LODManager'
 import type { AttackDirection, BattleGroupId, CombatUnit, FireOrder, FormationOrder, MoveOrder, OrderPosition, WeaponSlotIndex } from './CombatTypes'
 import kingdoms from '../config/factions.json'
@@ -27,8 +28,6 @@ export class BattleScene {
   private readonly fireLights: THREE.PointLight[] = []
   private flagCloth?: THREE.PlaneGeometry
   private readonly siegeGroup = new THREE.Group()
-  private gate?: THREE.Mesh
-  private ram?: THREE.Mesh
   private readonly keyLight = new THREE.DirectionalLight('#FFE0A3', 3)
   private readonly sceneGeometries: THREE.BufferGeometry[] = []
   private readonly sceneMaterials: THREE.Material[] = []
@@ -37,6 +36,7 @@ export class BattleScene {
   private frameTime = 0
   private heroDownObserved = false
   private disposed = false
+  private readonly siegeAim = new THREE.Vector3()
 
   constructor(
     private readonly manager: RendererManager,
@@ -66,6 +66,7 @@ export class BattleScene {
     this.scene.add(this.vfx.root)
     this.combat = new CombatEngine(this.vfx, this.camera)
     this.startBattle(initialBattleConfig)
+    window.addEventListener('keydown', this.onSiegeInteractKeyDown)
     this.lod = new LODManager(this.scene, this.combat.units, this.quality)
     this.setQuality(this.quality)
     this.lod.setOutlineEnabled(outlineEnabled)
@@ -390,80 +391,8 @@ export class BattleScene {
 
   // 攻城与守城共用三批实例化城垣与门楼，中央留出宽阔瓮城通道供骑步兵冲杀。
   private syncSiegeFortifications(battleType: BattleLaunchConfig['battleType']): void {
-    this.siegeGroup.traverse((object) => {
-      if (object instanceof THREE.InstancedMesh) object.dispose()
-      if (object instanceof THREE.Mesh && object !== this.gate && object !== this.ram) object.geometry.dispose()
-    })
     this.siegeGroup.clear()
-    this.gate = this.ram = undefined
-    if (battleType !== 'siege_attack' && battleType !== 'siege_defense') return
-
-    const wallGeo = new THREE.BoxGeometry(5.6, 3.6, 2.4)
-    const merlonGeo = new THREE.BoxGeometry(1.4, 0.85, 0.7)
-    const roofGeo = new THREE.ConeGeometry(4.2, 2.4, 4)
-    wallGeo.clearGroups()
-    merlonGeo.clearGroups()
-    const wallSegments = 24
-    const stone = getProceduralStoneWallTexture()
-    stone.repeat.set(2, 2)
-    const walls = new THREE.InstancedMesh(wallGeo, getToonMaterial('#A7A29B', { map: stone }), wallSegments + 2)
-    const merlons = new THREE.InstancedMesh(merlonGeo, getToonMaterial('#8E8C86', { map: stone }), wallSegments * 2)
-    walls.receiveShadow = merlons.receiveShadow = true
-    const roofs = new THREE.InstancedMesh(roofGeo, getToonMaterial(battleType === 'siege_defense' ? '#8B352D' : '#3E4652'), 2)
-    walls.frustumCulled = false
-    merlons.frustumCulled = false
-    roofs.frustumCulled = false
-
-    let wallIdx = 0
-    let merlonIdx = 0
-    for (const side of [-1, 1] as const) {
-      for (let seg = 0; seg < 12; seg++) {
-        const x = side * (11.5 + seg * 5.6)
-        transformDecoration.position.set(x, 1.8, 0)
-        transformDecoration.rotation.set(0, 0, 0)
-        transformDecoration.scale.set(1, 1, 1)
-        transformDecoration.updateMatrix()
-        walls.setMatrixAt(wallIdx++, transformDecoration.matrix)
-        for (const offset of [-1.4, 1.4]) {
-          transformDecoration.position.set(x + offset, 4.0, side > 0 ? -0.8 : -0.8)
-          transformDecoration.updateMatrix()
-          merlons.setMatrixAt(merlonIdx++, transformDecoration.matrix)
-        }
-      }
-      const towerX = side * 9.6
-      transformDecoration.position.set(towerX, 2.6, 0)
-      transformDecoration.rotation.set(0, 0, 0)
-      transformDecoration.scale.set(0.72, 1.45, 1.45)
-      transformDecoration.updateMatrix()
-      walls.setMatrixAt(wallIdx++, transformDecoration.matrix)
-
-      transformDecoration.position.set(towerX, 6.3, 0)
-      transformDecoration.rotation.set(0, Math.PI / 4, 0)
-      transformDecoration.scale.set(1, 1, 1)
-      transformDecoration.updateMatrix()
-      roofs.setMatrixAt(side < 0 ? 0 : 1, transformDecoration.matrix)
-    }
-    walls.instanceMatrix.needsUpdate = true
-    merlons.instanceMatrix.needsUpdate = true
-    roofs.instanceMatrix.needsUpdate = true
-    this.siegeGroup.add(walls, merlons, roofs)
-    // 门板和冲车各合成单网格，破门后同时让出通道，缓存几何由场景统一销毁。
-    const wood = new THREE.Color('#865734'), steel = new THREE.Color('#697279')
-    const material = getToonMaterial(0xffffff, { vertexColors: true })
-    const panels: GeometryPart[] = []
-    for (const side of [-1, 1]) {
-      panels.push({ geometry: boxGeometry(8, 4.2, 0.44), position: new THREE.Vector3(side * 4.05, 2.1, 0), color: wood })
-      for (const y of [0.65, 3.5]) panels.push({ geometry: boxGeometry(8, 0.24, 0.52), position: new THREE.Vector3(side * 4.05, y, 0), color: steel })
-    }
-    this.gate = new THREE.Mesh(composeGeometry('siege:gate', panels), material)
-    this.ram = new THREE.Mesh(composeGeometry('siege:ram', [
-      { geometry: cylinderGeometry(0.24, 0.24, 3.6, 8), position: new THREE.Vector3(0, 1.25, 0), rotation: new THREE.Euler(Math.PI / 2, 0, 0), color: wood },
-      { geometry: boxGeometry(0.6, 0.6, 0.55), position: new THREE.Vector3(0, 1.25, -1.6), color: steel },
-      { geometry: boxGeometry(1.4, 0.85, 1.8), position: new THREE.Vector3(0, 0.62, 0), color: wood },
-    ]), material)
-    this.ram.rotation.y = battleType === 'siege_defense' ? Math.PI : 0
-    this.ram.position.set(-3, 0, battleType === 'siege_defense' ? -2.75 : 2.75)
-    this.siegeGroup.add(this.gate, this.ram)
+    if (battleType === 'siege_attack' || battleType === 'siege_defense') this.siegeGroup.add(this.combat.siege.root)
   }
 
   // 初次建立百人模型槽位，后续启动只重置战斗数据与单位位置。
@@ -632,6 +561,21 @@ export class BattleScene {
   fillHeroRage(): void { this.combat.hero.rage = 100; this.combat.announce('战意已满 · 按战意技出击') }
   respawnTrainingEnemies(): void { this.combat.respawnTrainingEnemies() }
   getHudSnapshot() { return this.combat.hero }
+  getSiegeHudSnapshot(): SiegeHudSnapshot { return this.combat.siege.getHudSnapshot(this.combat.hero) }
+
+  // HUD 与 G 键调用同一交互；玩家操作投石机时沿镜头方向选取目标。
+  triggerHeroSiegeInteract(): boolean {
+    this.camera.camera.getWorldDirection(this.siegeAim)
+    const fired = this.combat.siege.triggerHeroInteract(this.combat.hero, this.combat.units, this.siegeAim)
+    if (fired) this.combat.announce('攻城器械就位 · 瞄准发射')
+    return fired
+  }
+
+  private readonly onSiegeInteractKeyDown = (event: KeyboardEvent): void => {
+    if (event.code !== 'KeyG' || event.repeat || event.ctrlKey || event.metaKey || event.altKey
+      || (event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable="true"]'))) return
+    this.triggerHeroSiegeInteract()
+  }
 
   setOutlineEnabled(value: boolean): void {
     this.outlineEnabled = value
@@ -701,11 +645,6 @@ export class BattleScene {
   update(dt: number, input: Parameters<CombatEngine['update']>[1], width: number, height: number): void {
     if (this.camera.isOverview) this.camera.panOverview(-input.lookX * 0.14, input.lookY * 0.14)
     this.combat.update(dt, input, width, height)
-    if (this.gate && this.ram) {
-      this.gate.visible = this.ram.visible = this.combat.gateHp > 0
-      const side = this.combat.battleType === 'siege_defense' ? -1 : 1
-      this.ram.position.z = side * (2.36 + 0.35 * Math.sin(this.combat.time * Math.PI / 0.8))
-    }
     if (this.combat.heroDown && !this.heroDownObserved) this.camera.setOverview(true)
     this.heroDownObserved = this.combat.heroDown
     this.camera.update(dt, this.heroPosition, this.mounted)
@@ -833,6 +772,7 @@ export class BattleScene {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    window.removeEventListener('keydown', this.onSiegeInteractKeyDown)
     this.lod.dispose()
     for (const unit of this.combat.units) {
       this.vfx.restoreFlash(unit)
@@ -841,6 +781,7 @@ export class BattleScene {
     this.vfx.dispose()
     this.keyLight.shadow.dispose()
     this.syncSiegeFortifications(undefined)
+    this.combat.siege.dispose()
     // 装饰实例缓冲不属于几何缓存，清空世界节点前单独释放。
     this.world.traverse((object) => {
       if (object instanceof THREE.InstancedMesh) object.dispose()

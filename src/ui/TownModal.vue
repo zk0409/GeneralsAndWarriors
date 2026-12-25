@@ -44,6 +44,8 @@ const kind = computed(() => town.value?.settlementType ?? (town.value?.style ===
   : ['fortress', 'castle', 'pass'].includes(town.value?.style ?? '') ? 'castle' : 'town'))
 const isHostile = computed(() => townState.value?.ownerId === 'enemy' || world.isFactionHostile(townState.value?.ownerFactionId ?? ''))
 const isPlayerOwned = computed(() => townState.value?.ownerId === 'player')
+// 只向敌方或中立的城镇、城堡提供建立围城营地入口。
+const canStartSiege = computed(() => kind.value !== 'village' && !isPlayerOwned.value)
 const recovery = computed(() => Math.max(0, (townState.value?.raidedUntilDay ?? 0) - game.day))
 const faction = computed(() => world.factions.find(entry => entry.id === townState.value?.ownerFactionId))
 const ownerName = computed(() => isPlayerOwned.value ? game.kingdom?.name ?? game.hero.clanName : faction.value?.name)
@@ -681,7 +683,8 @@ function raid(): void {
       <footer class="shrink-0">
         <span class="min-w-0 flex-1 text-xs break-all" role="status">{{ feedback || (activeTab === '铁匠铺' ? '城内等待每小时恢复 10 体力，客栈休息回满。熔炼可解锁部件。' : threateningEnemy ? '敌军正逼近据点' : `第 ${game.day} 日 · ${town.name}`) }}</span>
         <button v-if="threateningEnemy && kind !== 'village'" class="primary" @click="launchSiegeDefense">据城迎敌</button>
-        <button v-if="activeTab === '围城'" class="primary" @click="launchSiegeAttack">率军攻城</button>
+        <button v-if="canStartSiege && activeTab !== '围城'" class="min-h-11 border border-[#A64234] bg-[#8D3026] px-4 font-bold text-[#FFF2DE] shadow-md" @click="launchSiegeAttack">围攻此城</button>
+        <button v-if="activeTab === '围城'" class="min-h-11 border border-[#A64234] bg-[#8D3026] px-4 font-bold text-[#FFF2DE] shadow-md" @click="launchSiegeAttack">围攻此城</button>
         <button v-else-if="kind === 'village' && isHostile && !recovery" class="primary" @click="raid">劫掠村庄</button>
         <template v-else-if="activeTab === '竞技场'">
           <button @click="train">开始演武</button>

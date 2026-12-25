@@ -4,7 +4,7 @@ import enemyPartiesJson from './config/enemyParties.json'
 import townsJson from './config/towns.json'
 import { bgmManager } from './audio/BgmManager'
 import { BattleScene } from './battle/BattleScene'
-import { battleModifiers, buildBattleConfig } from './battle/CampaignBattleConfig'
+import { battleModifiers, buildBattleConfig, toBattleSiegeSetup } from './battle/CampaignBattleConfig'
 import { createSkirmish50v50Config, createTournamentConfig, simulateSendTroops, type BattleLaunchConfig } from './battle/CombatEngine'
 import { audioSynth } from './engine/AudioSynth'
 import KingdomModal from './ui/KingdomModal.vue'
@@ -18,10 +18,12 @@ import { useSaveStore, type SaveSlotId } from './store/useSaveStore'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useWorldStore } from './store/useWorldStore'
 import type { BattleDebugStats, BattleResultSummary } from './types/battle'
-import type { AppSceneState, CharacterCreationPayload, KingdomFlagColor, TroopStack } from './types/game'
+import type { AppSceneState, CharacterCreationPayload, KingdomFlagColor, TroopStack, UrgentDefenseAlert } from './types/game'
 import type { EncounterAssessment, EnemyPartyTemplate, TownConfig } from './types/overworld'
 import BattleHUD from './ui/BattleHUD.vue'
 import BattleResultModal from './ui/BattleResultModal.vue'
+import SiegeCampPanel, { type SiegeCampPanelProps } from './ui/SiegeCampPanel.vue'
+import SiegeOutcomeModal from './ui/SiegeOutcomeModal.vue'
 import DebugOverlay from './ui/DebugOverlay.vue'
 import EncounterModal from './ui/EncounterModal.vue'
 import MainMenu from './ui/MainMenu.vue'
@@ -61,6 +63,7 @@ const encounterMode = ref<EncounterMode>('field')
 const siegeTownId = ref<string | null>(null)
 const encounterEnemyId = ref<string | null>(null)
 const encounterAssessment = ref<EncounterAssessment | null>(null)
+const activeAiSiegeAlert = ref<UrgentDefenseAlert | null>(null)
 const showBattleResult = ref(false)
 const battleResult = ref<CampaignResult | null>(null)
 const toast = ref('')
@@ -88,6 +91,75 @@ const arenaNotice = ref('')
 const overworldScene = computed(() => scene.value instanceof OverworldScene ? scene.value : null)
 const battleScene = computed(() => scene.value instanceof BattleScene ? scene.value : null)
 const campaignModifiers = computed(() => battleModifiers(game.activeSkillModifiers))
+// 将营地和守军快照整理为围城面板所需的数据结构。
+const siegeCampPanelState = computed<SiegeCampPanelProps | null>(() => {
+  const camp = game.activeSiegeCamp
+  const town = camp && towns.find((entry) => entry.id === camp.townId)
+  const townState = camp && world.townStates[camp.townId]
+  if (!camp || !town || !townState) return null
+  const defenderTroopCount = townState.garrison.reduce((sum, stack) => sum + stack.count + stack.wounded, 0)
+  const defenderFoodPerDay = defenderTroopCount * 0.2
+  const engineer = game.companions.find((member) => member.id === game.clanRoles.engineerId)
+  return {
+    visible: true,
+    townName: town.name,
+    defenderFactionName: world.factions.find((faction) => faction.id === townState.ownerFactionId)?.name,
+    engineerName: engineer?.name ?? game.hero.name,
+    engineerSkill: game.getActiveRoleSkillLevel('engineerId'),
+    buildRateLabel: `${game.buildRatePerHour.toFixed(2)}×`,
+    defenderTroopCount,
+    defenderFoodDays: defenderFoodPerDay > 0 ? townState.siegeFoodReserve / defenderFoodPerDay : 0,
+    starving: camp.starving,
+    leftWallHp: camp.leftWallHp,
+    leftWallMaxHp: Math.max(900, (townState.wallLevel || town.level || 1) * 900),
+    leftWallBreached: camp.leftWallBreached,
+    rightWallHp: camp.rightWallHp,
+    rightWallMaxHp: Math.max(900, (townState.wallLevel || town.level || 1) * 900),
+    rightWallBreached: camp.rightWallBreached,
+    ramSlot: {
+      status: camp.ramProgress >= 1 ? 'ready' : camp.ramProgress > 0 ? 'building' : 'empty',
+      progress: Math.round(camp.ramProgress * 100),
+      hp: 240,
+      maxHp: 240,
+    },
+    towerSlots: [
+      {
+        side: 'left',
+        status: camp.leftTowerProgress >= 1 ? 'ready' : camp.leftTowerProgress > 0 ? 'building' : 'empty',
+        progress: Math.round(camp.leftTowerProgress * 100),
+        hp: 240,
+        maxHp: 240,
+      },
+      {
+        side: 'right',
+        status: camp.rightTowerProgress >= 1 ? 'ready' : camp.rightTowerProgress > 0 ? 'building' : 'empty',
+        progress: Math.round(camp.rightTowerProgress * 100),
+        hp: 240,
+        maxHp: 240,
+      },
+    ],
+    attackerEngines: camp.attackerEngines.map((slot) => ({
+      slot: slot.slotIndex,
+      kind: slot.type,
+      status: !slot.type ? 'empty' : slot.status === 'active' ? 'deployed' : slot.status,
+      progress: Math.round(slot.progress * 100),
+      hp: slot.hp,
+      maxHp: 500,
+    })),
+    defenderEngines: camp.defenderEngines.map((slot) => ({
+      slot: slot.slotIndex,
+      kind: slot.type === 'onager' ? 'onager' : slot.type === 'ballista' ? 'ballista' : null,
+      status: !slot.type ? 'empty' : slot.status === 'active' || slot.status === 'reserved' ? 'ready' : slot.status,
+      progress: Math.round(slot.progress * 100),
+      hp: slot.hp,
+      maxHp: 520,
+    })),
+    reservedCount: camp.attackerEngines.filter((slot) => slot.status === 'reserved').length,
+    isWaiting: overworldScene.value?.isWaiting ?? false,
+    timeScale: overworldScene.value?.timeScale ?? 1,
+    logs: camp.log,
+  }
+})
 const playerFlagHex = computed(() => game.kingdom ? flagHexByColor[game.kingdom.flagColor] : game.hero.banner.bgColor)
 const enemyName = computed(() => {
   if (encounterMode.value === 'hideout') return game.banditHideouts.find(c => c.id === encounterEnemyId.value)?.name ?? '强盗藏身处'
@@ -157,21 +229,124 @@ function setupOverworld(sceneInstance: OverworldScene): void {
   }
 }
 
-function openSiegeAttackEncounter(targetTownId: string): void {
+// 关闭城镇面板并在目标附近扎营，保留大地图围城阶段。
+function startSiegeCampForTown(targetTownId: string): void {
   const targetTown = towns.find((entry) => entry.id === targetTownId)
-  if (!targetTown) return
-  // 从王国列表调兵时同时清掉旧路线，撤围后不会继续走向上一处目标。
-  overworldScene.value?.setWaiting(false)
-  overworldScene.value?.party.resetPosition(targetTown.x, targetTown.z + 3.2)
-  overworldScene.value?.camera.centerOn(targetTown.x, targetTown.z)
+  const current = overworldScene.value
+  if (!targetTown || targetTown.settlementType === 'village' || !current) return
+  showTown.value = false
+  showKingdom.value = false
+  showEncounter.value = false
+  current.setWaiting(false)
+  current.party.resetPosition(targetTown.x, targetTown.z + 3.4)
+  current.camera.centerOn(targetTown.x, targetTown.z)
+  if (!game.startSiegeCamp(targetTownId)) {
+    notify('无法在此据点建立围城营地')
+    return
+  }
+  saveStore.autoSave()
+  inputs?.resetTransientInputs()
+}
+
+// 从营地进入战前遭遇，让玩家选择亲征或坐镇。
+function launchSiegeCampAssault(): void {
+  const camp = game.activeSiegeCamp
+  if (!camp) return
   encounterMode.value = 'siege_attack'
-  siegeTownId.value = targetTownId
-  encounterEnemyId.value = targetTownId === 'heifeng'
+  siegeTownId.value = camp.townId
+  encounterEnemyId.value = camp.townId === 'heifeng'
     ? (world.worldEnemies.find((enemy) => enemy.templateId === 'heifeng_boss' && !enemy.defeated)?.id ?? null)
     : null
-  encounterAssessment.value = world.assessSiegeEncounter(targetTownId, 'siege_attack', game.playerPowerScore)
+  encounterAssessment.value = world.assessSiegeEncounter(camp.townId, 'siege_attack', game.playerPowerScore)
   showEncounter.value = true
   inputs?.resetTransientInputs()
+}
+
+// 将玩家定位到受围城池并准备三种解围战术。
+function respondToSiegeAlert(alert: UrgentDefenseAlert): void {
+  const targetTown = towns.find((entry) => entry.id === alert.townId)
+  const current = overworldScene.value
+  if (!targetTown || !current) return
+  activeAiSiegeAlert.value = alert
+  current.setWaiting(false)
+  current.party.resetPosition(targetTown.x, targetTown.z + 3.4)
+  current.camera.centerOn(targetTown.x, targetTown.z)
+  encounterMode.value = 'field'
+  siegeTownId.value = null
+  encounterEnemyId.value = alert.attackerLordId
+  encounterAssessment.value = world.assessSiegeEncounter(
+    alert.townId,
+    'siege_defense',
+    game.playerPowerScore,
+    alert.attackerLordId,
+    game.hasWardenGovernor(alert.townId),
+  )
+  showEncounter.value = true
+  inputs?.resetTransientInputs()
+}
+
+// 先结算突入伤亡，再用玩家、城防军和围城器械装载守城战。
+function beginSiegeBreakIn(): void {
+  const alert = activeAiSiegeAlert.value
+  const assessment = encounterAssessment.value
+  const townState = alert && world.townStates[alert.townId]
+  const lord = alert && world.worldLords.find((entry) => entry.id === alert.attackerLordId)
+  if (!alert || !assessment || !townState || !lord) return
+  const breakIn = game.breakInToHelpDefenders(alert.townId, alert.attackerLordId)
+  if (!breakIn) return
+  const garrison: TroopStack[] = [...townState.garrison]
+  if (game.hasWardenGovernor(alert.townId)) {
+    garrison.push({ troopId: 'shieldman', count: 4, wounded: 0, xpPool: 0 })
+  }
+  partyCountsBeforeBattle = {}
+  for (const stack of game.party) {
+    partyCountsBeforeBattle[stack.troopId] = (partyCountsBeforeBattle[stack.troopId] ?? 0) + stack.count
+  }
+  activeBattleMode = 'siege_defense'
+  activeSiegeTownId = alert.townId
+  activeEnemyTemplateId = alert.attackerLordId
+  encounterEnemyId.value = alert.attackerLordId
+  showEncounter.value = false
+  const config = buildBattleConfig(game, undefined, {
+    battleType: 'siege_defense',
+    playerStacks: game.party,
+    enemyStacks: lord.troops,
+    allyGarrisonStacks: garrison,
+    siegeSetup: toBattleSiegeSetup(breakIn.setup),
+    skillModifiers: campaignModifiers.value,
+  })
+  switchToBattle({ ...config, enemyLordId: alert.attackerLordId })
+}
+
+// 只允许四个有效攻城器械槽转入预备队。
+function reserveSiegeEngine(slot: number): void {
+  if (slot >= 0 && slot <= 3) game.moveSiegeEngineToReserve(slot as 0 | 1 | 2 | 3)
+}
+
+// 围城施工速度只在一倍和两倍之间切换。
+function cycleSiegeSpeed(): void {
+  const current = overworldScene.value
+  if (current) current.setMoveSpeedScale(current.timeScale === 1 ? 2 : 1)
+}
+
+// 围城等待按钮直接切换大地图的等待状态。
+function toggleSiegeWait(): void {
+  const current = overworldScene.value
+  if (current) current.setWaiting(!current.isWaiting)
+}
+
+// 撤营后立即保存，避免读档恢复已撤销的围城。
+function liftSiegeCamp(): void {
+  game.liftSiegeCamp()
+  saveStore.autoSave()
+}
+
+// 执行破城处置并同步旗帜、存档和反馈提示。
+function resolveSiegeOutcome(choice: 'mercy' | 'pillage' | 'devastate'): void {
+  if (!game.resolveSiegeOutcome(choice)) return
+  syncTownOwnership()
+  saveStore.autoSave()
+  notify(choice === 'mercy' ? '已颁布仁慈安抚军令' : choice === 'pillage' ? '已颁布劫掠军令' : '已颁布摧毁城防军令')
 }
 
 function openSiegeDefenseEncounter(targetTownId: string, attackerId: string): void {
@@ -349,8 +524,6 @@ function engageEncounter(sendTroops = false): void {
   if (!assessment || appState.value !== 'OVERWORLD') return
   activeBattleMode = encounterMode.value
   activeSiegeTownId = siegeTownId.value
-  // 玩家确认开战后才计算架设器械的工期；取消围攻不耗时、不授予工程经验。
-  if (activeBattleMode === 'siege_attack' && activeSiegeTownId) game.prepareSiege(activeSiegeTownId)
   partyCountsBeforeBattle = {}
   for (const stack of game.party) {
     partyCountsBeforeBattle[stack.troopId] = (partyCountsBeforeBattle[stack.troopId] ?? 0) + stack.count
@@ -373,6 +546,11 @@ function engageEncounter(sendTroops = false): void {
   // 夜袭始终采用遭遇时的健康精锐快照，亲征和坐镇的后备兵均不得混入。
   const playerStacks = activeBattleMode === 'hideout' ? assessment.playerTroops ?? [] : game.party
   const skillModifiers = campaignModifiers.value
+  const campSetup = activeBattleMode === 'siege_attack' && activeSiegeTownId
+    ? game.buildSiegeBattleSetupFromCamp()
+    : activeBattleMode === 'siege_defense' && activeSiegeTownId
+      ? game.buildSiegeDefenseSetup(activeSiegeTownId)
+      : null
   if (sendTroops) {
     // 保留地图并暂停推进，待玩家确认缴获与收押后统一写回战役。
     activeBattleIsSkirmish = activeBattleIsTournament = false
@@ -386,7 +564,12 @@ function engageEncounter(sendTroops = false): void {
     return
   }
   const config = buildBattleConfig(game, enemy, {
-    battleType: activeBattleMode, playerStacks, enemyStacks: assessment.enemyTroops, allyGarrisonStacks: garrison, skillModifiers,
+    battleType: activeBattleMode,
+    playerStacks,
+    enemyStacks: assessment.enemyTroops,
+    allyGarrisonStacks: garrison,
+    skillModifiers,
+    siegeSetup: campSetup ? toBattleSiegeSetup(campSetup) : undefined,
   })
   switchToBattle({ ...config, enemyLordId })
 }
@@ -395,6 +578,14 @@ function retreatEncounter(): void {
   const current = overworldScene.value
   const enemyId = encounterEnemyId.value
   world.encounterLordId = null
+  if (activeAiSiegeAlert.value) {
+    activeAiSiegeAlert.value = null
+    showEncounter.value = false
+    encounterAssessment.value = null
+    encounterEnemyId.value = null
+    siegeTownId.value = null
+    return
+  }
   // 撤离匪巢仅解散突击队，营地和关联任务仍可再次挑战。
   if (encounterMode.value === 'hideout') {
     world.raidParty = []
@@ -458,17 +649,16 @@ function finishBattleResult(selection?: CampaignResult): void {
       }
     } else if (activeBattleMode === 'siege_attack' && activeSiegeTownId) {
       if (result.victory) {
-        world.setTownOwnership(activeSiegeTownId, 'player')
+        game.resolveSiegeConquest(activeSiegeTownId)
+        syncTownOwnership()
         if (activeSiegeTownId === 'heifeng') {
           const boss = world.worldEnemies.find((enemy) => enemy.templateId === 'heifeng_boss' && !enemy.defeated)
           if (boss) world.markEnemyDefeated(boss.id, game.day)
-        } else {
-          game.renown += 15
         }
         if (encounterEnemyId.value) world.markEnemyDefeated(encounterEnemyId.value, game.day)
         world.maintainWorldEnemies()
         const capturedName = towns.find((entry) => entry.id === activeSiegeTownId)?.name ?? '据点'
-        postBattleNotice = `攻克${capturedName}！已收归麾下领地`
+        postBattleNotice = `攻克${capturedName}！请选择战后处置军令`
       }
     } else if (activeBattleMode === 'hideout') {
       // 世界商店清除营地后会自动完成同一实体的任务，不再手工发放第二份奖励。
@@ -486,6 +676,10 @@ function finishBattleResult(selection?: CampaignResult): void {
         world.setTownOwnership('heifeng', 'player')
         postBattleNotice = '讨平黑风寨！据点已归入麾下'
       }
+    }
+    if (activeAiSiegeAlert.value) {
+      game.resolveAiSiegeBattle(activeAiSiegeAlert.value, result.victory === true)
+      activeAiSiegeAlert.value = null
     }
     if (!result.victory && game.gold > goldBefore + result.copperGained) {
       postBattleNotice = '乡民援助：已补给第纳尔与新兵'
@@ -729,7 +923,21 @@ onBeforeUnmount(() => {
       @confirm="startNewGame"
       @cancel="appState = 'MAIN_MENU'"
     />
-    <OverworldHUD v-if="overworldScene" :scene="overworldScene" :player-flag-hex="playerFlagHex" @open-party="showParty = true" @open-clan="showClan = true" />
+    <OverworldHUD v-if="overworldScene" :scene="overworldScene" :player-flag-hex="playerFlagHex" @open-party="showParty = true" @open-clan="showClan = true" @respond-siege-alert="respondToSiegeAlert" />
+    <SiegeCampPanel
+      v-if="appState === 'OVERWORLD' && siegeCampPanelState && !modalOpen"
+      v-bind="siegeCampPanelState"
+      @build-ram="overworldScene?.setWaiting(true)"
+      @build-tower="overworldScene?.setWaiting(true)"
+      @build-engine="(slot, kind) => game.buildSiegeEngine(slot, kind)"
+      @reserve-engine="reserveSiegeEngine"
+      @deploy-engine="(slot) => game.deployReservedSiegeEngine(slot)"
+      @deploy-all-reserved="game.deployAllReservedEngines()"
+      @toggle-wait="toggleSiegeWait"
+      @cycle-speed="cycleSiegeSpeed"
+      @launch-assault="launchSiegeCampAssault"
+      @lift-siege="liftSiegeCamp"
+    />
     <BattleHUD
       v-if="battleScene && inputs && appState === 'BATTLE_ACTIVE'"
       :input="inputs"
@@ -772,13 +980,24 @@ onBeforeUnmount(() => {
     <Transition name="notice">
       <div v-if="toast && !showPause && !modalOpen && !showBattleResult" role="status" class="pointer-events-none absolute bottom-[max(1.5rem,var(--safe-area-bottom))] left-1/2 z-20 max-w-[34vw] -translate-x-1/2 rounded border border-[#D9A441]/70 bg-[#1F1E1C]/85 px-3 py-2 text-center text-xs text-[#F5EFE2] shadow-xl">{{ toast }}</div>
     </Transition>
-    <TownModal v-model="showTown" :town-id="townId" :arena-notice="arenaNotice" @tournament="enterTournament" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter"
+    <TownModal v-model="showTown" :town-id="townId" :arena-notice="arenaNotice" @tournament="enterTournament" @siege-attack="startSiegeCampForTown" @siege-defense="openSiegeDefenseEncounter"
       @wait="overworldScene?.setMoveSpeedScale(2); overworldScene?.setWaiting(true)"
       @visit-lord="overworldScene?.approachLord($event)" />
-    <KingdomModal v-model="showKingdom" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter" />
+    <KingdomModal v-model="showKingdom" @siege-attack="startSiegeCampForTown" @siege-defense="openSiegeDefenseEncounter" />
     <ClanModal v-if="showClan" v-model="showClan" />
     <PartyModal v-model="showParty" />
-    <EncounterModal v-model="showEncounter" :assessment="encounterAssessment" :enemy-name="enemyName" :mode="encounterMode" @engage="engageEncounter()" @send-troops="engageEncounter(true)" @retreat="retreatEncounter" />
+    <EncounterModal
+      v-model="showEncounter"
+      :assessment="encounterAssessment"
+      :enemy-name="activeAiSiegeAlert?.besiegerName ?? enemyName"
+      :mode="encounterMode"
+      :ai-siege-alert="activeAiSiegeAlert"
+      @engage="engageEncounter()"
+      @send-troops="engageEncounter(true)"
+      @retreat="retreatEncounter"
+      @siege-relief-field="engageEncounter()"
+      @siege-relief-break-in="beginSiegeBreakIn"
+    />
     <SettingsModal v-model="showSettings" :notice="toast" @toggle-fullscreen="toggleFullscreen" />
     <BattleResultModal
       v-model="showBattleResult"
@@ -788,6 +1007,15 @@ onBeforeUnmount(() => {
       :secondary-action-label="activeBattleIsSkirmish ? '返回主菜单' : '关闭结算'"
       @rematch="rematchBattle"
       @close="finishBattleResult"
+    />
+    <SiegeOutcomeModal
+      :model-value="appState === 'OVERWORLD' && !!game.pendingSiegeOutcome && !showBattleResult"
+      :town-name="game.pendingSiegeOutcome?.townName ?? ''"
+      :prev-faction-name="world.factions.find((faction) => faction.id === game.pendingSiegeOutcome?.prevFactionId)?.name ?? ''"
+      :mercy-preview="{ gold: 200, honor: 10, loyaltyDelta: 10, prosperityDelta: 0 }"
+      :pillage-preview="{ gold: 1250, honor: -5, loyaltyDelta: -15, prosperityDelta: -15 }"
+      :devastate-preview="{ gold: 2400, honor: -20, loyaltyDelta: -30, prosperityDelta: -30 }"
+      @choose="resolveSiegeOutcome"
     />
     <DebugOverlay v-if="debugEnabled && scene && !modalOpen && !showPause && !showBattleResult && !isPortrait" :stats="stats" :overworld="!!overworldScene" @spawn-skirmish="debugSkirmish" @gather-units="debugGather" @add-copper="debugCopper" @max-morale="debugMorale" />
   </main>

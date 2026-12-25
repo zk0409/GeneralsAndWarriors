@@ -4,6 +4,7 @@ import { audioSynth } from '../engine/AudioSynth'
 import type { CommandState, SquadType } from '../types/game'
 import type { BattleKillFeedItem } from '../types/battle'
 import { BattleVFX } from './BattleVFX'
+import { SiegeSystem } from './SiegeSystem'
 import { BattleCamera } from './BattleCamera'
 import { SpatialGrid } from './SpatialGrid'
 import { UnitAI } from './UnitAI'
@@ -26,6 +27,7 @@ export class CombatRuntime {
   readonly killFeed: BattleKillFeedItem[] = []
   readonly grid = new SpatialGrid(4, 80, 256)
   readonly unitAI = new UnitAI()
+  readonly siege = new SiegeSystem()
   hero!: CombatUnit
   time = 0
   timeScale: 1 | 3 = 1
@@ -42,8 +44,6 @@ export class CombatRuntime {
   usageStats = { ...emptyUsage }
   // 门楼只在攻守城启用，攻方冲车抵达中门后周期撞击。
   gateHp = 0
-  ramDamage = 0
-  protected ramTimer = 0
   protected campAlerted = false
   protected readonly commandedGroups = new Set<number>()
   result: BattleOutcome | null = null
@@ -204,11 +204,8 @@ export class CombatRuntime {
     const tournament = this.battleType === 'tournament'
     const hideout = this.battleType === 'hideout'
     this.skillModifiers = tournament ? {} : { ...config.skillModifiers }
-    const siege = this.battleType === 'siege_attack' || this.battleType === 'siege_defense'
-    const engineering = 1 + Math.max(0, this.skillModifiers.engineeringSiegeBonus ?? 0)
-    this.gateHp = !siege ? 0 : 600 * (this.battleType === 'siege_defense' ? engineering : 1)
-    this.ramDamage = !siege ? 0 : 150 * (this.battleType === 'siege_attack' ? engineering : 1)
-    this.ramTimer = 0
+    this.siege.reset(this.battleType, config.siegeSetup)
+    this.gateHp = this.siege.outerGateHp
     this.usageStats = { ...emptyUsage }
     this.commandedGroups.clear()
     this.campAlerted = !hideout
@@ -284,6 +281,7 @@ export class CombatRuntime {
       unit.buffTime = 0
       unit.gait = 0
       unit.position.copy(unit.spawn)
+      this.siege.deployUnit(unit)
       unit.facing = enemy ? 0 : Math.PI
       unit.rig.root.rotation.y = unit.facing
       unit.velocity.set(0, 0, 0)
@@ -499,7 +497,7 @@ export class CombatRuntime {
       else if (Math.abs(angleDelta(arrowFacing, target.facing)) < Math.PI * 0.48) multiplier *= balance.counters.rangedVsShieldFrontMultiplier
     }
     const effectiveArmor = target.armor * balance.combat.armorReduction * Math.max(0, 1 - attacker.armorPierce - pierce)
-    return Math.max(1, rawDamage * multiplier - effectiveArmor)
+    return Math.max(1, rawDamage * multiplier * (ranged ? this.siege.getRangedDamageMultiplier(attacker, target) : 1) - effectiveArmor)
   }
 
   // 标记被视锥剔除的非主角后，AI 以配置频率推进；查询缓冲也按场上上限复用。

@@ -65,7 +65,7 @@ export interface LordConfig {
   initialSettlementId: string
 }
 
-export type LordAction = 'patrol' | 'recruit' | 'hunt_bandits' | 'attack_lord' | 'raid_village' | 'resting'
+export type LordAction = 'patrol' | 'recruit' | 'hunt_bandits' | 'attack_lord' | 'raid_village' | 'besiege' | 'resting'
 export interface WorldLordEntity {
   id: string
   factionId: WorldFactionId
@@ -195,6 +195,9 @@ export interface TownState {
   marketStock: Record<string, number>
   hasTournament: boolean
   recruitStock: Record<string, number>
+  wallLevel: number
+  loyalty: number
+  siegeFoodReserve: number
 }
 
 export interface WorldBounds {

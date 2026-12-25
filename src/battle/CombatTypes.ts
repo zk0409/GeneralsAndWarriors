@@ -5,6 +5,7 @@ import type { LodLevel } from '../types/battle'
 import type { CommandState, SquadType, WeaponType } from '../types/game'
 import type { VFXUnit } from './BattleVFX'
 import type { AIState } from './UnitAI'
+import type { SiegeUnitState } from './SiegeTypes'
 
 export type { WeaponSubType } from '../engine/UnitRigTypes'
 
@@ -117,7 +118,9 @@ export interface TacticalGroupSnapshot {
 }
 
 // 战斗槽位独立记录撤离状态，不能把撤离士兵计作阵亡。
-export interface CombatUnit extends VFXUnit {
+export interface CombatUnit extends VFXUnit, SiegeUnitState {
+  // 攻守城系统临时指定的推进点，普通战斗不使用。
+  siegeWaypoint?: { x: number; z: number } | null
   id: number
   faction: 'player' | 'enemy'
   troopId: string

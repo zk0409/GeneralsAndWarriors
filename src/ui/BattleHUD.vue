@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { BattleScene } from '../battle/BattleScene'
+import type { SiegeHudSnapshot } from '../battle/SiegeTypes'
 import type { DamageFloat, HitDirection } from '../battle/BattleVFX'
 import type { InputAction, InputManager } from '../engine/InputManager'
 import type { AttackDirection, BattleGroupId, FireOrder, FormationOrder, MoveOrder, WeaponSlotIndex } from '../battle/CombatTypes'
@@ -29,6 +30,8 @@ let detachCamera: (() => void) | undefined
 const battleState = computed(() => { void refresh.value; return { ...props.scene.getBattleHudState() } })
 const hero = computed(() => { void refresh.value; return { ...props.scene.getHudSnapshot() } })
 const mounted = computed(() => { void refresh.value; return props.scene.mounted })
+// 读取攻守城门、器械和英雄交互提示的战场快照。
+const siege = computed<SiegeHudSnapshot>(() => { void refresh.value; return props.scene.getSiegeHudSnapshot() })
 const aiming = computed(() => { void refresh.value; return props.scene.isAiming })
 const lock = computed(() => { void refresh.value; return props.scene.lockScreen })
 const announcement = computed(() => { void refresh.value; return props.scene.announcement })
@@ -342,6 +345,29 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <section v-if="siege.active" class="siege-hud pointer-events-none mt-1 border border-[#C6A45E]/75 bg-[#17191dcc] px-2 py-1 text-[9px] text-[#F5EFE2] shadow-md" aria-label="攻城状态">
+      <div class="mb-1 flex items-center justify-between gap-2 font-bold text-[#E2B75F]">
+        <span>{{ siege.mode === 'siege_attack' ? '攻城战' : '守城战' }}</span>
+        <span>攻械 {{ siege.attackerEnginesAlive }} · 守械 {{ siege.defenderEnginesAlive }}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-x-2 gap-y-1">
+        <div v-for="gate in [
+          { label: '外门', hp: siege.outerGateHp, maxHp: siege.outerGateMaxHp },
+          { label: '内门', hp: siege.innerGateHp, maxHp: siege.innerGateMaxHp },
+        ]" :key="gate.label" class="flex items-center gap-1">
+          <span class="w-7 shrink-0">{{ gate.hp <= 0 ? `${gate.label}已破` : gate.label }}</span>
+          <span class="h-1 min-w-0 flex-1 bg-white/15"><i class="block h-full bg-[#C83E37]" :style="{ width: `${gate.maxHp > 0 ? Math.max(0, gate.hp / gate.maxHp * 100) : 0}%` }" /></span>
+          <b class="shrink-0 tabular-nums">{{ Math.max(0, Math.ceil(gate.hp)) }}</b>
+        </div>
+      </div>
+      <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[#DCCDAE]">
+        <span>冲车 {{ siege.ramDeployed ? `${Math.round(siege.ramProgress * 100)}% · ${Math.ceil(siege.ramHp)}/${siege.ramMaxHp}` : '未部署' }}</span>
+        <span v-for="tower in siege.towers" :key="tower.side">{{ tower.side === 'left' ? '左塔' : '右塔' }} {{ tower.docked ? '就位' : `${Math.round(tower.progress * 100)}%` }}</span>
+        <span>左缺口 {{ siege.breaches.left ? '已破' : '完整' }}</span>
+        <span>右缺口 {{ siege.breaches.right ? '已破' : '完整' }}</span>
+      </div>
+    </section>
+
     <div class="kill-feed mx-auto mt-1 flex max-w-[230px] flex-col gap-0.5" aria-live="polite">
       <div v-for="item in visibleFeed" :key="item.id" class="truncate border-l-2 border-[#e7be74] bg-[#17191dc2] px-2 text-center text-[11px] leading-[18px]" :style="{ opacity: Math.min(1, (item.expiresAt - Date.now()) / 500) }">
         <span class="text-[#f2ce84]">{{ item.attackerName }}</span>　斩　{{ item.targetName }}
@@ -386,6 +412,13 @@ onBeforeUnmount(() => {
       <button class="min-h-12 rounded-sm border border-[#9C7639] px-4 text-xs font-semibold tracking-[0.08em]" :class="timeScale === 3 ? 'bg-[#9C7639] text-[#FFF4D6]' : 'bg-[#2B3029] text-[#F5EFE2]'" @click="toggleTimeScale">{{ timeScale === 3 ? '3x 加速观战 · 恢复1x' : '3x 加速观战' }}</button>
       <button class="min-h-12 rounded-sm bg-[#C83E37] px-4 text-xs font-bold tracking-[0.08em] text-[#FFF4D6] shadow-md" @click="scene.simulateToResult()">直接模拟结算</button>
     </div>
+    <button
+      v-if="siege.active && siege.heroInteractHint && !battleState.heroDown"
+      class="pointer-events-auto absolute right-[max(12px,var(--safe-area-right))] z-20 min-h-12 border border-[#E4BE72] bg-[#6F3829]/95 px-4 text-xs font-bold text-[#FFF0D0] shadow-lg"
+      :style="{ bottom: `calc(max(12px,var(--safe-area-bottom)) + clamp(50px,12dvh,54px) + 8px)` }"
+      :disabled="!siege.heroInteractHint.ready"
+      @click="scene.triggerHeroSiegeInteract(); refresh++"
+    >{{ siege.heroInteractHint.label }} [G]{{ siege.heroInteractHint.ready ? '' : ` · ${siege.heroInteractHint.cooldown.toFixed(1)}秒` }}</button>
 
     <!-- 按住连击或格挡期间保留指针捕获，冷却只阻止新按下的触点。 -->
     <div v-if="!battleState.heroDown" class="action-grid pointer-events-none absolute z-20 grid grid-cols-4 gap-1.5">

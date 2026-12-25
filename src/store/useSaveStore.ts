@@ -18,6 +18,8 @@ import type {
   ClanRoles,
   Companion,
   CultureId,
+  ActiveAiSiege,
+  ActiveSiegeCamp,
   EquippedHeroState,
   HeroOriginId,
   HeroState,
@@ -27,6 +29,9 @@ import type {
   SaveData,
   SmithingOrder,
   SmithingTemplate,
+  PendingSiegeOutcome,
+  SiegeEngineSlot,
+  SiegeEngineType,
   TournamentState,
   TroopStack,
   WorldFactionId,
@@ -44,7 +49,8 @@ const legacyTowns: Record<string, string> = {
 const troopIds = new Set(troopsJson.map((troop) => troop.id))
 const factionIds = new Set([...factionsJson.map((faction) => faction.id), 'player'])
 const cityIds = new Set(settlementsJson.filter((town) => town.settlementType === 'town').map((town) => town.id))
-const saveVersion = '2.3.0'
+const siegeTownIds = new Set(settlementsJson.filter((town) => town.settlementType !== 'village').map((town) => town.id))
+const saveVersion = '2.4.0'
 
 export type SaveSlotId = 'auto' | 'slot_1' | 'slot_2' | 'slot_3'
 
@@ -76,6 +82,84 @@ function isRecord(value: unknown): value is JsonRecord {
 
 function finiteNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+// 只接受当前版本支持的三种器械，旧版或损坏值统一按空槽处理。
+function normalizeSiegeEngineType(value: unknown): SiegeEngineType | null {
+  return value === 'onager' || value === 'trebuchet' || value === 'ballista' ? value : null
+}
+
+// 读取固定四个槽位并限制进度、耐久和状态值的范围。
+function normalizeSiegeSlots(value: unknown): SiegeEngineSlot[] {
+  return Array.from({ length: 4 }, (_, slotIndex) => {
+    const saved = Array.isArray(value) && isRecord(value[slotIndex]) ? value[slotIndex] : {}
+    const type = normalizeSiegeEngineType(saved.type)
+    const validStatus = saved.status === 'building' || saved.status === 'active'
+      || saved.status === 'reserved' || saved.status === 'destroyed'
+    return {
+      slotIndex,
+      type,
+      status: validStatus ? saved.status as SiegeEngineSlot['status'] : 'building',
+      progress: Math.max(0, Math.min(1, finiteNumber(saved.progress, 0))),
+      hp: Math.max(0, finiteNumber(saved.hp, 500)),
+    }
+  })
+}
+
+// 迁移围城营地快照，同时兼容旧据点 ID 和缺失字段。
+function normalizeActiveSiegeCamp(value: unknown): ActiveSiegeCamp | null {
+  if (!isRecord(value) || typeof value.townId !== 'string') return null
+  const townId = legacyTowns[value.townId] ?? value.townId
+  if (!siegeTownIds.has(townId)) return null
+  const factionId = typeof value.attackerFactionId === 'string' && factionIds.has(value.attackerFactionId)
+    ? value.attackerFactionId as ActiveSiegeCamp['attackerFactionId'] : 'player'
+  const wallHp = (key: string): number => Math.max(0, finiteNumber(value[key], 900))
+  return {
+    townId,
+    attackerFactionId: factionId,
+    startedDay: Math.max(1, Math.floor(finiteNumber(value.startedDay, 1))),
+    elapsedHours: Math.max(0, finiteNumber(value.elapsedHours, 0)),
+    ramProgress: Math.max(0, Math.min(1, finiteNumber(value.ramProgress, 0))),
+    leftTowerProgress: Math.max(0, Math.min(1, finiteNumber(value.leftTowerProgress, 0))),
+    rightTowerProgress: Math.max(0, Math.min(1, finiteNumber(value.rightTowerProgress, 0))),
+    attackerEngines: normalizeSiegeSlots(value.attackerEngines),
+    defenderEngines: normalizeSiegeSlots(value.defenderEngines),
+    leftWallHp: wallHp('leftWallHp'),
+    rightWallHp: wallHp('rightWallHp'),
+    leftWallBreached: value.leftWallBreached === true,
+    rightWallBreached: value.rightWallBreached === true,
+    starving: value.starving === true,
+    log: Array.isArray(value.log) ? value.log.filter((entry): entry is string => typeof entry === 'string').slice(-60) : [],
+  }
+}
+
+// 过滤无效领主、据点和阵营 ID，保留有效 AI 围攻进度。
+function normalizeAiSieges(value: unknown): ActiveAiSiege[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry) => {
+    if (!isRecord(entry) || typeof entry.id !== 'string' || typeof entry.townId !== 'string'
+      || typeof entry.attackerLordId !== 'string' || typeof entry.factionId !== 'string') return []
+    const townId = legacyTowns[entry.townId] ?? entry.townId
+    if (!siegeTownIds.has(townId) || !factionIds.has(entry.factionId)) return []
+    return [{
+      id: entry.id,
+      townId,
+      attackerLordId: entry.attackerLordId,
+      factionId: entry.factionId as WorldFactionId,
+      startDay: Math.max(1, Math.floor(finiteNumber(entry.startDay, 1))),
+      progress: Math.max(0, Math.min(1, finiteNumber(entry.progress, 0))),
+      defenderFoodDays: Math.max(0, finiteNumber(entry.defenderFoodDays, 5)),
+    }]
+  })
+}
+
+// 只恢复仍指向合法城镇或城堡的待选处置结果。
+function normalizePendingSiegeOutcome(value: unknown): PendingSiegeOutcome | null {
+  if (!isRecord(value) || typeof value.townId !== 'string' || typeof value.townName !== 'string'
+    || typeof value.prevFactionId !== 'string') return null
+  const townId = legacyTowns[value.townId] ?? value.townId
+  if (!siegeTownIds.has(townId) || !factionIds.has(value.prevFactionId)) return null
+  return { townId, townName: value.townName, prevFactionId: value.prevFactionId as WorldFactionId }
 }
 
 function cloneStack(stack: TroopStack): TroopStack {
@@ -458,6 +542,9 @@ function normalizeSaveData(value: unknown): SaveData | null {
       raidedUntilDay: Math.max(0, Math.floor(finiteNumber(state.raidedUntilDay, 0))),
       lastVillagerDay: Math.max(0, Math.floor(finiteNumber(state.lastVillagerDay, 0))),
       hasTournament: typeof state.hasTournament === 'boolean' ? state.hasTournament : undefined,
+      wallLevel: Math.max(0, Math.floor(finiteNumber(state.wallLevel, town.level ?? 1))),
+      loyalty: Math.max(0, Math.min(100, finiteNumber(state.loyalty, 60))),
+      siegeFoodReserve: Math.max(0, finiteNumber(state.siegeFoodReserve, 0)),
       marketStock: isRecord(state.marketStock)
         ? Object.fromEntries(Object.entries(state.marketStock)
           .filter(([, quantity]) => typeof quantity === 'number' && Number.isFinite(quantity))
@@ -573,6 +660,9 @@ function normalizeSaveData(value: unknown): SaveData | null {
     playerFactionId: typeof value.playerFactionId === 'string' && factionIds.has(value.playerFactionId)
       ? value.playerFactionId as WorldFactionId : null,
     lastDiplomacyDay: Math.max(1, Math.floor(finiteNumber(value.lastDiplomacyDay, finiteNumber(value.day, 1)))),
+    activeSiegeCamp: normalizeActiveSiegeCamp(value.activeSiegeCamp),
+    activeAiSieges: normalizeAiSieges(value.activeAiSieges),
+    pendingSiegeOutcome: normalizePendingSiegeOutcome(value.pendingSiegeOutcome),
   }
 }
 
@@ -669,9 +759,20 @@ export const useSaveStore = defineStore('save', () => {
             marketStock: { ...state.marketStock },
             hasTournament: state.hasTournament,
             recruitStock: { ...state.recruitStock },
+            wallLevel: state.wallLevel,
+            loyalty: state.loyalty,
+            siegeFoodReserve: state.siegeFoodReserve,
           },
         ]),
       ),
+      activeSiegeCamp: game.activeSiegeCamp ? {
+        ...game.activeSiegeCamp,
+        attackerEngines: game.activeSiegeCamp.attackerEngines.map((slot) => ({ ...slot })),
+        defenderEngines: game.activeSiegeCamp.defenderEngines.map((slot) => ({ ...slot })),
+        log: [...game.activeSiegeCamp.log],
+      } : null,
+      activeAiSieges: world.activeAiSieges.map((siege) => ({ ...siege })),
+      pendingSiegeOutcome: game.pendingSiegeOutcome ? { ...game.pendingSiegeOutcome } : null,
       worldEnemies: world.worldEnemies.map((enemy) => ({
         id: enemy.id,
         templateId: enemy.templateId,
@@ -746,6 +847,7 @@ export const useSaveStore = defineStore('save', () => {
     game.originSelected = data.hero.originId
     world.hydrateState(data.townStates, data.worldEnemies, data.day)
     world.hydrateSandbox(data)
+    game.hydrateSiegeState(data.activeSiegeCamp, data.pendingSiegeOutcome)
     game.restoreProgression(data)
     game.restoreEconomy(data)
     game.restoreClan(data)

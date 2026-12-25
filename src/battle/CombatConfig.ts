@@ -3,6 +3,8 @@ import troopsData from '../config/troops.json'
 import type { BalanceConfig, TroopConfig } from '../types/battle'
 import type { HeroOriginId, WeaponType } from '../types/game'
 import type { BattleSkillModifiers, CompanionBattleProfile, TournamentLoadout, TournamentRound, WeaponSlots, WeaponSubType } from './CombatTypes'
+import type { SiegeBattleSetup } from './SiegeTypes'
+export type { SiegeBattleSetup, SiegeHudSnapshot } from './SiegeTypes'
 export type { BattleSkillModifiers, BattleSkillUsageStats, CompanionBattleProfile } from './CombatTypes'
 
 export const balance = balanceData as BalanceConfig
@@ -16,6 +18,8 @@ export interface BattleLaunchConfig {
   playerTroops: string[]
   enemyTroops: string[]
   battleType?: BattleScenarioType
+  // 围城营地传入器械与缺口，旧存档和演武配置可以省略。
+  siegeSetup?: SiegeBattleSetup
   skillModifiers?: BattleSkillModifiers
   companions?: CompanionBattleProfile[]
   tournamentRound?: TournamentRound

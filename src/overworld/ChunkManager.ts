@@ -149,6 +149,8 @@ export class ChunkManager {
   private readonly townBanners = new Map<string, string>()
   private readonly waterTexture = getProceduralWaterTexture()
   private readonly wantedChunks = new Set<string>()
+  private readonly siegeTents: THREE.InstancedMesh
+  private readonly siegeFlags: THREE.InstancedMesh
   private bounds: WorldBounds
   private focusCx = Number.NaN
   private focusCz = Number.NaN
@@ -159,10 +161,67 @@ export class ChunkManager {
     this.config = config
     this.bounds = calculateBounds(config)
     this.terrainTexture = this.createTerrainTexture()
+    this.siegeTents = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1, 1.25, 4),
+      getToonMaterial('#9B7655'),
+      512,
+    )
+    this.siegeFlags = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.7, 0.9, 0.08),
+      getToonMaterial('#A92E35'),
+      512,
+    )
+    this.siegeTents.name = 'overworld-siege-tents'
+    this.siegeFlags.name = 'overworld-siege-banners'
+    this.siegeTents.count = 0
+    this.siegeFlags.count = 0
+    this.siegeTents.frustumCulled = false
+    this.siegeFlags.frustumCulled = false
+    scene.add(this.siegeTents, this.siegeFlags)
+  }
+
+  // 围城点使用两批实例绘制营帐和环形战旗，普通据点不生成额外模型。
+  setSiegeSites(townIds: string[]): void {
+    const matrix = new THREE.Matrix4()
+    const sites = [...new Set(townIds)]
+      .map((townId) => defaultTowns.find((town) => town.id === townId))
+      .filter((town): town is TownConfig => Boolean(town))
+    let instance = 0
+    for (const town of sites) {
+      for (let index = 0; index < 6 && instance < 512; index += 1) {
+        const angle = index * Math.PI / 3
+        const x = town.x + Math.cos(angle) * 7
+        const z = town.z + Math.sin(angle) * 7
+        matrix.compose(
+          new THREE.Vector3(x, getWorldHeight(x, z) + 0.55, z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, angle, 0)),
+          new THREE.Vector3(1, 1, 1),
+        )
+        this.siegeTents.setMatrixAt(instance++, matrix)
+      }
+    }
+    this.siegeTents.count = instance
+    this.siegeTents.instanceMatrix.needsUpdate = true
+    instance = 0
+    for (const town of sites) {
+      for (let index = 0; index < 6 && instance < 512; index += 1) {
+        const angle = (index + 0.5) * Math.PI / 3
+        const x = town.x + Math.cos(angle) * 11
+        const z = town.z + Math.sin(angle) * 11
+        matrix.compose(
+          new THREE.Vector3(x, getWorldHeight(x, z) + 1.3, z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -angle, 0)),
+          new THREE.Vector3(1, 1, 1),
+        )
+        this.siegeFlags.setMatrixAt(instance++, matrix)
+      }
+    }
+    this.siegeFlags.count = instance
+    this.siegeFlags.instanceMatrix.needsUpdate = true
   }
 
   setWorldConfig(config: WorldMapConfig): void {
-    this.dispose()
+    this.dispose(false)
     this.terrainTexture = this.createTerrainTexture()
     this.config = config
     this.bounds = calculateBounds(config)
@@ -431,12 +490,18 @@ export class ChunkManager {
     }
   }
 
-  dispose(): void {
+  dispose(final = true): void {
     for (const loaded of this.loadedChunks.values()) {
       loaded.root.removeFromParent()
       disposeObject(loaded.root)
     }
     this.loadedChunks.clear()
+    if (final) {
+      this.siegeTents.removeFromParent()
+      this.siegeFlags.removeFromParent()
+      this.siegeTents.dispose()
+      this.siegeFlags.dispose()
+    }
     this.townAnchors.clear()
     this.wantedChunks.clear()
     this.terrainTexture.dispose()

@@ -5,7 +5,7 @@ import troopsJson from '../config/troops.json'
 import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
 import type { EncounterAssessment } from '../types/overworld'
-import type { TroopStack } from '../types/game'
+import type { TroopStack, UrgentDefenseAlert } from '../types/game'
 import type { TroopConfig } from '../types/battle'
 
 const props = defineProps<{
@@ -13,12 +13,15 @@ const props = defineProps<{
   assessment: EncounterAssessment | null
   enemyName: string
   mode?: 'field' | 'siege_attack' | 'siege_defense' | 'hideout'
+  aiSiegeAlert?: UrgentDefenseAlert | null
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   engage: []
   sendTroops: []
   retreat: []
+  siegeReliefField: []
+  siegeReliefBreakIn: []
 }>()
 
 const troops = troopsJson as TroopConfig[]
@@ -35,11 +38,15 @@ const faction = computed(() => factions.find(entry => entry.id === props.assessm
 const maxPower = computed(() => Math.max(1, (props.assessment?.playerPower ?? 0) + (props.assessment?.estimatedPower ?? 0)))
 const playerWidth = computed(() => `${Math.min(100, ((props.assessment?.playerPower ?? 0) / maxPower.value) * 100)}%`)
 const enemyWidth = computed(() => `${Math.min(100, ((props.assessment?.estimatedPower ?? 0) / maxPower.value) * 100)}%`)
+// 解围预览只展示估算值，实际选择突入时再由战役状态结算。
+const breakInCost = computed(() => props.aiSiegeAlert
+  ? game.calculateBreakInCost(props.aiSiegeAlert.townId, props.aiSiegeAlert.attackerLordId)
+  : { wounded: 0, killed: 0 })
 const labelClass = computed(() => props.assessment?.outcome === 'favorable'
   ? 'bg-[#3A8C7D] text-white'
   : props.assessment?.outcome === 'even' ? 'bg-[#D9A441] text-[#1F1E1C]' : 'bg-[#C83E37] text-white')
 const headerKicker = computed(() => (
-  props.mode === 'hideout' ? '月夜潜袭' : props.mode === 'siege_attack' ? '攻城军情' : props.mode === 'siege_defense' ? '守城急报' : '斥候急报'
+  props.aiSiegeAlert ? '驰援解围' : props.mode === 'hideout' ? '月夜潜袭' : props.mode === 'siege_attack' ? '攻城军情' : props.mode === 'siege_defense' ? '守城急报' : '斥候急报'
 ))
 const engageLabel = computed(() => (
   props.mode === 'hideout' ? '夜间潜入突袭' : props.mode === 'siege_attack' ? '率军攻城' : props.mode === 'siege_defense' ? '据城迎敌' : '率军迎战'
@@ -62,6 +69,18 @@ function retreat(): void {
   emit('update:modelValue', false)
   emit('retreat')
 }
+
+// 关闭战术选择并交由父级发动城外野战。
+function chooseReliefField(): void {
+  emit('update:modelValue', false)
+  emit('siegeReliefField')
+}
+
+// 关闭战术选择并交由父级应用突入损耗。
+function chooseReliefBreakIn(): void {
+  emit('update:modelValue', false)
+  emit('siegeReliefBreakIn')
+}
 </script>
 
 <template>
@@ -74,6 +93,11 @@ function retreat(): void {
         <button :aria-label="friendly ? '礼貌告辞' : retreatLabel" @click="retreat">×</button>
       </header>
       <div class="scroll-body min-h-0 flex-1 space-y-3 overflow-y-auto">
+        <section v-if="aiSiegeAlert" class="ledger space-y-1 text-xs">
+          <h3 class="font-bold text-[#8d3026]">{{ aiSiegeAlert.townName }}正遭围攻</h3>
+          <p>围城进度 {{ Math.round(aiSiegeAlert.progress * 100) }}% · 守军粮草约 {{ aiSiegeAlert.defenderFoodDays.toFixed(1) }} 天</p>
+          <p>杀入城内预计伤兵 {{ breakInCost.wounded }} 人、阵亡 {{ breakInCost.killed }} 人。</p>
+        </section>
         <p v-if="friendly" class="ledger">{{ enemyName }} 向你举手致意：「愿你一路顺风。{{ faction?.name }} 的商道上，也许我们还会再见。」</p>
         <p v-else-if="mode === 'siege_attack'" class="text-xs font-bold text-[#305748]">攻城前架设器械约需 {{ (12 / (1 + world.siegeBonus)).toFixed(1) }} 小时 · 工程 {{ game.getActiveRoleSkillLevel('engineerId') }}</p>
         <p v-else-if="mode === 'siege_defense'" class="font-bold text-[#8d3026]">弃城将损失一半税粮与部分繁荣度。</p>
@@ -97,10 +121,17 @@ function retreat(): void {
         </section>
       </div>
       <footer class="shrink-0">
-        <button class="flex-1" @click="retreat">{{ friendly ? '礼貌告辞' : retreatLabel }}</button>
-        <!-- 坐镇同样会宣战，明确提示拜访中立领主的后果。 -->
-        <button class="flex-1" :disabled="mode === 'hideout' && !assessment.playerTroops?.length" @click="emit('sendTroops')">{{ mode === 'hideout' ? '坐镇清剿' : '坐镇指挥' }}{{ friendly ? '（宣战）' : '' }}</button>
-        <button class="primary flex-1" @click="engage">{{ friendly ? '强行开战（宣战）' : engageLabel }}</button>
+        <template v-if="aiSiegeAlert">
+          <button class="min-h-11 flex-1" @click="retreat">暂避撤离</button>
+          <button class="min-h-11 flex-1" @click="chooseReliefBreakIn">杀入城内协助守城</button>
+          <button class="primary min-h-11 flex-1" @click="chooseReliefField">城外野战解围</button>
+        </template>
+        <template v-else>
+          <button class="flex-1" @click="retreat">{{ friendly ? '礼貌告辞' : retreatLabel }}</button>
+          <!-- 坐镇同样会宣战，明确提示拜访中立领主的后果。 -->
+          <button class="flex-1" :disabled="mode === 'hideout' && !assessment.playerTroops?.length" @click="emit('sendTroops')">{{ mode === 'hideout' ? '坐镇清剿' : '坐镇指挥' }}{{ friendly ? '（宣战）' : '' }}</button>
+          <button class="primary flex-1" @click="engage">{{ friendly ? '强行开战（宣战）' : engageLabel }}</button>
+        </template>
       </footer>
     </section>
   </div>

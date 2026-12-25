@@ -223,6 +223,24 @@ export class BattleVFX {
     }
   }
 
+  // 投石爆炸复用已有环形冲击波实例，不添加独立特效网格。
+  siegeExplosion(position: THREE.Vector3, radius: number, fire: boolean): void {
+    for (let index = 12; index < this.arcs.length; index++) {
+      const arc = this.arcs[index]!
+      if (arc.life > 0) continue
+      arc.life = arc.duration = fire ? 0.85 : 0.55
+      arc.scale = Math.max(2, radius)
+      arc.x = position.x
+      arc.y = Math.max(0.08, position.y)
+      arc.z = position.z
+      arc.rotationX = -Math.PI / 2
+      arc.rotationY = 0
+      arc.rotationZ = 0
+      arc.color = fire ? 0xff7429 : 0xd3c8ae
+      return
+    }
+  }
+
   // 箭矢具有实体碰撞意义，低画质只减少装饰特效，不丢弃有效射击。
   spawnArrow(owner: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, damage: number): boolean {
     for (const arrow of this.arrows) {

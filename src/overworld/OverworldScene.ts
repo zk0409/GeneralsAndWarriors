@@ -17,6 +17,8 @@ export interface OverlayTown {
   id: string
   // 主城正在举办比武时供铭牌显示。
   hasTournament?: boolean
+  underSiege?: boolean
+  besiegerName?: string
   name: string
   faction: string
   label: string
@@ -76,6 +78,7 @@ export class OverworldScene {
   private readonly sun: THREE.DirectionalLight
   private readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
   private elapsedSeconds = 0
+  private siegeCampWasActive = false
   private readonly snapshot: OverworldOverlaySnapshot = {
     towns: [],
     enemies: [],
@@ -177,6 +180,10 @@ export class OverworldScene {
     this.timeScale = timeScale
     this.camera.update(dt)
     this.chunkManager.updateActiveChunks(this.party.position.x, this.party.position.z)
+    const siegeCampActive = Boolean(this.gameStore.activeSiegeCamp)
+    if (siegeCampActive && !this.party.isWaiting) this.party.setResting(true)
+    else if (!siegeCampActive && this.siegeCampWasActive) this.party.setResting(false)
+    this.siegeCampWasActive = siegeCampActive
     this.elapsedSeconds += dt
     this.chunkManager.updateEnvironment(this.elapsedSeconds)
     this.sky.position.copy(this.camera.camera.position)
@@ -192,6 +199,11 @@ export class OverworldScene {
     this.party.setTimeScale(this.timeScale)
     this.party.update(dt, effectiveScale)
     this.ai.update(dt, effectiveScale)
+    const siegeTownIds = [
+      ...(this.gameStore.activeSiegeCamp ? [this.gameStore.activeSiegeCamp.townId] : []),
+      ...this.worldStore.activeAiSieges.map((siege) => siege.townId),
+    ]
+    this.chunkManager.setSiegeSites(siegeTownIds)
     // 只有主动点选且抵达后才发起夜袭，白天行军经过不强制打断。
     if (effectiveScale && this.targetHideoutId && !this.party.isMoving) {
       const id = this.targetHideoutId
@@ -260,6 +272,12 @@ export class OverworldScene {
       output.name = town.name
       output.faction = this.worldStore.townStates[town.id]?.ownerId ?? town.faction
       output.hasTournament = this.worldStore.townStates[town.id]?.hasTournament ?? false
+      const playerCampSiege = this.gameStore.activeSiegeCamp?.townId === town.id
+      const aiSiege = this.worldStore.activeAiSieges.find((siege) => siege.townId === town.id)
+      output.underSiege = playerCampSiege || Boolean(aiSiege)
+      output.besiegerName = playerCampSiege
+        ? this.gameStore.hero.name
+        : this.worldStore.worldLords.find((lord) => lord.id === aiSiege?.attackerLordId)?.name
       output.label = town.tags?.[0] ?? '据点'
       output.x = this.screenPoint.x
       output.y = this.screenPoint.y

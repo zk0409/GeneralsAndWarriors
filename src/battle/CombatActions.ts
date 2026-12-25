@@ -265,6 +265,8 @@ export class CombatActions extends CombatRuntime {
       this.damage(attacker, target, amount, heavy || overhead, false)
       if (attacker.stagger > 0) break
     }
+    // 攻城士兵挥砍距离城门足够近时可直接破门。
+    if (this.siege.active && attacker.team === this.siege.attackerTeam) this.siege.damageStructures(attacker, 78 * multiplier, range + 1)
   }
 
   protected damage(attacker: CombatUnit, target: CombatUnit, amount: number, heavy: boolean, unblockable: boolean,
@@ -540,7 +542,10 @@ export class CombatActions extends CombatRuntime {
       position.z += arrow.vz * dt
       arrow.life -= dt
       // 门楼未破时截住穿越门板的平射，越过门楣的高抛仍可命中。
-      if (this.gateHp > 0 && position.z * arrow.previousZ <= 0 && Math.abs(position.x) <= 8.2 && position.y < 4.2) {
+      if (this.siege.traceFortification(
+        { x: arrow.previousX, y: arrow.previousY, z: arrow.previousZ },
+        position,
+      )) {
         this.vfx.recycleArrow(arrow)
         continue
       }

@@ -78,6 +78,52 @@ export type KingdomFlagColor = 'vermilion' | 'jade' | 'ink' | 'gold'
 // 文化与王国使用独立 ID，战场阵营仍沿用 player/enemy。
 export type CultureId = 'empire' | 'vlandia' | 'sturgia' | 'khuzait' | 'aserai' | 'battania'
 export type WorldFactionId = `${CultureId}_kingdom` | 'player'
+
+// 大地图围城的器械、营地与 AI 围攻状态均写入 v2.4.0 存档。
+export type SiegeEngineType = 'onager' | 'trebuchet' | 'ballista'
+export type SiegeSlotStatus = 'building' | 'active' | 'reserved' | 'destroyed'
+export interface SiegeEngineSlot {
+  slotIndex: number
+  type: SiegeEngineType | null
+  status: SiegeSlotStatus
+  progress: number
+  hp: number
+}
+export interface ActiveSiegeCamp {
+  townId: string
+  attackerFactionId: WorldFactionId
+  startedDay: number
+  elapsedHours: number
+  ramProgress: number
+  leftTowerProgress: number
+  rightTowerProgress: number
+  attackerEngines: SiegeEngineSlot[]
+  defenderEngines: SiegeEngineSlot[]
+  leftWallHp: number
+  rightWallHp: number
+  leftWallBreached: boolean
+  rightWallBreached: boolean
+  starving: boolean
+  log: string[]
+}
+export interface ActiveAiSiege {
+  id: string
+  townId: string
+  attackerLordId: string
+  factionId: WorldFactionId
+  startDay: number
+  progress: number
+  defenderFoodDays: number
+}
+export interface PendingSiegeOutcome {
+  townId: string
+  townName: string
+  prevFactionId: WorldFactionId
+}
+export interface UrgentDefenseAlert extends ActiveAiSiege {
+  townName: string
+  besiegerName: string
+}
 export interface ClanBanner {
   bgColor: string
   sigilColor: string
@@ -298,7 +344,13 @@ export interface SaveData {
     marketStock?: Record<string, number>
     hasTournament?: boolean
     recruitStock?: Record<string, number>
+    wallLevel?: number
+    loyalty?: number
+    siegeFoodReserve?: number
   }>
+  activeSiegeCamp?: ActiveSiegeCamp | null
+  activeAiSieges?: ActiveAiSiege[]
+  pendingSiegeOutcome?: PendingSiegeOutcome | null
   worldEnemies: import('./overworld').WorldEnemyEntity[]
   // 可选字段使旧版存档可先解析，再由世界商店补全生态。
   worldLords?: import('./overworld').WorldLordEntity[]

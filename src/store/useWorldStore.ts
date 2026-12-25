@@ -6,7 +6,7 @@ import enemyPartiesJson from '../config/enemyParties.json'
 import itemsJson from '../config/items.json'
 import troopsJson from '../config/troops.json'
 import factionsJson from '../config/factions.json'
-import type { CapturedLordEntry, SaveData, TroopStack, WorldFactionId } from '../types/game'
+import type { ActiveAiSiege, CapturedLordEntry, SaveData, TroopStack, UrgentDefenseAlert, WorldFactionId } from '../types/game'
 import { NavGrid } from '../overworld/NavGrid'
 import type {
   EncounterAssessment,
@@ -128,6 +128,7 @@ export const useWorldStore = defineStore('world', () => {
   const playerTownCount = computed(() => Object.values(townStates.value).filter((state) => state.ownerId === 'player').length)
   const worldEnemies = ref<WorldEnemyEntity[]>([])
   const worldLords = ref<WorldLordEntity[]>([])
+  const activeAiSieges = ref<ActiveAiSiege[]>([])
   const capturedLords = ref<CapturedLordEntry[]>([])
   const executedLordIds = ref<string[]>([])
   const playerCaravans = ref<PlayerCaravan[]>([])
@@ -154,6 +155,13 @@ export const useWorldStore = defineStore('world', () => {
   const lastDiplomacyDay = ref(1)
   const retreatImmunityRemaining = ref(0)
   const worldDay = ref(1)
+  const urgentDefenseAlerts = computed<UrgentDefenseAlert[]>(() => activeAiSieges.value.flatMap((siege) => {
+    const town = towns.find((entry) => entry.id === siege.townId)
+    const owner = townStates.value[siege.townId]?.ownerFactionId
+    const lord = worldLords.value.find((entry) => entry.id === siege.attackerLordId)
+    if (!town || !owner || (owner !== 'player' && owner !== playerFactionId.value)) return []
+    return [{ ...siege, townName: town.name, besiegerName: lord?.name ?? '敌方领主' }]
+  }))
 
   // 旧界面仍读取据点聚合库存；只统计已解锁的槽，避免跨要人借用好感。
   function syncRecruitStock(townId: string): void {
@@ -231,6 +239,9 @@ export const useWorldStore = defineStore('world', () => {
         marketStock: initialStock(town),
         hasTournament: hostsTournament(town, currentDay),
         recruitStock: recruitStock(town),
+        wallLevel: town.level ?? 1,
+        loyalty: 60,
+        siegeFoodReserve: 0,
       }
     }
     townStates.value = next
@@ -332,6 +343,18 @@ export const useWorldStore = defineStore('world', () => {
       state.diplomacyStatus = state.ownerId === 'enemy' ? 'war' : 'neutral'
     }
     return true
+  }
+
+  // 为 AI 领主创建可保存的围城记录，并阻止多个领主重复围攻同一据点。
+  function startAiSiege(siege: ActiveAiSiege): boolean {
+    const town = towns.find((entry) => entry.id === siege.townId)
+    if (!town || town.settlementType === 'village' || activeAiSieges.value.some((entry) => entry.townId === siege.townId)) return false
+    activeAiSieges.value.push({ ...siege, progress: Math.max(0, Math.min(1, siege.progress)) })
+    return true
+  }
+
+  function removeAiSiege(siegeId: string): void {
+    activeAiSieges.value = activeAiSieges.value.filter((siege) => siege.id !== siegeId)
   }
 
   // 跨日逐日执行生产、运输派遣与外交，长时间等待不会跳过中间日。
@@ -664,6 +687,9 @@ export const useWorldStore = defineStore('world', () => {
         marketStock: { ...initialStock(town), ...state.marketStock },
         hasTournament: town.settlementType === 'town' && (state.hasTournament ?? hostsTournament(town, currentDay)),
         recruitStock: { ...(state.recruitStock ?? recruitStock(town)) },
+        wallLevel: Math.max(0, Math.floor(state.wallLevel ?? town.level ?? 1)),
+        loyalty: Math.max(0, Math.min(100, state.loyalty ?? 60)),
+        siegeFoodReserve: Math.max(0, state.siegeFoodReserve ?? 0),
       }
     }
     for (const town of towns) {
@@ -683,6 +709,9 @@ export const useWorldStore = defineStore('world', () => {
         marketStock: initialStock(town),
         hasTournament: hostsTournament(town, currentDay),
         recruitStock: recruitStock(town),
+        wallLevel: town.level ?? 1,
+        loyalty: 60,
+        siegeFoodReserve: 0,
       }
     }
     townStates.value = nextTownStates
@@ -709,7 +738,8 @@ export const useWorldStore = defineStore('world', () => {
   // 先创建全部新领主，再覆盖存档已有实体；旧存档自动补齐外交与村民。
   function hydrateSandbox(data: Pick<SaveData, 'worldLords' | 'villagerParties' | 'factionWars' | 'playerFactionId'
     | 'notables' | 'banditHideouts' | 'questCaravans'
-    | 'lastDiplomacyDay' | 'capturedLords' | 'executedLordIds' | 'playerCaravans' | 'caravanReports' | 'customWeapons'>): void {
+    | 'lastDiplomacyDay' | 'capturedLords' | 'executedLordIds' | 'playerCaravans' | 'caravanReports' | 'customWeapons'
+    | 'activeAiSieges'>): void {
     initializeSandbox()
     initializeNotables(data.notables, !data.notables)
     for (const camp of banditHideouts.value) {
@@ -743,6 +773,10 @@ export const useWorldStore = defineStore('world', () => {
       const saved = data.worldLords?.find((entry) => entry.id === lord.id)
       return saved ? { ...lord, ...saved, ...getSafePosition(saved.x, saved.z), troops: cloneTroops(saved.troops) } : lord
     })
+    activeAiSieges.value = (data.activeAiSieges ?? []).filter((siege) => (
+      towns.some((town) => town.id === siege.townId && town.settlementType !== 'village')
+      && worldLords.value.some((lord) => lord.id === siege.attackerLordId)
+    )).map((siege) => ({ ...siege, progress: Math.max(0, Math.min(1, siege.progress)) }))
     freeLostDungeons()
     playerCaravans.value = (data.playerCaravans ?? []).map((caravan) => ({
       ...caravan, ...getSafePosition(caravan.x, caravan.z), cargo: caravan.cargo ? { ...caravan.cargo } : null,
@@ -784,6 +818,7 @@ export const useWorldStore = defineStore('world', () => {
     initializeTownStates(1)
     worldDay.value = 1
     worldEnemies.value = []
+    activeAiSieges.value = []
     initializeSandbox()
     maintainWorldEnemies()
   }
@@ -898,6 +933,8 @@ export const useWorldStore = defineStore('world', () => {
     notables, syncRecruitStock, changeNotableRelation, clanParties, banditHideouts, questCaravans,
     siegeTownId, siegeBonus, raidParty, raidTargetId,
     worldLords,
+    activeAiSieges,
+    urgentDefenseAlerts,
     capturedLords,
     executedLordIds,
     playerCaravans,
@@ -919,6 +956,8 @@ export const useWorldStore = defineStore('world', () => {
     areFactionsAtWar,
     isFactionHostile,
     setFactionWar,
+    startAiSiege,
+    removeAiSiege,
     retreatImmunityRemaining,
     initializeTownStates,
     refreshTownStates,

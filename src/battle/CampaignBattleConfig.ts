@@ -4,6 +4,8 @@ import type { Companion, HeroState, SkillModifiers, TroopStack } from '../types/
 import type { ItemConfig, OriginConfig, WorldEnemyEntity } from '../types/overworld'
 import { createHideoutBattleConfig, createTournamentConfig, weaponStyle, type BattleLaunchConfig } from './CombatConfig'
 import type { BattleSkillModifiers, CompanionBattleProfile, WeaponSlots, WeaponSubType } from './CombatTypes'
+import type { SiegeBattleSetup as CampSiegeBattleSetup } from '../types/battle'
+import type { SiegeBattleSetup as CombatSiegeBattleSetup } from './SiegeTypes'
 export { createHideoutBattleConfig, createTournamentConfig } from './CombatConfig'
 export type { BattleSkillModifiers, BattleSkillUsageStats, CompanionBattleProfile } from './CombatTypes'
 import troopsJson from '../config/troops.json'
@@ -13,6 +15,28 @@ import { useWorldStore } from '../store/useWorldStore'
 type BattleItem = ItemConfig & { weaponSubType?: WeaponSubType; ammo?: number; maxAmmo?: number }
 const items = itemsJson as BattleItem[]
 const origins = originsJson as OriginConfig[]
+
+// 将大地图围城营地状态转换为 3D 战场可读取的攻守器械配置。
+export function toBattleSiegeSetup(campSetup: CampSiegeBattleSetup): CombatSiegeBattleSetup {
+  return {
+    hasRam: campSetup.ramBuilt,
+    leftTower: campSetup.leftTowerBuilt,
+    rightTower: campSetup.rightTowerBuilt,
+    leftWallBreached: campSetup.leftWallBreached,
+    rightWallBreached: campSetup.rightWallBreached,
+    wallLevel: Math.min(3, Math.max(1, campSetup.wallLevel || 1)) as 1 | 2 | 3,
+    attackerRangedEngines: campSetup.attackerEngines
+      .filter((engine) => engine.active)
+      .map((engine) => ({ kind: engine.type, hp: 500, maxHp: 500 })),
+    defenderRangedEngines: campSetup.defenderEngines
+      .filter((engine) => engine.active && engine.type !== 'trebuchet')
+      .map((engine) => ({
+        kind: engine.type === 'onager' ? 'onager' : 'ballista',
+        hp: 520,
+        maxHp: 520,
+      })),
+  }
+}
 
 // 战役记录的是增量；战场伤害、攻速和耐久使用倍率，概率与工程仍使用增量。
 export function battleModifiers(m: SkillModifiers): BattleSkillModifiers & {
@@ -64,6 +88,8 @@ export function buildBattleConfig(
   enemy?: WorldEnemyEntity,
   options?: {
     battleType?: BattleLaunchConfig['battleType']
+    // 攻守城共用战役围城结果，未提供时由战场自动补齐。
+    siegeSetup?: BattleLaunchConfig['siegeSetup']
     tournamentRound?: BattleLaunchConfig['tournamentRound']
     tournamentLoadout?: BattleLaunchConfig['tournamentLoadout']
     enemyStacks?: TroopStack[]
@@ -142,6 +168,7 @@ export function buildBattleConfig(
   const config: BattleLaunchConfig = {
     playerTroops,
     enemyTroops,
+    siegeSetup: options?.siegeSetup,
     companions,
     skillModifiers: options?.skillModifiers ?? game.battleSkillModifiers ?? (game.activeSkillModifiers && battleModifiers(game.activeSkillModifiers)),
     enemyLordId: lord?.id ?? null,

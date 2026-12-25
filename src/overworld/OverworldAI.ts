@@ -173,6 +173,7 @@ export class OverworldAI {
     const lord = this.worldStore.worldLords.find((entry) => entry.id === enemyId)
     if (lord) {
       this.worldStore.encounterLordId = null
+      this.gameStore.resolveSiegeReliefEncounter(lord.id, false)
       this.worldStore.startRetreatImmunity(3)
       const dx = lord.x - playerX
       const dz = lord.z - playerZ
@@ -365,6 +366,18 @@ export class OverworldAI {
     if (this.worldStore.retreatImmunityRemaining > 0) return
     const playerX = this.gameStore.playerMapPos.x
     const playerZ = this.gameStore.playerMapPos.z
+    const siegeCamp = this.gameStore.activeSiegeCamp
+    if (siegeCamp) {
+      const town = this.worldStore.getTownConfig(siegeCamp.townId)
+      const reliefLord = town && this.worldStore.worldLords.find((lord) => (
+        this.worldStore.isFactionHostile(lord.factionId) && Math.hypot(lord.x - town.x, lord.z - town.z) < 5.5
+      ))
+      if (reliefLord) {
+        this.gameStore.markSiegeReliefEncounter(reliefLord.id)
+        this.onEncounter?.(reliefLord.id)
+        return
+      }
+    }
     for (const agent of this.agents.values()) {
       if (agent.entity.defeated) continue
       if (Math.hypot(agent.entity.x - playerX, agent.entity.z - playerZ) < 3.5) {
@@ -480,6 +493,40 @@ export class OverworldAI {
       const homes = settlements.filter((town) => town.settlementType !== 'village'
         && this.worldStore.townStates[town.id]?.ownerFactionId === lord.factionId)
       const nearestHome = homes.sort((a, b) => distance(a) - distance(b))[0]
+      const siege = this.worldStore.activeAiSieges.find((entry) => entry.attackerLordId === lord.id)
+      if (siege) {
+        const target = settlements.find((town) => town.id === siege.townId)
+        if (!target) {
+          this.worldStore.removeAiSiege(siege.id)
+          lord.action = 'patrol'
+          lord.targetId = undefined
+          continue
+        }
+        lord.action = 'besiege'
+        lord.targetId = target.id
+        if (distance(target) > 5.5) {
+          this.moveEntity(lord, target.x, target.z, dt)
+          continue
+        }
+        siege.progress = Math.min(1, siege.progress + dt / 192)
+        siege.defenderFoodDays = Math.max(0, siege.defenderFoodDays - dt / 480)
+        if (siege.progress < 1) continue
+        const defenders = partyPower(this.worldStore.getTownDefenseTroops(target.id))
+        if (power > defenders * 0.85 || siege.defenderFoodDays <= 0) {
+          const townState = this.worldStore.townStates[target.id]
+          this.worldStore.setTownOwnership(target.id, this.worldStore.isFactionHostile(lord.factionId) ? 'enemy' : 'neutral')
+          if (townState) townState.ownerFactionId = lord.factionId
+          for (const stack of lord.troops) stack.count = Math.max(0, stack.count - Math.ceil(stack.count * 0.18))
+        } else {
+          for (const stack of lord.troops) stack.count = Math.max(0, stack.count - Math.ceil(stack.count * 0.24))
+        }
+        this.worldStore.removeAiSiege(siege.id)
+        lord.action = 'patrol'
+        lord.targetId = undefined
+        lord.actionProgress = 0
+        this.routes.delete(lord.id)
+        continue
+      }
       // 低于编制 55% 时必须返回己方城镇或城堡，抵达后按模板补员。
       if (strength < template.partyCapacity * 0.55 || lord.action === 'recruit' || lord.action === 'resting') {
         if (!nearestHome) continue
@@ -521,6 +568,28 @@ export class OverworldAI {
         && !enemyTemplates.find((template) => template.id === entry.templateId)?.boss
         && partyPower(entry.troops) < power && distance(entry) < 42)
         .sort((a, b) => distance(a) - distance(b))[0]
+      const siegeTargets = settlements.filter((town) => town.settlementType !== 'village'
+        && this.worldStore.areFactionsAtWar(lord.factionId, this.worldStore.townStates[town.id]?.ownerFactionId ?? 'player')
+        && !this.worldStore.activeAiSieges.some((entry) => entry.townId === town.id))
+        .sort((a, b) => distance(a) - distance(b))
+      if (strength >= 35 && siegeTargets[0] && Math.random() < 0.002) {
+        const target = siegeTargets[0]
+        const foodDays = Math.max(4, Math.min(7, (this.worldStore.townStates[target.id]?.garrison.length ?? 0) + 4))
+        if (this.worldStore.startAiSiege({
+          id: `ai_siege_${lord.id}_${target.id}`,
+          townId: target.id,
+          attackerLordId: lord.id,
+          factionId: lord.factionId,
+          startDay: day,
+          progress: 0,
+          defenderFoodDays: foodDays,
+        })) {
+          lord.action = 'besiege'
+          lord.targetId = target.id
+          this.moveEntity(lord, target.x, target.z, dt)
+          continue
+        }
+      }
       if (enemy && (distance(enemy) < 45 || !village || !template.traits.includes('raider'))) {
         lord.action = 'attack_lord'
         lord.targetId = enemy.id

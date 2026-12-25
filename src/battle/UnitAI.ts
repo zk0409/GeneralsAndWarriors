@@ -24,7 +24,7 @@ export interface AIUnit {
   isGeneral: boolean
   team: 'ally' | 'enemy'
   squadType: SquadType
-  position: { x: number; z: number }
+  position: { x: number; y: number; z: number }
   velocity: { x: number; z: number }
   hp: number
   morale: number
@@ -47,6 +47,8 @@ export interface AIUnit {
   routed: boolean
   withdrawn: boolean
   aiState: AIState
+  // 攻守城系统提供的当前推进点，普通野战不需要此字段。
+  siegeWaypoint?: { x: number; z: number } | null
 }
 
 // 单例查询缓冲供所有单位轮流索敌，避免每次行为更新创建数组。
@@ -299,13 +301,14 @@ export class UnitAI {
       targetIndex = -1
       // 先检查贴身战圈，再扩展至弓弩射程；缓存只复用 0.35 秒。
       for (let phase = 0; phase < 2; phase++) {
-        const radius = phase === 0 ? 18 : Math.max(45, unit.attackRange)
+        const radius = phase === 0 ? 18 : Math.max(45, unit.attackRange * (unit.position.y >= 3.4 ? 1.2 : 1))
         const candidateCount = grid.queryRadius(unit.position.x, unit.position.z, radius, candidateBuffer)
         let targetScore = Number.POSITIVE_INFINITY
         for (let candidate = 0; candidate < candidateCount; candidate++) {
           const index = candidateBuffer[candidate]!
           const other = units[index]!
           if (other.hp <= 0 || other.withdrawn || other.combatSide === unit.combatSide) continue
+          if (Math.abs(other.position.y - unit.position.y) > 2.5 && unit.weapon !== 'bow') continue
           const dx = other.position.x - unit.position.x
           const dz = other.position.z - unit.position.z
           let score = dx * dx + dz * dz
@@ -323,7 +326,8 @@ export class UnitAI {
         let nearestDistance = Number.POSITIVE_INFINITY
         for (let index = 0; index < units.length; index++) {
           const other = units[index]!
-          if (other.hp <= 0 || other.withdrawn || other.combatSide === unit.combatSide) continue
+          if (other.hp <= 0 || other.withdrawn || other.combatSide === unit.combatSide
+            || Math.abs(other.position.y - unit.position.y) > 2.5 && unit.weapon !== 'bow') continue
           const distance = (other.position.x - unit.position.x) ** 2 + (other.position.z - unit.position.z) ** 2
           if (distance < nearestDistance) { nearestDistance = distance; targetIndex = index }
         }
@@ -344,6 +348,7 @@ export class UnitAI {
     const dz = target.position.z - unit.position.z
     const distance = Math.hypot(dx, dz)
     const bow = unit.weapon === 'bow'
+    const attackRange = unit.attackRange * (unit.position.y >= 3.4 ? 1.2 : 1)
     const firing = bow && unit.ammo > 0 && group?.fireOrder !== 'HOLD_FIRE'
     const inRanks = unit.command === 'HOLD' || unit.command === 'FOLLOW' && units[0]!.hp > 0
     const wedge = formation === 'SKEIN' && unit.groupId === 3 && !inRanks
@@ -360,21 +365,21 @@ export class UnitAI {
       const error = Math.hypot(walkX, walkZ)
       if (error < 0.18) speed = 0
       else speed = Math.min(speed * 1.12, error * 4)
-      this.shouldShoot = firing && error < 0.85 && distance <= unit.attackRange && !localEnemy
+      this.shouldShoot = firing && error < 0.85 && distance <= attackRange && !localEnemy
       if (!localEnemy && !this.shouldShoot) facing = unit.slotFacing
     } else if (unit.groupId === 4 && firing) {
       // 骑射沿目标切线奔驰，径向误差把轨道拉回中距离，骑手独立转身射击。
-      const radius = Math.min(19, unit.attackRange * 0.63)
+      const radius = Math.min(19, attackRange * 0.63)
       const correction = Math.max(-2, Math.min(2, (distance - radius) / 4))
       walkX = dx * correction + dz
       walkZ = dz * correction - dx
       unit.aiState = 'FLANK'
-      this.shouldShoot = distance <= unit.attackRange && distance > 2
+      this.shouldShoot = distance <= attackRange && distance > 2
     } else if (firing) {
       // 步弓兵保持射距，近身时使用副武器自卫；停火不消耗箭袋。
       if (distance < 9 && !localEnemy) { walkX = -dx; walkZ = -dz }
-      else if (distance <= unit.attackRange * 0.82) speed = 0
-      this.shouldShoot = distance <= unit.attackRange && !localEnemy
+      else if (distance <= attackRange * 0.82) speed = 0
+      this.shouldShoot = distance <= attackRange && !localEnemy
     } else if (bow && group?.fireOrder === 'HOLD_FIRE') {
       // 冲锋中停火也退回本组队列，不主动追逐敌军。
       walkX = unit.slotX - unit.position.x
@@ -387,6 +392,14 @@ export class UnitAI {
       unit.aiState = 'FLANK'
     } else if (distance < reach * 0.78 && (!unit.mounted || unit.couchedCooldown > 0)) {
       speed = 0
+    }
+    if (unit.siegeWaypoint && !localEnemy) {
+      // 城门、云梯或缺口优先于城墙另一侧的直线敌人。
+      walkX = unit.siegeWaypoint.x - unit.position.x
+      walkZ = unit.siegeWaypoint.z - unit.position.z
+      speed = Math.min(unit.moveSpeedBase, Math.hypot(walkX, walkZ) * 2)
+      this.shouldShoot = firing && distance <= attackRange
+      if (!this.shouldShoot) facing = Math.atan2(walkX, walkZ)
     }
     if (formation === 'SHIELD_WALL') speed *= 0.78
     const length = Math.hypot(walkX, walkZ)
