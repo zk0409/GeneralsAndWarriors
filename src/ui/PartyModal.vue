@@ -5,14 +5,13 @@ import { useWorldStore } from '../store/useWorldStore'
 import troopsJson from '../config/troops.json'
 import { assetRegistry, createFallbackPortraitUrl } from '../engine/AssetRegistry'
 import { useGameStore } from '../store/useGameStore'
-import type { HeroState, TroopStack } from '../types/game'
+import type { AttributeId, HeroState, SkillId, TroopStack } from '../types/game'
 import type { ItemConfig } from '../types/overworld'
 
 import type { TroopConfig } from '../types/battle'
 
 // 同为骑兵的骑射手按专有标记单列，贵族身份独立显示。
 const groups = { infantry: '步兵', archer: '远程', cavalry: '骑兵' }
-type StatKey = 'might' | 'leadership' | 'vitality'
 type EquipmentSlot = keyof HeroState['equipment']
 
 defineProps<{
@@ -26,7 +25,27 @@ const emit = defineEmits<{
 const game = useGameStore()
 const world = useWorldStore()
 const troops = new Map((troopsJson as TroopConfig[]).map(t => [t.id,t]))
-const activeTab = ref<'hero' | 'party' | 'prisoners'>('hero')
+const activeTab = ref<'hero' | 'skills' | 'party' | 'prisoners'>('hero')
+// 外派成员可查阅配装，归队后才可与本队背包交换实物。
+const memberId = ref('hero')
+const companion = computed(() => game.companions.find(c => c.id === memberId.value))
+const equipment = computed(() => companion.value?.equipment ?? game.hero.equipment)
+const away = computed(() => !!companion.value && !game.partyCompanions.includes(companion.value))
+watch(companion, member => { if (!member) memberId.value = 'hero' })
+const selectedSkill = ref<SkillId>('oneHanded')
+const skill = computed(() => game.skillDefinitions.find(s => s.id === selectedSkill.value)!)
+const skillState = computed(() => game.skills[selectedSkill.value])
+const learning = computed(() => game.getSkillLearning(selectedSkill.value))
+// 属性、技能、专长均由配置驱动，红点随选择及行为升级即时消失或出现。
+const skillGroups = computed(() => game.attributeDefinitions.map(attr => ({
+  id: attr.id as AttributeId, name: attr.name,
+  rows: game.skillDefinitions.filter(s => s.attribute === attr.id).map(s => {
+    const state = game.skills[s.id]
+    return { ...s, state, rate: game.getSkillLearning(s.id).learningRate,
+      ready: s.perks.some(p => state.level >= p.level && !state.selectedPerks[p.level]) }
+  }),
+})))
+const hasPerks = computed(() => skillGroups.value.some(group => group.rows.some(row => row.ready)))
 // 领主独立于普通俘虏容量，每名领主管理自己的目标地牢。
 const dungeons = computed(() => towns.filter(t => t.settlementType !== 'village' && world.townStates[t.id]?.ownerId === 'player'))
 const dungeonTargets = ref<Record<string, string>>({})
@@ -39,13 +58,14 @@ const slotDefinitions: Array<{ key: EquipmentSlot; label: string }> = [
   { key: 'mainWeaponId', label: '1 · 主手' },
   { key: 'offhandShieldId', label: '2 · 盾牌' },
   { key: 'polearmWeaponId', label: '3 · 长杆' },
-  { key: 'rangedWeaponId', label: '4 · 弓弩' },
+  { key: 'rangedWeaponId', label: '4 · 弓弩 / 投掷' },
   { key: 'armorId', label: '护甲' },
   { key: 'horseId', label: '战马' },
 ]
 
 const equipmentItems = computed(() => game.inventory
-  .map((entry) => ({ entry, config: game.getItem(entry.itemId) }))
+  // 主角装备仍计在库存内，给同伴换装时预留主角占用的最后一件。
+  .map((entry) => ({ entry: { ...entry, quantity: entry.quantity - Number(!!companion.value && Object.values(game.hero.equipment).includes(entry.itemId)) }, config: game.getItem(entry.itemId) }))
   .filter((item): item is { entry: { itemId: string; quantity: number }; config: ItemConfig } => {
     const config = item.config
     if (!config) return false
@@ -102,21 +122,18 @@ function itemBonus(item: ItemConfig | undefined): string {
 }
 
 function equippedSlot(itemId: string): EquipmentSlot | null {
-  const entry = slotDefinitions.find((slot) => game.hero.equipment[slot.key] === itemId)
+  const entry = slotDefinitions.find((slot) => equipment.value[slot.key] === itemId)
   return entry?.key ?? null
 }
 
 function equip(itemId: string): void {
-  notify(game.equipItem(itemId) ? '装备已穿戴' : '当前无法穿戴这件装备')
+  const success = companion.value ? game.equipCompanionItem(companion.value.id, itemId) : game.equipItem(itemId)
+  notify(success ? '装备已穿戴' : '当前无法穿戴这件装备')
 }
 
 function unequip(slot: EquipmentSlot): void {
-  notify(game.unequipSlot(slot) ? '装备已卸下' : '该装备槽为空')
-}
-
-function allocate(stat: StatKey, label: string): void {
-  const benefit = stat === 'might' ? '武力加伤' : stat === 'leadership' ? '统御 +5 带兵上限、+1%伤兵存活' : '体魄 +10 气血'
-  notify(game.allocateStat(stat) ? `${label}提升：${benefit}` : '自由属性点不足')
+  const success = companion.value ? game.unequipCompanionSlot(companion.value.id, slot) : game.unequipSlot(slot)
+  notify(success ? '装备已卸下' : '该装备槽为空')
 }
 
 function xpRequired(config: TroopConfig): number {
@@ -150,17 +167,72 @@ watch(() => game.hero.originId, (originId) => {
     <section class="scroll-panel max-w-5xl" role="dialog" aria-modal="true" aria-label="部队管理">
       <header class="shrink-0">
         <h2>部队管理</h2>
-        <nav class="flex gap-1 text-xs">
-          <button class="px-3" :aria-pressed="activeTab === 'hero'" @click="activeTab = 'hero'; execution = ''">将领与四槽装备</button>
-          <button class="px-3" :aria-pressed="activeTab === 'party'" @click="activeTab = 'party'; execution = ''">兵团编组与晋升</button>
-          <button class="px-3" :aria-pressed="activeTab === 'prisoners'" @click="activeTab = 'prisoners'">俘虏（战俘 / 敌将）</button>
+        <nav class="grid min-w-0 flex-1 grid-cols-4 gap-1 text-xs">
+          <button :aria-pressed="activeTab === 'hero'" @click="activeTab = 'hero'; execution = ''">将领与换装</button>
+          <button :aria-pressed="activeTab === 'skills'" @click="activeTab = 'skills'; execution = ''">18 技能与专长 <span v-if="hasPerks" class="text-[#ff8a71]" aria-label="有可选专长">●</span></button>
+          <button :aria-pressed="activeTab === 'party'" @click="activeTab = 'party'; execution = ''">兵团编组与晋升</button>
+          <button :aria-pressed="activeTab === 'prisoners'" @click="activeTab = 'prisoners'">俘虏管理</button>
         </nav>
         <span>{{ game.gold }} 第纳尔</span>
         <button aria-label="关闭部队管理" @click="close">×</button>
       </header>
-      <div :key="activeTab" class="scroll-body min-h-0 flex-1 overflow-y-auto">
+      <!-- 选中技能后仅重置右侧详情的滚动位置，保持左侧所选属性可见。 -->
+      <template v-if="activeTab === 'skills'">
+        <div class="flex shrink-0 items-center justify-between gap-2 border-b border-[#96703e55] px-3 py-1 text-xs">
+          <b>{{ game.hero.name }} · 属性点 {{ game.attributePoints }}　专精点 {{ game.focusPoints }}</b>
+          <span>● 可选专长 · 每档二选一，选定后不可更改</span>
+        </div>
+        <div class="grid min-h-0 flex-1 grid-cols-[39%_minmax(0,1fr)] grid-rows-1 text-xs tabular-nums">
+          <div class="scroll-body min-h-0 flex-1 space-y-2 overflow-y-auto border-r border-[#96703e66]">
+            <section v-for="group in skillGroups" :key="group.id" class="space-y-1">
+              <div class="flex items-center justify-between border-l-4 border-[#8d3026] bg-[#96703e22] pl-2">
+                <b class="text-sm">{{ group.name }} {{ game.attributes[group.id] }}/10</b>
+                <button class="px-2" :disabled="!game.attributePoints || game.attributes[group.id] >= 10" @click="game.allocateAttribute(group.id)">＋属性</button>
+              </div>
+              <div v-for="row in group.rows" :key="row.id" class="flex gap-1">
+                <button class="flex min-w-0 flex-1 items-center justify-between gap-1 px-2" :aria-pressed="selectedSkill === row.id" @click="selectedSkill = row.id">
+                  <b>{{ row.name }} {{ row.state.level }}<span v-if="row.ready" class="ml-1 text-[#ff806f]" aria-label="有可选专长">●</span></b>
+                  <span class="flex gap-0.5" :aria-label="`专精 ${row.state.focus}/5`"><i v-for="n in 5" :key="n" class="h-3 w-1.5 border border-[#e5c17b]" :class="{ 'bg-[#efbd62]': row.state.focus >= n }" /></span>
+                  <span>×{{ row.rate.toFixed(2) }}</span>
+                </button>
+                <button class="px-2" :disabled="!game.focusPoints || row.state.focus >= 5" @click="selectedSkill = row.id; game.allocateFocus(row.id)">＋专精</button>
+              </div>
+            </section>
+          </div>
+          <div :key="skill.id" class="scroll-body min-h-0 flex-1 space-y-2 overflow-y-auto">
+            <div class="ledger">
+              <div class="flex items-center justify-between gap-2"><b class="text-base">{{ skill.name }} {{ skillState.level }}</b>
+                <span>经验 {{ Math.floor(skillState.xp) }}/{{ learning.xpToNext }}</span>
+                <span>倍率 ×{{ learning.learningRate.toFixed(2) }} · 上限 {{ learning.learningLimit }}</span>
+              </div>
+              <div class="mt-1 h-1.5 bg-[#96703e44]"><div class="h-full bg-[#305748]" :style="{width: `${100 * skillState.xp / learning.xpToNext}%`}" /></div>
+              <p v-if="!learning.learningRate" class="mt-1 text-[#8d3026]">{{ skillState.level >= 300 ? '已达最高等级' : '已达学习上限，提升属性或专精后可继续学习。' }}</p>
+            </div>
+            <div v-for="tier in skill.perks" :key="tier.level" class="grid grid-cols-[3.25rem_1fr_1fr] items-stretch gap-1.5">
+              <span class="self-center text-center font-bold" :class="skillState.level >= tier.level ? 'text-[#305748]' : 'text-[#795e36]'">{{ tier.level }} 级<br />{{ skillState.selectedPerks[tier.level] ? '已选' : skillState.level >= tier.level ? '可选' : '未解锁' }}</span>
+              <button v-for="(option,i) in tier.options" :key="option.id" class="perk px-1 py-1.5" :aria-pressed="skillState.selectedPerks[tier.level] === option.id"
+                :disabled="skillState.level < tier.level || !!skillState.selectedPerks[tier.level]" @click="game.selectPerk(skill.id,tier.level,option.id)">
+                <b>{{ skillState.selectedPerks[tier.level] === option.id ? '✓' : i ? 'B' : 'A' }} · {{ option.name }}</b>
+                <span class="block">{{ option.description }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </template>
+      <div v-else :key="activeTab" class="scroll-body min-h-0 flex-1 overflow-y-auto">
       <div v-if="activeTab === 'hero'" class="grid items-start gap-3 sm:grid-cols-[30%_1fr]">
         <section class="ledger text-center">
+          <select v-model="memberId" class="mb-2 w-full text-xs" aria-label="选择换装成员">
+            <option value="hero">主角 · {{ game.hero.name }}</option>
+            <option v-for="c in game.companions" :key="c.id" :value="c.id">{{ c.name }} · {{ c.nickname }}</option>
+          </select>
+          <div v-if="companion" class="space-y-2 text-xs">
+            <h3 class="text-base font-bold">{{ companion.name }} · {{ companion.nickname }}</h3>
+            <p>{{ companion.personality }} · {{ away ? '外派中，归队后可换装' : game.woundedCompanionIds.includes(companion.id) ? '负伤休养' : '在队副将' }}</p>
+            <p class="text-left">{{ companion.biography }}</p>
+            <div class="grid grid-cols-2 gap-1"><span v-for="s in game.skillDefinitions" :key="s.id">{{ s.name }} {{ companion.skills[s.id] }}</span></div>
+          </div>
+          <template v-else>
           <!-- 立绘与家族战旗同列并排，保留装备与属性的可视空间。 -->
           <div class="flex items-center justify-center gap-3">
             <img class="h-[min(24dvh,150px)] w-1/2 object-contain" :src="portraitUrl" :alt="`${game.hero.name}立绘`" />
@@ -174,33 +246,23 @@ watch(() => game.hero.originId, (originId) => {
           <div class="my-2 h-1.5 bg-[#9C7639]/20"><div class="h-full bg-[#305748]" :style="{ width: `${heroXpProgress}%` }" /></div>
           <p class="text-xs">气血 {{ game.hero.hp }}/{{ game.hero.maxHp }} · 战力 {{ Math.floor(game.playerPowerScore) }}</p>
           <p class="mt-1 text-xs">部队 {{ game.totalPartySize }}/{{ game.partyCapacity }}</p>
+          <p class="mt-1 text-xs">武力 {{ game.hero.stats.might }} · 统御 {{ game.hero.stats.leadership }} · 体魄 {{ game.hero.stats.vitality }}</p>
+          </template>
         </section>
         <div class="space-y-4">
-          <section class="border border-[#9C7639]/35 bg-white/35 p-3">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="font-bold tracking-[.1em]">自由属性点</h3>
-              <span class="text-sm text-[#C83E37]">剩余 {{ game.hero.statPoints }} 点</span>
-            </div>
-            <div class="mt-3 grid gap-2 sm:grid-cols-3">
-              <button class="stat-button" :disabled="game.hero.statPoints <= 0" @click="allocate('might', '武力')">+ 武力 {{ game.hero.stats.might }}<small>加伤</small></button>
-              <button class="stat-button" :disabled="game.hero.statPoints <= 0" @click="allocate('leadership', '统御')">+ 统御 {{ game.hero.stats.leadership }}<small>+5 带兵 / +1%伤兵存活</small></button>
-              <button class="stat-button" :disabled="game.hero.statPoints <= 0" @click="allocate('vitality', '体魄')">+ 体魄 {{ game.hero.stats.vitality }}<small>+10 气血</small></button>
-            </div>
-          </section>
-
           <section class="border border-[#9C7639]/35 bg-white/35 p-3">
             <h3 class="font-bold tracking-[.1em]">装备槽</h3>
             <div class="mt-3 grid gap-2 sm:grid-cols-3">
               <article v-for="slot in slotDefinitions" :key="slot.key" class="min-w-0 break-all border border-[#9C7639]/25 bg-[#FFF7E8]/50 p-2">
                 <p class="text-xs text-[#76613C]">{{ slot.label }}</p>
-                <p class="mt-1 font-bold">{{ itemById(game.hero.equipment[slot.key])?.name ?? '空置' }}</p>
-                <p class="mt-1 text-xs text-[#76613C]">{{ itemBonus(itemById(game.hero.equipment[slot.key])) }}</p>
-                <button v-if="game.hero.equipment[slot.key]" class="mt-2 min-h-12 border border-[#9C7639] px-3 text-xs" @click="unequip(slot.key)">卸下</button>
+                <p class="mt-1 font-bold">{{ itemById(equipment[slot.key])?.name ?? '空置' }}</p>
+                <p class="mt-1 text-xs text-[#76613C]">{{ itemBonus(itemById(equipment[slot.key])) }}</p>
+                <button v-if="equipment[slot.key] && !away" class="mt-2 min-h-12 border border-[#9C7639] px-3 text-xs" @click="unequip(slot.key)">卸下</button>
               </article>
             </div>
           </section>
 
-          <section class="border border-[#9C7639]/35 bg-white/35 p-3">
+          <section v-if="!away" class="border border-[#9C7639]/35 bg-white/35 p-3">
             <h3 class="font-bold tracking-[.1em]">背包装备</h3>
             <div class="mt-3 grid gap-2 sm:grid-cols-2">
               <article v-for="item in equipmentItems" :key="item.entry.itemId" class="flex items-center justify-between gap-3 border border-[#9C7639]/25 bg-[#FFF7E8]/50 p-3">
@@ -277,6 +339,7 @@ watch(() => game.hero.originId, (originId) => {
 </template>
 
 <style scoped>
-.stat-button { padding: .4rem; font-weight: 700; }
-.stat-button small { display: block; font-size: .68rem; font-weight: 400; }
+/* 锁定后保留已选专长的朱印，未解锁选项仍可阅读。 */
+.perk:disabled { opacity: .75; }
+.perk[aria-pressed=true] { opacity: 1; filter: none; }
 </style>

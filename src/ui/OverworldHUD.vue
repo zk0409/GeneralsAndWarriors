@@ -14,6 +14,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   openParty: []
+  openClan: []
 }>()
 
 const game = useGameStore()
@@ -30,6 +31,9 @@ const moving = ref(false)
 const labelArea = ref<HTMLElement | null>(null)
 const palette = new Map<string, string>(world.factions.map(f => [f.id, f.primaryColor]))
 const townIndex = new Map(towns.map(t => [t.id, t]))
+const stance = { aggressive: '攻', defensive: '守', balanced: '衡' }
+const night = computed(() => game.timeOfDay >= 20 || game.timeOfDay < 5)
+const waitingCamp = ref('')
 let snapshotTimer = 0
 
 const currentObjective = computed(() => {
@@ -46,12 +50,36 @@ const currentObjective = computed(() => {
 const foodDays = computed(() => game.dailyFoodCost > 0 ? game.food / game.dailyFoodCost : Number.POSITIVE_INFINITY)
 const timePeriod = computed(() => {
   const hour = game.timeOfDay
+  if (hour < 5) return '月夜'
   if (hour < 8) return '清晨'
   if (hour < 17) return '正午'
   if (hour < 20) return '黄昏'
   return '月夜'
 })
 const activeBounty = computed(() => game.quests.activeBounty)
+// 动态目标跟随商队或伏兵，静态目标直接指向实际交付地。进度取库存、路程或距离。
+const trackedQuests = computed(() => game.activeQuests.slice(0, 3).map(q => {
+  const origin = townIndex.get(q.townId)!, town = townIndex.get(q.targetTownId)!
+  const camp = game.banditHideouts.find(c => c.id === q.targetId && c.discovered && !c.respawnDay)
+  const caravan = game.questCaravans.find(c => c.id === q.targetId)
+  const enemy = world.worldEnemies.find(e => e.questId === q.id && !e.defeated)
+  const target = camp ?? enemy ?? caravan ?? town
+  const distance = Math.hypot(target.x - game.playerMapPos.x, target.z - game.playerMapPos.z)
+  const length = Math.max(1, Math.hypot(target.x - origin.x, target.z - origin.z))
+  let progress = 1 - distance / length
+  let hint = `前往${town.name} · 大厅交差`
+  if (camp) hint = distance < 4.2 ? night.value ? '夜间潜入突袭' : '埋伏至 20 时' : '前往匪巢 · 夜间突袭'
+  else if (caravan) {
+    progress = 1 - Math.hypot(caravan.x - town.x, caravan.z - town.z) / Math.max(1, Math.hypot(town.x - origin.x, town.z - origin.z))
+    hint = enemy ? `拦截伏兵 · 护卫 ${caravan.guards}` : `护送至${town.name} · 护卫 ${caravan.guards}`
+  } else if (enemy) hint = '前往村口 · 驱逐强盗'
+  else if (q.itemId) {
+    const count = game.getItem(q.itemId)?.category === 'food' ? game.food : game.inventory.find(item => item.itemId === q.itemId)?.quantity ?? 0
+    progress = count / q.required
+    hint = `${count}/${q.required} · ${town.name}${progress >= 1 ? '交差' : '交付'}`
+  }
+  return { ...q, target, hint, progress: Math.min(100, Math.max(0, progress * 100)) }
+}))
 // 日结利润和最近两日的遇袭情报复用世界快照，不向场景添加绘制对象。
 const caravanProfit = computed(() => game.playerCaravans.reduce((sum, c) => sum + c.lastDailyProfit, 0))
 const latestReport = computed(() => game.caravanReports.find(text =>
@@ -71,7 +99,8 @@ const hasPromotableTroop = computed(() => {
     })
   })
 })
-const showPartyHint = computed(() => game.hero.statPoints > 0 || hasPromotableTroop.value)
+const showPartyHint = computed(() => game.attributePoints > 0 || game.focusPoints > 0 || hasPromotableTroop.value
+  || game.skillDefinitions.some(s => s.perks.some(p => game.skills[s.id].level >= p.level && !game.skills[s.id].selectedPerks[p.level])))
 
 // 据点颜色始终取当前领主；建国后玩家领地换用王旗。
 function townColor(id: string): string {
@@ -85,17 +114,28 @@ const labels = computed(() => {
   const data = snapshot.value
   const area = labelArea.value?.getBoundingClientRect()
   if (!data || !area) return []
-  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager' | 'caravan'; text: string; flag: string; hostile: boolean; left: number; top: number }> = []
-  for (const kind of ['town','caravan','lord','enemy','villager'] as const) {
-    const entries = { town: data.towns, caravan: data.caravans, lord: data.lords, villager: data.villagers, enemy: data.enemies }[kind]
+  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager' | 'caravan' | 'hideout' | 'escort'; text: string; flag: string; hostile: boolean; left: number; top: number }> = []
+  // 任务实体优先排位，防止匪巢或护送商队被同处城门的普通铭牌挤掉。
+  const entriesByKind = {
+    hideout: data.enemies.filter(e => e.tierLabel === '夜袭'),
+    escort: data.caravans.filter(c => game.questCaravans.some(q => q.id === c.id)),
+    town: data.towns, lord: data.lords, caravan: data.caravans.filter(c => !game.questCaravans.some(q => q.id === c.id)),
+    enemy: data.enemies.filter(e => e.tierLabel !== '夜袭'), villager: data.villagers,
+  }
+  for (const kind of Object.keys(entriesByKind) as (keyof typeof entriesByKind)[]) {
+    const entries = entriesByKind[kind]
     for (const entry of entries) {
-      if (!entry.visible || (kind === 'lord' && 'troopCount' in entry && !entry.troopCount)) continue
+      if (!entry.visible || entry.x < 0 || entry.x > window.innerWidth || (kind === 'lord' && 'troopCount' in entry && !entry.troopCount)) continue
+      const group = kind === 'lord' ? game.clanParties.find(g => g.id === entry.id) : undefined
       const state = world.townStates[entry.id]
       const town = townIndex.get(entry.id)
       const icon = town?.settlementType === 'village' ? '⌂' : town?.settlementType === 'castle' ? '♜' : '♛'
       const raided = state?.raidedUntilDay > game.day
       const hostile = state?.ownerId === 'enemy' || kind === 'enemy' || ('hostile' in entry && !!entry.hostile)
       const text = kind === 'town' ? `${icon} ${entry.name}${raided ? ' · 遭劫' : ''}`
+        : kind === 'hideout' ? `🔥 ${entry.name}`
+        : kind === 'escort' ? `护送 · ${entry.name}`
+        : group ? `⚑ ${stance[group.stance]} · ${entry.name}`
         : kind === 'caravan' ? `◆ ${'troopCount' in entry ? entry.troopCount : 0} 护卫 · ${entry.name}`
         : kind === 'villager' ? `商队 · ${entry.name}` : `${entry.name} · ${'troopCount' in entry ? entry.troopCount : 0}人`
       const flag = kind === 'town' ? townColor(entry.id) : 'bannerColor' in entry && entry.bannerColor ? entry.bannerColor : hostile ? '#cc4736' : '#e4c58a'
@@ -103,11 +143,11 @@ const labels = computed(() => {
       for (const shift of [0, -46, 46, -92, 92]) {
         const top = entry.y - 49 + shift
         if (top < area.top || top + 44 > area.bottom) continue
-        if (left < area.left + 166 && top < area.top + (objectivesCollapsed.value ? 50 : 126)) continue
+        if (left < area.left + 214 && top < area.top + (objectivesCollapsed.value ? 50 : area.height - 54)) continue
         if (left + 132 > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
         if (left + 132 > area.right - 174 && top + 44 > area.bottom - 100) continue
-        if (left < area.left + 132 && top + 44 > area.bottom - 58) continue
-        if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + 132 > area.left + 132 && top + 44 > area.bottom - 54) continue
+        if (left < area.left + 228 && top + 44 > area.bottom - 58) continue
+        if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + 132 > area.left + 228 && top + 44 > area.bottom - 54) continue
         if (placed.some(other => Math.abs(left - other.left) < 134 && Math.abs(top - other.top) < 46)) continue
         placed.push({ id: entry.id, kind, text, flag, hostile, left, top })
         break
@@ -117,11 +157,20 @@ const labels = computed(() => {
   return placed
 })
 
-function moveToTown(townId: string): void {
-  const town = townIndex.get(townId)
-  if (!town) return
+// 统一取消旧路线与等待。白天到达后再次点击可主动埋伏，期间世界继续推进。
+function travel(id: string): void {
+  const camp = game.banditHideouts.find(c => c.id === id && c.discovered && !c.respawnDay)
+  const town = townIndex.get(id)
+  const target = camp ?? town ?? game.questCaravans.find(c => c.id === id) ?? world.worldEnemies.find(e => e.id === id && !e.defeated)
+  if (!target) return
+  waitingCamp.value = ''
   props.scene.setWaiting(false)
-  props.scene.party.moveTo(town.x, town.z, town.id)
+  if (!props.scene.timeScale) props.scene.togglePause()
+  props.scene.camera.centerOn(target.x, target.z)
+  if (camp && !night.value && Math.hypot(camp.x - game.playerMapPos.x, camp.z - game.playerMapPos.z) < 4.2) {
+    waitingCamp.value = id
+    props.scene.setWaiting(true)
+  } else props.scene.party.moveTo(target.x, target.z, camp?.id ?? town?.id)
 }
 
 function drawMinimap(): void {
@@ -204,6 +253,42 @@ function drawMinimap(): void {
     context.fillRect(point.x - 3, point.y - 3, 6, 6)
     context.strokeRect(point.x - 3, point.y - 3, 6, 6)
   }
+  // 火色三角、家族旗与青色菱形对应匪巢、独立部队、护送商队。
+  for (const camp of game.banditHideouts) {
+    if (!camp.discovered || camp.respawnDay) continue
+    const { x, y } = toPoint(camp.x, camp.z)
+    context.fillStyle = '#d44d18'
+    context.strokeStyle = '#59230e'
+    context.beginPath()
+    context.moveTo(x, y - 5)
+    context.lineTo(x - 4, y + 3)
+    context.lineTo(x + 4, y + 3)
+    context.closePath()
+    context.fill()
+    context.stroke()
+  }
+  for (const group of game.clanParties) {
+    const { x, y } = toPoint(group.x, group.z)
+    context.fillStyle = game.hero.banner.bgColor
+    context.strokeStyle = '#38210e'
+    context.fillRect(x, y - 7, 10, 8)
+    context.strokeRect(x, y - 7, 10, 8)
+    context.fillStyle = game.hero.banner.sigilColor
+    context.font = 'bold 8px serif'
+    context.fillText(stance[group.stance], x + 1, y)
+    context.fillRect(x, y, 1, 5)
+  }
+  for (const caravan of game.questCaravans) {
+    const { x, y } = toPoint(caravan.x, caravan.z)
+    context.save()
+    context.translate(x,y)
+    context.rotate(Math.PI / 4)
+    context.fillStyle = '#25dccc'
+    context.strokeStyle = '#104b47'
+    context.fillRect(-3,-3,6,6)
+    context.strokeRect(-3,-3,6,6)
+    context.restore()
+  }
   const player = toPoint(data.player.x, data.player.z)
   context.fillStyle = '#D9A441'
   context.strokeStyle = '#1F1E1C'
@@ -241,6 +326,11 @@ function refreshSnapshot(): void {
   timeScale.value = props.scene.timeScale
   moving.value = props.scene.party.isMoving
   waiting.value = props.scene.isWaiting
+  // 遇敌或手动改变行军目标后取消埋伏，防止旧目标误触新遭遇。
+  if (waitingCamp.value) {
+    if (!waiting.value || props.scene.modalOpen) waitingCamp.value = ''
+    else if (night.value) travel(waitingCamp.value)
+  }
   if (!mapCollapsed.value) drawMinimap()
   snapshotTimer = window.setTimeout(refreshSnapshot, 90)
 }
@@ -258,17 +348,22 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
       </div>
       <div class="mr-1 text-center leading-5">
         <p>第 {{ game.day }} 日 · {{ timePeriod }} {{ Math.floor(game.timeOfDay) }} 时</p>
-        <b class="text-[#f4ca7d]">{{ !timeScale ? '时间暂停' : waiting ? '等待中' : moving ? '行军中' : '静止暂停' }}</b>
+        <b class="text-[#f4ca7d]">{{ !timeScale ? '时间暂停' : waitingCamp ? '埋伏至 20 时' : waiting ? '等待中' : moving ? '行军中' : '静止暂停' }}</b>
       </div>
       <button class="px-2" :aria-pressed="waiting" @click="scene.setWaiting(!scene.isWaiting); if (scene.isWaiting && !scene.timeScale) scene.togglePause()">{{ waiting ? '停止等待' : '原地等待' }}</button>
       <button :aria-pressed="!timeScale" @click="scene.togglePause()">{{ timeScale ? '暂停' : '继续' }}</button>
       <button v-for="rate in [1,2] as const" :key="rate" :aria-pressed="timeScale === rate" @click="scene.setMoveSpeedScale(rate)">{{ rate }}×</button>
     </header>
-    <section class="missions gilt-bar pointer-events-auto absolute w-40">
-      <button class="flex w-full items-center justify-between px-2" :aria-expanded="!objectivesCollapsed" @click="objectivesCollapsed = !objectivesCollapsed">
-        <span class="truncate text-[#ffdc96]">{{ currentObjective.title }}</span><span>{{ objectivesCollapsed ? '＋' : '−' }}</span>
+    <section class="missions gilt-bar pointer-events-auto absolute flex w-52 flex-col">
+      <button class="flex w-full shrink-0 items-center justify-between px-2" :aria-expanded="!objectivesCollapsed" @click="objectivesCollapsed = !objectivesCollapsed">
+        <span class="truncate text-[#ffdc96]">任务 {{ trackedQuests.length }}/3 · {{ currentObjective.title }}</span><span>{{ objectivesCollapsed ? '＋' : '−' }}</span>
       </button>
-      <div v-if="!objectivesCollapsed" class="p-2 leading-5">
+      <div v-if="!objectivesCollapsed" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1 leading-5">
+        <button v-for="q in trackedQuests" :key="q.id" class="block w-full px-1.5 py-1 text-left leading-4" @click="travel(q.target.id)">
+          <span class="flex justify-between gap-1"><b class="min-w-0">{{ q.name }}</b><span class="shrink-0" :class="q.expiresDay - game.day <= 1 ? 'text-red-300' : 'text-[#ffd28a]'">余 {{ q.expiresDay - game.day }} 日</span></span>
+          <span class="my-1 block h-1 bg-white/20"><i class="block h-full bg-[#77ccab]" :style="{width: `${q.progress}%`}" /></span>
+          <span class="block text-[#ffdc96]">⌖ {{ q.hint }}</span>
+        </button>
         <p>{{ currentObjective.progress }}</p>
         <p v-if="activeBounty">悬赏 · {{ activeBounty.type === 'hunt' ? '清剿' : '运粮' }} {{ activeBounty.current }}/{{ activeBounty.required }}</p>
       </div>
@@ -279,14 +374,16 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
     </aside>
     <div ref="labelArea" class="label-area absolute" aria-hidden="true" />
     <template v-for="label in labels" :key="label.id">
-      <button v-if="label.kind === 'town' || label.kind === 'lord'" class="pointer-events-auto absolute w-[132px] truncate px-1 text-[11px]" :class="{ primary: label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top}px` }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : moveToTown(label.id)">
-        <i class="mr-1 inline-block size-2.5 rounded-full border border-[#f6deab]" :style="{ backgroundColor: label.flag }" />{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
+      <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="pointer-events-auto absolute h-11 w-[132px] px-1 text-[11px] leading-4" :class="{ primary: label.hostile || label.kind === 'hideout' }" :style="{ left: `${label.left}px`, top: `${label.top}px` }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
+        <i v-if="label.kind !== 'hideout'" class="mr-1 inline-block size-2.5 rounded-full border border-[#f6deab]" :style="{ backgroundColor: label.flag }" />{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
         <b v-if="label.kind === 'town' && world.townStates[label.id]?.hasTournament" class="block text-[#ffd56c]">🏆 比武</b>
+        <b v-if="label.kind === 'hideout'" class="block text-[#ffd56c]">{{ night ? '夜袭' : '入夜突袭 · 20 时' }}</b>
       </button>
       <span v-else-if="label.kind === 'caravan'" class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px] text-[#ffda7b]" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.text }}</span>
       <span v-else class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px]" :class="{ 'text-[#ff9f8a]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span>
     </template>
-    <aside v-if="game.playerCaravans.length || latestReport" class="gilt-bar absolute bottom-[var(--b)] left-[calc(var(--l)+132px)] right-[calc(var(--r)+174px)] px-2 py-1 text-center text-[11px]" role="status">
+    <button class="clan-entry pointer-events-auto absolute min-h-12 px-2 font-bold" @click="emit('openClan')">家族 · T{{ game.clanTier }}</button>
+    <aside v-if="game.playerCaravans.length || latestReport" class="gilt-bar absolute bottom-[var(--b)] left-[calc(var(--l)+228px)] right-[calc(var(--r)+174px)] px-2 py-1 text-center text-[11px]" role="status">
       <p class="text-[#ffda7b]">家族商队 {{ game.playerCaravans.length }} 支 · 昨日汇入 +{{ caravanProfit }} 第纳尔</p>
       <p v-if="latestReport" class="truncate text-[#ffac8f]">{{ latestReport }}</p>
     </aside>
@@ -303,7 +400,9 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
 /* 844×390 时舆图占右上 144×134，右下操作区仅高 94。 */
 .world-hud { --l: max(10px,var(--safe-area-left)); --r: max(10px,var(--safe-area-right)); --t: max(8px,var(--safe-area-top)); --b: max(12px,var(--safe-area-bottom)); }
 header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 52px; }
-.missions { top: calc(var(--t) + 60px); left: var(--l); }
+.missions { top: calc(var(--t) + 60px); left: var(--l); max-height: calc(100% - var(--t) - var(--b) - 118px); }
+/* 左下依次为暂停、朝政、家族，商队简报从安全区后第 228 像素开始。 */
+.clan-entry { left: calc(max(12px,var(--safe-area-left)) + 128px); bottom: var(--b); width: 90px; height: 48px; --face: linear-gradient(#416b59,#193d35); color: #ffdf9e; }
 .world-map { right: var(--r); top: var(--t); }
 .map-tools { right: var(--r); bottom: var(--b); width: 168px; }
 .label-area { inset: calc(var(--t) + 60px + var(--debug-space,0px)) var(--r) var(--b) var(--l); }

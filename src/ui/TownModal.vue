@@ -8,7 +8,7 @@ import workshops from '../config/workshops.json'
 import smithing from '../config/smithingParts.json'
 import type { ForgeParams, SmithingTemplate } from '../types/game'
 import { audioSynth } from '../engine/AudioSynth'
-import type { BountyTemplate, ItemConfig, TownConfig } from '../types/overworld'
+import type { ActiveQuest, BountyTemplate, ItemConfig, QuestOffer, TownConfig } from '../types/overworld'
 import { useGameStore } from '../store/useGameStore'
 import { useSaveStore } from '../store/useSaveStore'
 import { useWorldStore } from '../store/useWorldStore'
@@ -48,21 +48,23 @@ const recovery = computed(() => Math.max(0, (townState.value?.raidedUntilDay ?? 
 const faction = computed(() => world.factions.find(entry => entry.id === townState.value?.ownerFactionId))
 const ownerName = computed(() => isPlayerOwned.value ? game.kingdom?.name ?? game.hero.clanName : faction.value?.name)
 const lordName = computed(() => isPlayerOwned.value
-  ? game.kingdom?.generals.find(g => g.appointment === 'governor' && g.townId === props.townId)?.name ?? game.hero.name
+  ? game.companions.find(c => c.governorTownId === props.townId)?.name ?? game.kingdom?.generals.find(g => g.appointment === 'governor' && g.townId === props.townId)?.name ?? game.hero.name
   : faction.value?.lords.find(lord => lord.initialSettlementId === props.townId)?.name ?? faction.value?.lords.find(lord => lord.isKing)?.name)
 const visitingLords = computed(() => world.worldLords.filter(lord => lord.factionId === townState.value?.ownerFactionId && town.value
   && Math.hypot(lord.x - town.value.x, lord.z - town.value.z) < 7.5))
 const caravan = computed(() => world.villagerParties.find(party => party.villageId === props.townId))
 const product = computed(() => items.find(item => item.id === town.value?.production?.itemId))
 const tabs = computed(() => {
-  if (kind.value === 'village') return isHostile.value || recovery.value ? ['村庄概况'] : ['村庄概况','招募文化新兵','购买乡村特产']
+  if (kind.value === 'village') return isHostile.value || recovery.value ? ['村庄概况'] : ['村庄概况','要人与募兵','购买乡村特产','领主大厅']
   if (isHostile.value) return ['围城']
   if (kind.value === 'castle') return ['城堡驻军与贵族募兵','领主大厅','城内等待']
-  return ['募兵','集市','酒馆','竞技场','铁匠铺','产业','领主大厅','城内等待','管理']
+  return ['要人与募兵','集市','酒馆','竞技场','铁匠铺','产业','领主大厅','城内等待','管理']
 })
 // 战后优先返回竞技场，重新进城则回到设施首页。
 watch([() => props.modelValue, () => props.townId], () => {
-  activeTab.value = props.modelValue && props.arenaNotice && tabs.value.includes('竞技场') ? '竞技场' : tabs.value[0]!
+  const delivery = game.activeQuests.find(q => q.targetTownId === props.townId && ['lord_errand','deliver_goods'].includes(q.type))
+  const destination = delivery?.type === 'lord_errand' ? '领主大厅' : delivery ? '要人与募兵' : ''
+  activeTab.value = props.modelValue && props.arenaNotice && tabs.value.includes('竞技场') ? '竞技场' : tabs.value.includes(destination) ? destination : tabs.value[0]!
   feedback.value = ''
 }, { immediate: true })
 // 劫掠或外交变化时只切走失效页签，保留结算提示。
@@ -102,16 +104,52 @@ watch([activeTab, () => props.modelValue, () => townState.value?.hasTournament],
   if (props.modelValue && activeTab.value === '竞技场' && props.townId && townState.value?.hasTournament
     && game.tournamentState?.status !== 'active') game.startTournament(props.townId)
 })
-const recruits = computed(() => troops.filter(t => townState.value?.availableRecruits.includes(t.id)
-  && (kind.value !== 'village' || (!t.isNoble && t.tier === 1)))
-  .map(t => ({ ...t, price: Math.ceil(t.recruitCost * (1 - (t.squadType === 'infantry' ? game.culturePassives.recruitCostDiscount ?? 0 : 0))) }))
+// 保留要人及槽位编号；同一兵种在不同人处有独立库存和好感门槛。
+const troopIndex = computed(() => new Map(troops.map(t => [t.id, { ...t,
+  price: Math.ceil(t.recruitCost * (1 - (t.squadType === 'infantry' ? game.culturePassives.recruitCostDiscount ?? 0 : 0))) }])))
+const recruits = computed(() => [...troopIndex.value.values()].filter(t => townState.value?.availableRecruits.includes(t.id))
   .sort((a,b) => Number(b.isNoble) - Number(a.isNoble)))
+const notables = computed(() => (game.notables[props.townId ?? ''] ?? []).map(person => ({ ...person,
+  slots: person.slots.map(slot => ({ ...slot, troop: troopIndex.value.get(slot.troopId)!, locked: person.relation < slot.requiredRelation })),
+  quest: commissions.value.find(q => q.giverId === person.id),
+})))
+// 发布地与交付地可不同，密信和税款在目标据点的大厅办理，无需追逐原领主。
+const commissions = computed(() => {
+  if (!props.modelValue || !props.townId) return []
+  const local: (QuestOffer | ActiveQuest)[] = [
+    ...game.activeQuests.filter(q => q.townId === props.townId || q.targetTownId === props.townId),
+    ...game.availableQuests.filter(q => q.townId === props.townId),
+  ]
+  return local.map(q => {
+    const active = 'expiresDay' in q, errand = q.type === 'lord_errand'
+    const reward = q.rewardGold + (errand && game.skills.roguery.level >= 40 ? 120 : 0)
+    const relation = Math.ceil(q.rewardRelation * (1 + game.activeSkillModifiers.relationBonus)) + (errand && game.skills.charm.level >= 40 ? 5 : 0)
+    const stock = q.itemId ? game.getItem(q.itemId)?.category === 'food' ? game.food : inventoryCount(q.itemId) : 0
+    const canDeliver = q.targetTownId === props.townId && (errand || q.type === 'deliver_goods' && stock >= q.required)
+    const target = world.getTownConfig(q.targetTownId)?.name
+    const action = !active ? game.activeQuests.length >= 3 ? '委托已满' : '接取委托' : canDeliver ? '交差领奖'
+      : q.itemId ? `持有 ${stock}/${q.required}` : errand ? `前往${target}` : '完成后自动交差'
+    return { ...q, active, action, disabled: active ? !canDeliver : game.activeQuests.length >= 3,
+      issuer: world.worldLords.find(l => l.id === q.giverId)?.name ?? world.factions.flatMap(f => f.lords).find(l => l.id === q.giverId)?.name,
+      details: `${active ? `剩 ${q.expiresDay - game.day}` : `限 ${q.durationDays}`} 日 · ${reward} 第纳尔 · 声望 +${q.rewardRenown} · 好感 +${relation}`,
+      target: errand || q.type === 'escort_caravan' ? ` → ${target}` : '' }
+  })
+})
+const lordQuests = computed(() => commissions.value.filter(q => q.type === 'lord_errand'))
+const guests = computed(() => game.tavernCompanions.filter(c => c.townId === props.townId).map(c => ({ ...c,
+  core: [...game.skillDefinitions].sort((a,b) => c.skills[b.id] - c.skills[a.id]).slice(0,3).map(s => `${s.name} ${c.skills[s.id]}`).join(' · '),
+})))
+function handleQuest(id: string, active: boolean): void {
+  const gold = game.gold
+  if (active) notify(game.completeQuest(id) ? `交差成功 · +${game.gold - gold} 第纳尔` : '尚未满足交付条件')
+  else notify(game.acceptQuest(id) ? '已接取，可在大地图左侧追踪目标' : '委托已失效或已接满三项')
+}
 // 村庄只售特产，主城集市同时支持常规货物和军需装备。
 const marketTab = ref<'货物' | '装备'>('货物')
 const goods = computed(() => {
   const townId = props.townId
   if (!townId || !townState.value || !['集市','购买乡村特产'].includes(activeTab.value)) return []
-  const discount = (game.culturePassives.tradePenaltyReduction ?? 0) * .3
+  const discount = Math.min(.15, (game.culturePassives.tradePenaltyReduction ?? 0) * .3 + game.activeSkillModifiers.tradeDiscount)
   return items.filter(item => {
     if (!town.value?.shopItemIds?.includes(item.id)) return false
     if (kind.value === 'village') return item.id === product.value?.id || item.id === 'food_ration'
@@ -154,9 +192,9 @@ function notify(message: string): void {
   }, 2200)
 }
 
-function recruit(troopId: string, cost: number): void {
+function recruit(troopId: string, cost: number, notableId?: string, slot?: number): void {
   audioSynth.playButton()
-  const success = game.recruitTroop(troopId, cost, props.townId ?? undefined)
+  const success = game.recruitTroop(troopId, cost, props.townId ?? undefined, notableId, slot)
   if (success) audioSynth.playCoin()
   notify(success ? '募兵成功，队伍已壮大' : '第纳尔不足或队伍已满')
 }
@@ -167,6 +205,8 @@ function inventoryCount(itemId: string): number {
 
 // 切换武器类型时按槽位重置为已解锁部件，保留尺寸与铭文。
 const smithTab = ref('精炼')
+// 和商店扣费采用相同的向上取整规则，避免体力折扣生效后按钮仍被禁用。
+const staminaCost = (cost: number) => Math.ceil(cost * (1 - game.activeSkillModifiers.smithingStaminaReduction))
 const templates: Record<SmithingTemplate, string> = { one_handed: '单手剑', two_handed: '双手刃斧', polearm: '长杆骑枪' }
 const partSlots = [
   { key: 'bladeId', slot: 'blade', name: '刃' }, { key: 'guardId', slot: 'guard', name: '护手' },
@@ -351,7 +391,36 @@ function raid(): void {
           <p>繁荣度 {{ townState.prosperity }} · {{ recovery ? `遭劫后还需 ${recovery} 日恢复` : '生产正常' }}</p>
           <p v-if="isHostile && !recovery" class="text-[#8c3025] sm:col-span-2">劫掠将清空当地兵源与库存，村庄需两日恢复。</p>
         </article>
-        <template v-else-if="['募兵','城堡驻军与贵族募兵','招募文化新兵'].includes(activeTab)">
+        <!-- 要人的四个兵源分别扣库存，任务完成后高阶槽即时开放。 -->
+        <template v-else-if="activeTab === '要人与募兵'">
+          <article v-for="person in notables" :key="person.id" class="ledger space-y-1.5 text-xs">
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-bold">{{ person.name }}</h3>{{ person.occupation }}
+              <span class="rounded-sm bg-[#305748] px-2 py-0.5 text-[#fff4d4]">好感 {{ person.relation }}</span>
+              <span v-if="!person.quest" class="ml-auto text-[#73562e]">{{ game.questCooldowns[person.id] > game.day ? `第 ${game.questCooldowns[person.id]} 日可再访` : '暂无委托' }}</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button v-for="(slot,i) in person.slots" :key="i" class="recruit-slot px-1 py-1" :class="{ locked: slot.locked }"
+                :disabled="slot.locked || !slot.stock || game.totalPartySize >= game.partyCapacity || game.gold < slot.troop.price"
+                @click="recruit(slot.troopId,slot.troop.recruitCost,person.id,i)">
+                <b class="block">{{ slot.troop.name }}{{ slot.troop.isNoble ? ' · 贵族' : '' }}</b>
+                <span v-if="slot.locked">🔒 好感 ≥ {{ slot.requiredRelation }} 解锁</span>
+                <template v-else>
+                  <span class="block">{{ slot.troop.tier }} 阶 · {{ slot.troop.isHorseArcher ? '骑射' : groups[slot.troop.squadType] }} · 日饷 {{ slot.troop.dailyWage }}</span>
+                  <span class="text-[#f9d694]">{{ slot.stock ? `招募 ${slot.troop.price} 第纳尔 · 余 ${slot.stock}` : '兵源已尽' }}</span>
+                </template>
+              </button>
+            </div>
+            <div v-if="person.quest" class="flex items-center gap-2 border-t border-[#96703e55] pt-1">
+              <div class="min-w-0 flex-1">
+                <b class="text-[#8d3026]">{{ person.quest.active ? '进行中 · ' : '' }}{{ person.quest.name }}{{ person.quest.target }}</b>　{{ person.quest.description }}
+                <p>{{ person.quest.details }}</p>
+              </div>
+              <button class="primary shrink-0 px-2" :disabled="person.quest.disabled" @click="handleQuest(person.quest.id,person.quest.active)">{{ person.quest.action }}</button>
+            </div>
+          </article>
+        </template>
+        <template v-else-if="activeTab === '城堡驻军与贵族募兵'">
           <p v-if="kind === 'castle'" class="text-xs">城堡驻军 · {{ isPlayerOwned ? townState.garrison.reduce((n,s) => n+s.count,0) : hostileDefenderCount }} 人　贵族兵源优先列出</p>
           <div class="grid gap-2 sm:grid-cols-2">
             <article v-for="troop in recruits" :key="troop.id" class="ledger flex items-center justify-between gap-2">
@@ -402,9 +471,9 @@ function raid(): void {
             <article v-for="recipe in smithing.recipes" :key="recipe.id" class="ledger flex items-center justify-between gap-1">
               <div>
                 <b>{{ recipe.inputs.map(i => `${game.getItem(i.itemId)?.name} ×${i.quantity}`).join(' + ') }}</b>
-                <p>→ {{ game.getItem(recipe.output.itemId)?.name }} ×{{ recipe.output.quantity }} · 体力 {{ recipe.stamina }}</p>
+                <p>→ {{ game.getItem(recipe.output.itemId)?.name }} ×{{ recipe.output.quantity }} · 体力 {{ staminaCost(recipe.stamina) }}</p>
               </div>
-              <button class="px-2" :disabled="game.smithingStamina < recipe.stamina || recipe.inputs.some(i => inventoryCount(i.itemId) < i.quantity)"
+              <button class="px-2" :disabled="game.smithingStamina < staminaCost(recipe.stamina) || recipe.inputs.some(i => inventoryCount(i.itemId) < i.quantity)"
                 @click="notify(game.refineMaterial(recipe.id) ? `精炼完成 · ${game.getItem(recipe.output.itemId)?.name}` : '材料或体力不足')">精炼</button>
             </article>
           </div>
@@ -412,9 +481,9 @@ function raid(): void {
             <article v-for="weapon in weapons" :key="weapon.id" class="ledger flex items-center justify-between gap-2">
               <div class="min-w-0 break-all">
                 <b>{{ weapon.name }} · {{ weapon.available ? `可熔 ${weapon.available}` : '请先卸下' }}</b>
-                <p>木炭 ×1 · 体力 15 → {{ (weapon.atk ?? 0) >= 40 ? '优质钢' : (weapon.atk ?? 0) >= 26 ? '精钢' : (weapon.atk ?? 0) >= 18 ? '生铁' : '粗铁' }} ×1</p>
+                <p>木炭 ×1 · 体力 {{ staminaCost(15) }} → {{ (weapon.atk ?? 0) >= 40 ? '优质钢' : (weapon.atk ?? 0) >= 26 ? '精钢' : (weapon.atk ?? 0) >= 18 ? '生铁' : '粗铁' }} ×1</p>
               </div>
-              <button class="shrink-0 px-2" :disabled="!weapon.available || game.smithingStamina < 15 || !inventoryCount('charcoal')" @click="workForge(weapon.id)">熔炼</button>
+              <button class="shrink-0 px-2" :disabled="!weapon.available || game.smithingStamina < staminaCost(15) || !inventoryCount('charcoal')" @click="workForge(weapon.id)">熔炼</button>
             </article>
             <p v-if="!weapons.length">背包中没有可熔炼的武器。</p>
           </div>
@@ -434,9 +503,9 @@ function raid(): void {
             </div>
             <div v-if="preview" class="flex flex-wrap items-center gap-2">
               <input v-model="forge.customName" maxlength="24" placeholder="为武器命名（可选）" aria-label="自定义武器名称" class="w-40" />
-              <b>攻击 +{{ preview.atk }} · 体力 {{ preview.stamina }}</b>
+              <b>攻击 +{{ preview.atk }} · 体力 {{ staminaCost(preview.stamina) }}</b>
               <span v-for="i in preview.inputs" :key="i.itemId" :class="{ 'text-[#a12119]': inventoryCount(i.itemId) < i.quantity }">{{ game.getItem(i.itemId)?.name }} ×{{ i.quantity }}</span>
-              <button class="primary ml-auto px-3" :disabled="game.smithingStamina < preview.stamina || preview.inputs.some(i => inventoryCount(i.itemId) < i.quantity)" @click="workForge()">开炉锻造</button>
+              <button class="primary ml-auto px-3" :disabled="game.smithingStamina < staminaCost(preview.stamina) || preview.inputs.some(i => inventoryCount(i.itemId) < i.quantity)" @click="workForge()">开炉锻造</button>
             </div>
           </div>
           <!-- 订单只接收本家族打造、类型与攻击达标的闲置兵器。 -->
@@ -467,7 +536,7 @@ function raid(): void {
           </div>
           <template v-if="businessTab === '工坊'">
             <div class="ledger flex flex-wrap gap-2 text-xs">
-              <b>本城地块 {{ localWorkshops.length }}/2 · 每 50 声望增加一座上限，最多四座</b>
+              <b>本城地块 {{ localWorkshops.length }}/2 · 家族每升一级增加一座工坊名额</b>
               <span v-for="village in suppliers" :key="village.id">{{ village.name }} · {{ game.getItem(village.production!.itemId)?.name }} · {{ world.townStates[village.id]?.raidedUntilDay > game.day ? '遭劫' : world.townStates[village.id]?.ownerFactionId !== townState.ownerFactionId ? '断供' : '正常供货' }}</span>
             </div>
             <article v-for="lot in localWorkshops" :key="lot.id" class="ledger flex flex-wrap items-center gap-2 text-xs">
@@ -495,7 +564,7 @@ function raid(): void {
               <label>领队 <input v-model="leader" class="w-36" placeholder="自动指派" maxlength="18" /></label>
               <label>护卫 <select v-model="guards"><option v-for="n in [15,20,25,30]" :key="n" :value="n">{{ n }} 人</option></select></label>
               <button class="primary flex-1 px-2" :disabled="game.gold < caravanCost || game.playerCaravans.length >= game.maxCaravans" @click="dispatchCaravan">组建自动商队 · {{ caravanCost }} 第纳尔</button>
-              <p class="w-full">每 75 声望增加一支名额，最多三支。每日净利润自动汇入家族金库。</p>
+              <p class="w-full">家族每升两级增加一支名额，最多四支。每日净利润自动汇入家族金库。</p>
             </div>
             <article v-for="team in game.playerCaravans" :key="team.id" class="ledger text-xs">
               <b>{{ team.name }} · {{ world.getTownConfig(team.originId)?.name }} → {{ world.getTownConfig(team.destinationId)?.name }} · 护卫 {{ team.guards }} 人</b>
@@ -505,6 +574,19 @@ function raid(): void {
           </template>
         </template>
         <template v-else-if="activeTab === '酒馆'">
+          <!-- 客人按商店的五日轮换表驻留，招募后立即从本地名单消失。 -->
+          <h3 class="font-bold">酒馆流浪同伴 · {{ game.companions.length }}/{{ game.maxCompanions }} <small>每五日轮换驻地</small></h3>
+          <article v-for="c in guests" :key="c.id" class="ledger flex items-center gap-3 text-xs">
+            <div class="min-w-0 flex-1 leading-5">
+              <b class="text-sm text-[#8d3026]">{{ c.name }}「{{ c.nickname }}」</b> · {{ c.personality }}　{{ c.core }}
+              <p>{{ c.biography }}</p>
+            </div>
+            <button class="primary shrink-0 px-3" :disabled="game.gold < c.hireCost || game.companions.length >= game.maxCompanions || game.totalPartySize >= game.partyCapacity"
+              @click="notify(game.hireCompanion(c.id,town.id) ? `${c.name} 已入队，可在家族面板任命军职` : '请核对同伴名额和雇佣费')">
+              {{ game.companions.length >= game.maxCompanions ? '同伴已满' : game.totalPartySize >= game.partyCapacity ? '队伍已满' : '招募入队' }}<br />{{ c.hireCost }} 第纳尔
+            </button>
+          </article>
+          <p v-if="!guests.length" class="ledger text-xs">目前没有流浪同伴驻留。</p>
           <!-- 经纪人不收购领主，敌将单独在军帐处置。 -->
           <article class="ledger flex items-center justify-between gap-2">
             <div><b>赎金经纪人</b><p class="text-xs">随队战俘 {{ game.prisonerCount }} 人 · 总报价 {{ ransomQuote }} 第纳尔</p></div>
@@ -550,7 +632,7 @@ function raid(): void {
               </article>
               <article v-else-if="game.tournamentState?.status === 'active'" class="ledger space-y-2">
                 <p>正在参加{{ world.getTownConfig(game.tournamentState.townId)?.name }}的比武，请回该城继续。弃赛会失去押金与累计彩金。</p>
-                <button class="px-3" @click="game.resolveTournamentRound(false); activeTab = '募兵'">放弃该届比武</button>
+                <button class="px-3" @click="game.resolveTournamentRound(false); activeTab = '要人与募兵'">放弃该届比武</button>
               </article>
               <p v-else class="ledger">本城暂无比武大会，可在舆图上寻找标有奖杯的城镇。</p>
               <p>日常演武 · 训练四小时，获得 25 经验和 12 第纳尔。</p>
@@ -565,6 +647,13 @@ function raid(): void {
         </template>
         <template v-else-if="activeTab === '领主大厅'">
           <h3 class="font-bold">城主 · {{ lordName }}　<span class="text-xs">{{ ownerName }} · 繁荣度 {{ townState.prosperity }}</span></h3>
+          <article v-for="q in lordQuests" :key="q.id" class="ledger flex items-center gap-2 text-xs">
+            <div class="min-w-0 flex-1 leading-5">
+              <b class="text-sm text-[#8d3026]">{{ q.issuer }} · {{ q.name }}{{ q.target }}</b>　好感 {{ game.lordRelations[q.giverId] ?? 0 }}
+              <p>{{ q.description }}　{{ q.details }}</p>
+            </div>
+            <button class="primary shrink-0 px-3" :disabled="q.disabled" @click="handleQuest(q.id,q.active)">{{ q.action }}</button>
+          </article>
           <article v-for="lord in visitingLords" :key="lord.id" class="ledger flex items-center justify-between gap-2">
             <div><b>{{ lord.name }} · {{ lord.clanName }}</b><p class="text-xs">{{ lord.action === 'resting' ? '战后重整' : '城中驻留' }} · 随军 {{ lord.troops.reduce((n,s) => n+s.count,0) }} 人</p></div>
             <button class="px-3" :disabled="lord.action === 'resting' || !lord.troops.some(s => s.count > 0)" @click="close(); emit('visitLord',lord.id)">拜访领主</button>
@@ -605,3 +694,8 @@ function raid(): void {
     </section>
   </div>
 </template>
+
+<style scoped>
+/* 封锁兵源仍保留可读的招募条件。 */
+.recruit-slot.locked { opacity: 1; filter: none; background: #e2d1af; color: #684629; text-shadow: none; box-shadow: inset 0 0 6px #67450c26; }
+</style>

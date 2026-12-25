@@ -92,6 +92,69 @@ export interface VillagerParty {
   cargo: { itemId: string; quantity: number }
 }
 
+// 家族分队直接持有拨出的兵栈，驻地、目标和行军坐标随战役保存。
+export interface ClanParty {
+  id: string
+  name: string
+  leaderId: string
+  stance: 'aggressive' | 'defensive' | 'balanced'
+  troops: TroopStack[]
+  x: number
+  z: number
+  action: 'patrol' | 'defend' | 'hunt_bandits' | 'attack_lord'
+  targetId?: string
+}
+export interface Notable {
+  id: string
+  townId: string
+  name: string
+  occupation: string
+  influence: number
+  relation: number
+  slots: Array<{ troopId: string; requiredRelation: number; stock: number }>
+}
+export type QuestType = 'hideout' | 'escort_caravan' | 'deliver_goods' | 'village_bandits' | 'lord_errand'
+export interface QuestOffer {
+  id: string
+  type: QuestType
+  name: string
+  description: string
+  giverId: string
+  townId: string
+  targetTownId: string
+  itemId?: string
+  required: number
+  durationDays: number
+  rewardGold: number
+  rewardRenown: number
+  rewardRelation: number
+}
+export interface ActiveQuest extends QuestOffer {
+  expiresDay: number
+  targetId?: string
+}
+export interface QuestCaravan {
+  id: string
+  questId: string
+  name: string
+  destinationId: string
+  x: number
+  z: number
+  guards: number
+  ambushed: boolean
+  attackProgress: number
+}
+export interface BanditHideout {
+  id: string
+  name: string
+  townId: string
+  x: number
+  z: number
+  troops: TroopStack[]
+  discovered: boolean
+  respawnDay: number
+}
+
 // 商队携带真实货物，装货价和路线一起存档，避免读档重买或重复分红。
 export interface PlayerCaravan {
   id: string
@@ -247,6 +310,7 @@ export interface ItemConfig {
   name: string
   category: 'weapon' | 'armor' | 'horse' | 'food' | 'trade' | 'loot'
   weaponType?: 'dao' | 'spear' | 'bow'
+  weaponSkill?: import('./game').WeaponSkill
   // 盾牌在旧铁匠铺仍属护甲，装备时进入独立副手槽。
   isShield?: boolean
   basePrice: number
@@ -317,6 +381,9 @@ export interface WorldEnemyEntity {
   z: number
   troops: TroopStack[]
   spawnZoneId?: string
+  // 委托追兵与村匪不参与普通地图刷怪，也不能被路过的领主抢先清理。
+  questId?: string
+  spotted?: boolean
   defeated?: boolean
   // 普通敌军按击败日跨日补刷，首领始终保留 defeated。
   defeatedDay?: number

@@ -2,18 +2,22 @@ import { audioSynth } from '../engine/AudioSynth'
 import type { BattleKillFeedItem, BattleResultSummary } from '../types/battle'
 import type { TroopStack } from '../types/game'
 import { calculateWoundedRatio, troopById } from './CombatConfig'
-import type { CombatUnit } from './CombatTypes'
+import type { BattleSkillModifiers, BattleSkillUsageStats, CombatUnit } from './CombatTypes'
 
 // 玩家追击损失只作用于真实部署兵；完整推演仍计入双方后备兵战力。
 export type SettlementProjection = 'none' | 'deployed' | 'all'
 export type BattleOutcome = BattleResultSummary & {
   capturedPrisoners: Array<{ troopId: string; count: number }>
   capturedLordId?: string | null
+  // 技能成长与副将负伤单独回传，不混入常规兵种扣减。
+  usageStats?: BattleSkillUsageStats
+  woundedCompanionIds?: string[]
 }
 export interface SendTroopsParams {
   playerParty: TroopStack[]
   enemyParty: TroopStack[]
-  mode?: 'field' | 'siege_attack' | 'siege_defense'
+  mode?: 'field' | 'siege_attack' | 'siege_defense' | 'hideout'
+  skillModifiers?: BattleSkillModifiers
   // 默认沿用平原野战；大地图可显式传入山地。
   terrain?: 'plains' | 'highland'
   tacticsLevel?: number
@@ -21,6 +25,8 @@ export interface SendTroopsParams {
   enemyLordId?: string | null
 }
 interface SettlementState {
+  skillModifiers?: BattleSkillModifiers
+  usageStats?: BattleSkillUsageStats
   tournament?: boolean
   enemyLordId?: string | null
   units: readonly CombatUnit[]
@@ -46,8 +52,13 @@ function prisoners(enemy: BattleResultSummary['enemy'], victory: boolean): Battl
 }
 
 // 坐镇只读取健康兵数，按兵种合并重复栈。连续战力用于轮间计算，最终一次取整。
-export function simulateSendTroops({ playerParty, enemyParty, mode = 'field', terrain = 'plains', tacticsLevel = 0, heroPowerBonus = 0, enemyLordId = null }: SendTroopsParams): BattleOutcome {
+export function simulateSendTroops({ playerParty, enemyParty, mode = 'field', terrain = 'plains', tacticsLevel = 0, heroPowerBonus = 0, enemyLordId = null, skillModifiers: skills = {} }: SendTroopsParams): BattleOutcome {
   const tactics = Math.min(0.55, Math.max(0, tacticsLevel) * 0.012)
+  // 坐镇专长同时改善有效战力与减损；工程只作用于攻守城，不污染野战。
+  const command = Math.max(0.1, skills.tacticsAutoResolveMul ?? 1)
+  const engineering = mode === 'siege_attack' || mode === 'siege_defense' ? 1 + (skills.engineeringSiegeBonus ?? 0) : 1
+  const support = (skills.allyDamageMul ?? 1) * (1 + (skills.allyArmorBonus ?? 0) / 100)
+    * (1 + (skills.partyMoraleBonus ?? 0) / 100)
   const openField = mode === 'field' && terrain === 'plains'
   const mobilize = (party: TroopStack[]) => {
     const counts = new Map<string, number>()
@@ -84,13 +95,13 @@ export function simulateSendTroops({ playerParty, enemyParty, mode = 'field', te
   while (true) {
     const player = strength(allies, enemies, mode === 'siege_defense')
     const enemy = strength(enemies, allies, mode === 'siege_attack')
-    const ours = (player.power + Math.max(0, heroPowerBonus)) * (1 + tactics)
+    const ours = (player.power * support + Math.max(0, heroPowerBonus)) * (1 + tactics) * command * engineering
     const alliesRouted = player.headcount <= allyLimit
     const enemiesRouted = enemy.headcount <= enemyLimit
     victory = player.headcount > 0 && (alliesRouted === enemiesRouted ? ours >= enemy.power : enemiesRouted)
     // 每轮同时结算，败方失去抵抗力或达到回合上限时结束，避免追击无限延长。
     if (alliesRouted || enemiesRouted || rounds >= 24) break
-    const playerLoss = Math.min(0.6, 0.16 * enemy.power / Math.max(1, ours) * (1 - tactics))
+    const playerLoss = Math.min(0.6, 0.16 * enemy.power / Math.max(1, ours) * (1 - tactics) / command)
     const enemyLoss = Math.min(0.6, 0.16 * ours / Math.max(1, enemy.power))
     for (const row of allies) row.alive *= 1 - Math.min(1, playerLoss * (1.08 - row.troop.tier * 0.035))
     for (const row of enemies) row.alive *= 1 - Math.min(1, enemyLoss * (1.08 - row.troop.tier * 0.035))
@@ -114,15 +125,16 @@ export function simulateSendTroops({ playerParty, enemyParty, mode = 'field', te
     }
     return result
   }
-  const player = summarize(allies, victory, calculateWoundedRatio(Math.max(0, tacticsLevel)))
-  const enemy = summarize(enemies, !victory, calculateWoundedRatio(0))
+  const player = summarize(allies, victory, calculateWoundedRatio(Math.max(0, tacticsLevel), skills.surgeonWoundedRatioBonus))
+  const enemy = summarize(enemies, !victory, Math.min(1, calculateWoundedRatio(0) + (victory ? skills.rogueryPrisonerChanceBonus ?? 0 : 0)))
   const defeated = enemy.killed + enemy.wounded
   const spoils = victory && defeated > 0
+  const lootMul = skills.rogueryLootMul ?? 1
   return {
     victory, player: { ...player, deployedByTroop: Object.fromEntries(allies.map(row => [row.id, row.count])) }, enemy,
     capturedPrisoners: prisoners(enemy, victory), capturedLordId: spoils ? enemyLordId : null,
-    experienceGained: defeated * 10, copperGained: spoils ? defeated * 12 : 0,
-    loot: spoils ? [{ itemId: 'battleSpoils', quantity: Math.max(1, Math.floor(defeated / 5)) }] : [],
+    experienceGained: defeated * 10, copperGained: spoils ? Math.round(defeated * 12 * lootMul) : 0,
+    loot: spoils ? [{ itemId: 'battleSpoils', quantity: Math.max(1, Math.floor(defeated * lootMul / 5)) }] : [],
     durationSec: rounds * 8, killFeed: [], killStreak: 0,
   }
 }
@@ -133,12 +145,14 @@ export function settleBattle(
   victory: boolean,
   projection: SettlementProjection,
 ): BattleOutcome {
+  const skills = state.skillModifiers ?? {}
+  const usageStats = state.usageStats && { ...state.usageStats }
   // 钝器淘汰仅保留赛果，不把参赛者、战损或战利品写入战役结算。
   if (state.tournament) {
     return {
       victory, player: { wounded: 0, killed: 0, surviving: 0, casualtiesByTroop: {}, deployedByTroop: {} },
       enemy: { wounded: 0, killed: 0, surviving: 0, casualtiesByTroop: {} },
-      capturedPrisoners: [], capturedLordId: null, experienceGained: 0, copperGained: 0, loot: [],
+      capturedPrisoners: [], capturedLordId: null, experienceGained: 0, copperGained: 0, loot: [], usageStats,
       killStreak: state.highestHeroStreak, durationSec: state.time, killFeed: state.killFeed.slice(),
     }
   }
@@ -153,7 +167,13 @@ export function settleBattle(
 
   let activePlayer = 0
   let activeEnemy = 0
+  const woundedCompanionIds: string[] = []
   for (const unit of state.units) {
+    // 安全撤退也会清空槽位生命，只有真实倒地的副将结算负伤。
+    if (unit.companionId !== undefined) {
+      if (!unit.withdrawn && unit.hp <= 0) woundedCompanionIds.push(unit.companionId)
+      continue
+    }
     if (unit.isHero || unit.hp <= 0 || unit.withdrawn) continue
     if (unit.team === 'ally') activePlayer++
     else activeEnemy++
@@ -170,11 +190,12 @@ export function settleBattle(
     const casualties = losingSide === 'ally' ? playerCasualties : enemyCasualties
     const exposed = (losingSide === 'ally' ? activePlayer : activeEnemy)
       + (projection === 'all' && losingSide === 'enemy' ? reserves.length : 0)
-    const projectedLosses = Math.ceil(exposed * 0.65)
+    const mitigation = projection === 'all' && !victory ? Math.max(1, skills.tacticsAutoResolveMul ?? 1) : 1
+    const projectedLosses = Math.ceil(exposed * 0.65 / mitigation)
     let left = projectedLosses
     // 已经安全撤离的单位不再承受推演损失。
     for (const unit of state.units) {
-      if (left <= 0 || unit.isHero || unit.team !== losingSide || unit.hp <= 0 || unit.withdrawn) continue
+      if (left <= 0 || unit.isHero || unit.companionId !== undefined || unit.team !== losingSide || unit.hp <= 0 || unit.withdrawn) continue
       const item = casualties[unit.troopId] ?? (casualties[unit.troopId] = { wounded: 0, killed: 0 })
       item.killed++
       left--
@@ -191,31 +212,42 @@ export function settleBattle(
     else enemySurviving -= appliedLosses
   }
 
-  const woundedRatio = calculateWoundedRatio(state.heroLeadership)
+  // 医术只挽救我军；流氓习气提高胜利时敌方可收押重伤者的比例。
+  const woundedRatio = calculateWoundedRatio(state.heroLeadership, skills.surgeonWoundedRatioBonus)
+  const prisonerRatio = Math.min(1, calculateWoundedRatio(state.heroLeadership) + (victory ? skills.rogueryPrisonerChanceBonus ?? 0 : 0))
   let playerWounded = 0
   let playerKilled = 0
   let enemyWounded = 0
   let enemyKilled = 0
+  // 有专长时跨小队保留取整尾数，防止多个单人兵种抵消全部增益。
+  let saved = 0, captured = 0
   for (const item of Object.values(playerCasualties)) {
     const total = item.killed
-    item.wounded = Math.floor(total * woundedRatio + 1e-9)
+    const expected = total * woundedRatio + saved
+    item.wounded = Math.floor(expected + 1e-9)
+    if (skills.surgeonWoundedRatioBonus) saved = expected - item.wounded
     item.killed = total - item.wounded
     playerWounded += item.wounded
     playerKilled += item.killed
   }
   for (const item of Object.values(enemyCasualties)) {
     const total = item.killed
-    item.wounded = Math.floor(total * woundedRatio + 1e-9)
+    const expected = total * prisonerRatio + captured
+    item.wounded = Math.floor(expected + 1e-9)
+    if (victory && skills.rogueryPrisonerChanceBonus) captured = expected - item.wounded
     item.killed = total - item.wounded
     enemyWounded += item.wounded
     enemyKilled += item.killed
   }
   const totalEnemyCasualties = enemyWounded + enemyKilled
+  const lootMul = victory ? skills.rogueryLootMul ?? 1 : 1
   const enemy = { wounded: enemyWounded, killed: enemyKilled, surviving: Math.max(0, enemySurviving), casualtiesByTroop: enemyCasualties }
   if (victory) audioSynth.playVictory()
   else audioSynth.playDefeat()
   return {
     victory,
+    usageStats,
+    woundedCompanionIds,
     player: {
       wounded: playerWounded,
       killed: playerKilled,
@@ -227,8 +259,8 @@ export function settleBattle(
     capturedPrisoners: prisoners(enemy, victory),
     capturedLordId: victory ? state.enemyLordId ?? null : null,
     experienceGained: totalEnemyCasualties * 10,
-    copperGained: totalEnemyCasualties * 12,
-    loot: [{ itemId: victory ? 'battleSpoils' : 'fieldSupplies', quantity: Math.max(1, Math.floor(totalEnemyCasualties / 5)) }],
+    copperGained: Math.round(totalEnemyCasualties * 12 * lootMul),
+    loot: [{ itemId: victory ? 'battleSpoils' : 'fieldSupplies', quantity: Math.max(1, Math.floor(totalEnemyCasualties * lootMul / 5)) }],
     killStreak: state.highestHeroStreak,
     durationSec: state.time,
     killFeed: state.killFeed.slice(),

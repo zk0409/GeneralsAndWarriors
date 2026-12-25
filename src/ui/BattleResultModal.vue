@@ -2,13 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
-import type { BattleResultSummary, TroopConfig } from '../types/battle'
+import type { TroopConfig } from '../types/battle'
+import type { CampaignResult } from '../store/gameProgression'
 import troopsData from '../config/troops.json'
 import items from '../config/items.json'
 
 const props = withDefaults(defineProps<{
   modelValue: boolean
-  result: BattleResultSummary | null
+  result: CampaignResult | null
   campaign: boolean
   primaryActionLabel?: string
   secondaryActionLabel?: string
@@ -19,7 +20,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   rematch: []
-  close: [result: BattleResultSummary]
+  close: [result: CampaignResult]
 }>()
 
 const troopNames = new Map((troopsData as TroopConfig[]).map((troop) => [troop.id, troop.name]))
@@ -43,6 +44,14 @@ const enemyLosses = computed(() => Object.entries(props.result?.enemy.casualties
 // 结算前只改临时勾选，普通俘虏受容量限制，领主另册登记。
 const game = useGameStore()
 const world = useWorldStore()
+// 只列出实际触发的技能，达到学习上限时明确提示需要加点。
+const gains = computed(() => game.skillDefinitions.flatMap(({ id, name }) => {
+  const count = props.result?.skillUsage?.[id]
+  if (!count) return []
+  return [{ id, name, xp: Number((count * 8).toFixed(1)), capped: !game.getSkillLearning(id).learningRate }]
+}))
+const woundedNames = computed(() => (props.result?.woundedCompanionIds ?? []).map(id =>
+  game.companions.find(c => c.id === id)?.name ?? game.kingdom?.generals.find(g => g.id === id)?.name ?? id))
 const selected = ref<Record<string, number>>({})
 const takeLord = ref(false)
 const skippedLoot = ref<string[]>([])
@@ -94,6 +103,14 @@ function rematch(): void {
         <button aria-label="关闭结算" @click="closeModal">×</button>
       </header>
       <div class="scroll-body min-h-0 flex-1 overflow-y-auto">
+          <!-- 选择战利品前展示训练与伤情，关闭后由战役统一结算。 -->
+          <article v-if="campaign && (gains.length || woundedNames.length)" class="ledger mb-2 text-xs">
+            <p v-if="woundedNames.length" class="font-bold text-[#8d3026]">负伤休养 · {{ woundedNames.join('、') }}，次日可再次出战。</p>
+            <div v-if="gains.length" class="flex flex-wrap items-center gap-x-4 gap-y-1 leading-6">
+              <b>技能历练 · 基础经验</b>
+              <span v-for="gain in gains" :key="gain.id" :class="gain.capped ? 'text-[#81582e]' : 'text-[#245843]'">{{ gain.name }} {{ gain.capped ? '已达上限' : `+${gain.xp}` }}</span>
+            </div>
+          </article>
           <div class="grid grid-cols-3 gap-2 border border-[#9C7639]/40 bg-[#EFE7D7] p-3 text-center">
             <div><div class="text-[10px] tracking-[0.16em] text-[#76613C]">我军存活</div><strong class="mt-1 block text-xl tabular-nums">{{ result.player.surviving }}</strong></div>
             <div><div class="text-[10px] tracking-[0.16em] text-[#76613C]">伤兵合计</div><strong class="mt-1 block text-xl tabular-nums">{{ result.player.wounded + result.enemy.wounded }}</strong></div>

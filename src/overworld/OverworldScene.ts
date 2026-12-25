@@ -101,6 +101,7 @@ export class OverworldScene {
   timeScale: 0 | 1 | 2 = 1
   private lastMoveScale: 1 | 2 = 1
   private targetLordId: string | null = null
+  private targetHideoutId: string | null = null
   modalOpen = false
   onEnterTown: ((townId: string) => void) | null = null
   onEncounter: ((enemyId: string) => void) | null = null
@@ -153,6 +154,7 @@ export class OverworldScene {
     this.ai = new OverworldAI(this.scene, this.chunkManager, this.navGrid, {
       onEncounter: (enemyId) => {
         this.targetLordId = null
+        this.targetHideoutId = null
         this.onEncounter?.(enemyId)
       },
     })
@@ -190,6 +192,12 @@ export class OverworldScene {
     this.party.setTimeScale(this.timeScale)
     this.party.update(dt, effectiveScale)
     this.ai.update(dt, effectiveScale)
+    // 只有主动点选且抵达后才发起夜袭，白天行军经过不强制打断。
+    if (effectiveScale && this.targetHideoutId && !this.party.isMoving) {
+      const id = this.targetHideoutId
+      this.targetHideoutId = null
+      if (this.gameStore.startHideoutRaid(id)) this.onEncounter?.(id)
+    }
     // 追踪被点击的移动领主，接近后只弹出遭遇，由玩家决定是否开战。
     if (effectiveScale && this.targetLordId) {
       const lord = this.worldStore.worldLords.find((entry) => entry.id === this.targetLordId)
@@ -264,8 +272,10 @@ export class OverworldScene {
     this.snapshot.towns.length = townIndex
     let enemyIndex = 0
     let enemyPositionIndex = 0
+    // 小地图与主地图使用同一侦察距离，不泄露视野之外的敌军位置。
+    const sight = 120 * (1 + (this.gameStore.culturePassives.visionBonus ?? 0) + this.gameStore.activeSkillModifiers.vision)
     for (const enemy of this.worldStore.worldEnemies) {
-      if (!enemy.defeated) {
+      if (!enemy.defeated && Math.hypot(enemy.x - this.party.position.x, enemy.z - this.party.position.z) <= sight) {
         const enemyPosition = this.snapshot.enemyPositions[enemyPositionIndex] ?? { x: 0, z: 0 }
         enemyPosition.x = enemy.x
         enemyPosition.z = enemy.z
@@ -292,16 +302,26 @@ export class OverworldScene {
       if (!this.snapshot.enemies[enemyIndex]) this.snapshot.enemies.push(enemyOutput)
       enemyIndex += 1
     }
+    for (const camp of this.worldStore.banditHideouts) {
+      if (!camp.discovered || camp.respawnDay || !this.ai.isSandboxMeshActive(camp.id)) continue
+      this.project(camp.x, getWorldHeight(camp.x, camp.z) + 2.2, camp.z, aspectWidth, aspectHeight)
+      this.snapshot.enemies[enemyIndex++] = { id: camp.id, name: camp.name, tierLabel: '夜袭',
+        troopCount: camp.troops.reduce((sum, stack) => sum + stack.count, 0), x: this.screenPoint.x, y: this.screenPoint.y,
+        visible: this.screenPoint.z >= 0 && this.screenPoint.z <= 1 }
+      this.snapshot.enemyPositions[enemyPositionIndex++] = { x: camp.x, z: camp.z }
+    }
     this.snapshot.enemies.length = enemyIndex
     this.snapshot.enemyPositions.length = enemyPositionIndex
     this.snapshot.lords.length = 0
-    for (const lord of this.worldStore.worldLords) {
+    for (const lord of [...this.worldStore.worldLords, ...this.worldStore.clanParties]) {
       if (!this.ai.isSandboxMeshActive(lord.id)) continue
+      const factionId = 'factionId' in lord ? lord.factionId : 'player'
       this.project(lord.x, getWorldHeight(lord.x, lord.z) + 2.3, lord.z, aspectWidth, aspectHeight)
       this.snapshot.lords.push({
         id: lord.id, name: lord.name, x: this.screenPoint.x, y: this.screenPoint.y,
-        factionId: lord.factionId, hostile: this.worldStore.isFactionHostile(lord.factionId),
-        bannerColor: this.worldStore.factions.find((entry) => entry.id === lord.factionId)?.primaryColor,
+        factionId, hostile: factionId !== 'player' && this.worldStore.isFactionHostile(factionId),
+        bannerColor: factionId === 'player' ? this.gameStore.hero.banner.bgColor
+          : this.worldStore.factions.find((entry) => entry.id === factionId)?.primaryColor,
         troopCount: lord.troops.reduce((sum, stack) => sum + stack.count + stack.wounded, 0),
         visible: this.screenPoint.z >= 0 && this.screenPoint.z <= 1
           && this.screenPoint.x >= 44 && this.screenPoint.x <= aspectWidth - 44
@@ -322,7 +342,7 @@ export class OverworldScene {
     }
     // 商队铭牌独立于村民与敌军，人数只显示当前存活的护卫。
     this.snapshot.caravans.length = 0
-    for (const caravan of this.worldStore.playerCaravans) {
+    for (const caravan of [...this.worldStore.playerCaravans, ...this.worldStore.questCaravans]) {
       if (!this.ai.isSandboxMeshActive(caravan.id)) continue
       this.project(caravan.x, getWorldHeight(caravan.x, caravan.z) + 2.3, caravan.z, aspectWidth, aspectHeight)
       this.snapshot.caravans.push({
@@ -360,6 +380,14 @@ export class OverworldScene {
     this.screenPoint.set(0, 0, 0)
     if (!this.camera.raycastGround(clientX, clientY, this.screenPoint)) return
     this.targetLordId = null
+    this.targetHideoutId = null
+    const camp = this.worldStore.banditHideouts.find(c => c.discovered && !c.respawnDay
+      && Math.hypot(c.x - this.screenPoint.x, c.z - this.screenPoint.z) < 3)
+    if (camp) {
+      if (this.gameStore.startHideoutRaid(camp.id)) this.onEncounter?.(camp.id)
+      else if (this.party.moveTo(camp.x, camp.z)) this.targetHideoutId = camp.id
+      return
+    }
     const lord = this.worldStore.worldLords.find((entry) => entry.action !== 'resting'
       && Math.hypot(entry.x - this.screenPoint.x, entry.z - this.screenPoint.z) < 2.5)
     if (lord) {
@@ -379,6 +407,13 @@ export class OverworldScene {
 
   // 供领主铭牌和领主大厅共用的交谈入口。
   approachLord(lordId: string): boolean {
+    // 旧铭牌的领主入口也可追上己方家族分队，不会发起敌对遭遇。
+    const group = this.worldStore.clanParties.find(entry => entry.id === lordId)
+    if (group) {
+      this.targetLordId = null
+      this.targetHideoutId = null
+      return this.party.moveTo(group.x, group.z)
+    }
     const lord = this.worldStore.worldLords.find((entry) => entry.id === lordId)
     if (!lord) return false
     this.party.setResting(false)
@@ -401,6 +436,7 @@ export class OverworldScene {
 
   setWaiting(waiting: boolean): void {
     this.targetLordId = null
+    this.targetHideoutId = null
     this.party.setResting(waiting)
   }
 

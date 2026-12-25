@@ -9,6 +9,65 @@ export type AppSceneState =
 
 export type BattleMode = 'campaign' | 'skirmish'
 export type WeaponType = 'dao' | 'spear' | 'bow'
+// 战斗动画沿用三类武器，熟练度按装备的真实用途细分。
+export type WeaponSkill = 'oneHanded' | 'twoHanded' | 'polearm' | 'bow' | 'crossbow' | 'throwing'
+export type AttributeId = 'vigor' | 'control' | 'endurance' | 'cunning' | 'social' | 'intelligence'
+export type SkillId = WeaponSkill | 'riding' | 'athletics' | 'smithing' | 'scouting' | 'tactics' | 'roguery'
+  | 'charm' | 'leadership' | 'trade' | 'steward' | 'medicine' | 'engineering'
+export type PerkLevel = 25 | 50 | 100 | 150
+export interface SkillState {
+  level: number
+  xp: number
+  focus: number
+  selectedPerks: Partial<Record<PerkLevel, string>>
+}
+export interface HeroDevelopment {
+  attributes: Record<AttributeId, number>
+  skills: Record<SkillId, SkillState>
+  attributePoints: number
+  focusPoints: number
+}
+// 容量、顺从、护甲与生命为点数，其余修正均为增量比例。
+export type SkillModifier = `${WeaponSkill}${'Damage' | 'Speed'}` | 'armor' | 'maxHp' | 'shieldDurability'
+  | 'mountedSpeed' | 'chargeDamage' | 'mapSpeed' | 'vision' | 'tradeDiscount' | 'workshopIncome' | 'caravanIncome'
+  | 'partyWageReduction' | 'garrisonWageReduction' | 'partyCapacity' | 'prisonerCapacity' | 'conformity'
+  | 'survival' | 'healing' | 'tacticsPower' | 'siegeBonus' | 'relationBonus' | 'smithingStaminaReduction'
+export type SkillModifiers = Record<SkillModifier, number>
+export interface SkillDefinition {
+  id: SkillId
+  name: string
+  attribute: AttributeId
+  perks: Array<{ level: PerkLevel; options: Array<{
+    id: string; name: string; description: string; modifiers: Partial<SkillModifiers>
+  }> }>
+}
+export type PoliticalRank = 'independent' | 'mercenary' | 'vassal' | 'ruler'
+export type ClanRole = 'quartermasterId' | 'scoutId' | 'surgeonId' | 'engineerId'
+export type ClanRoles = Record<ClanRole, string>
+export interface Companion {
+  id: string
+  name: string
+  nickname: string
+  cultureId: CultureId
+  townId: string
+  personality: string
+  biography: string
+  hireCost: number
+  attributes: HeroDevelopment['attributes']
+  skills: Record<SkillId, number>
+  perks: string[]
+  equipment: Required<HeroState['equipment']>
+  governorTownId: string | null
+}
+export interface DailyFinanceBreakdown {
+  mainPartyWage: number
+  clanPartiesWage: number
+  garrisonWage: number
+  workshopIncome: number
+  caravanIncome: number
+  fiefTaxIncome: number
+  netDailyChange: number
+}
 export type SquadType = 'infantry' | 'archer' | 'cavalry'
 export type CommandState = 'FOLLOW' | 'CHARGE' | 'HOLD' | 'RETREAT'
 export type HeroOriginId = 'commander' | 'ranger' | 'noble'
@@ -110,7 +169,7 @@ export interface SmithingOrder {
   expiresDay: number
 }
 
-export interface HeroState {
+export interface HeroState extends Partial<HeroDevelopment> {
   name: string
   cultureId: CultureId
   clanName: string
@@ -139,7 +198,7 @@ export interface HeroState {
 }
 
 // 旧角色配置允许省略新增栏位，运行中的角色则始终可按槽位直接索引。
-export type EquippedHeroState = HeroState & { equipment: Required<HeroState['equipment']> }
+export type EquippedHeroState = HeroState & HeroDevelopment & { equipment: Required<HeroState['equipment']> }
 
 export interface QuestProgress {
   tutorialStep: number
@@ -195,6 +254,19 @@ export interface SaveData {
   // 可选字段兼容未记录胜场的旧存档。
   battlesWon?: number
   renown?: number
+  // 2.3 家族、世界委托与商货成本。旧档缺项时由对应模块生成初值。
+  clanTier?: number
+  politicalRank?: PoliticalRank
+  clanRoles?: ClanRoles
+  companions?: Companion[]
+  dismissedEquipment?: Record<string, Companion['equipment']>
+  clanParties?: import('./overworld').ClanParty[]
+  notables?: Record<string, import('./overworld').Notable[]>
+  activeQuests?: import('./overworld').ActiveQuest[]
+  questCooldowns?: Record<string, number>
+  banditHideouts?: import('./overworld').BanditHideout[]
+  questCaravans?: import('./overworld').QuestCaravan[]
+  tradeCosts?: Record<string, { quantity: number; cost: number }>
   kingdom?: KingdomState | null
   // 2.2 新增字段全部可缺省，导入早期存档时按新战役规则补齐。
   prisoners?: PrisonerStack[]
@@ -227,17 +299,7 @@ export interface SaveData {
     hasTournament?: boolean
     recruitStock?: Record<string, number>
   }>
-  worldEnemies: Array<{
-    id: string
-    templateId: string
-    x: number
-    z: number
-    troops: TroopStack[]
-    // 可选字段支持旧地图存档按实体 ID 补全刷新区与冷却信息。
-    spawnZoneId?: string
-    defeated?: boolean
-    defeatedDay?: number
-  }>
+  worldEnemies: import('./overworld').WorldEnemyEntity[]
   // 可选字段使旧版存档可先解析，再由世界商店补全生态。
   worldLords?: import('./overworld').WorldLordEntity[]
   villagerParties?: import('./overworld').VillagerParty[]

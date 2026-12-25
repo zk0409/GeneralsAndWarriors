@@ -7,9 +7,18 @@ import { BattleVFX } from './BattleVFX'
 import { BattleCamera } from './BattleCamera'
 import { SpatialGrid } from './SpatialGrid'
 import { UnitAI } from './UnitAI'
-import { angleDelta, balance, createSkirmish50v50Config, troopById, type BattleLaunchConfig, type BattleScenarioType } from './CombatConfig'
-import type { AttackDirection, BattleGroupId, CombatUnit, FireOrder, FormationOrder, MoveOrder, OrderPosition, TacticalGroupSnapshot, WeaponSlots } from './CombatTypes'
+import { angleDelta, balance, battleRoster, createSkirmish50v50Config, troopById, weaponStyle, type BattleLaunchConfig, type BattleScenarioType } from './CombatConfig'
+import type { AttackDirection, BattleGroupId, BattleSkillModifiers, BattleSkillUsageStats, CombatUnit, CompanionBattleProfile, FireOrder, FormationOrder, MoveOrder, OrderPosition, TacticalGroupSnapshot, WeaponSlotIndex, WeaponSlots } from './CombatTypes'
 import type { BattleOutcome } from './CombatSettlement'
+
+// 每场独立计数，结算快照不会被下一场重置。
+const emptyUsage: Required<BattleSkillUsageStats> = {
+  oneHandedDamageDealt: 0, twoHandedDamageDealt: 0, polearmDamageDealt: 0,
+  bowDamageDealt: 0, crossbowDamageDealt: 0, throwingDamageDealt: 0,
+  oneHandedHits: 0, twoHandedHits: 0, polearmHits: 0, bowHits: 0, crossbowHits: 0, throwingHits: 0,
+  mountedCombatDist: 0, footCombatDist: 0, chargeHits: 0, footDodges: 0, footBlocks: 0,
+  tacticalOrdersIssued: 0, formationKills: 0,
+}
 
 // 统一管理战场槽位、编制计数和对外共享状态。
 export class CombatRuntime {
@@ -29,6 +38,14 @@ export class CombatRuntime {
   highestHeroStreak = 0
   battleEnded = false
   battleType: BattleScenarioType = 'field'
+  skillModifiers: BattleSkillModifiers = {}
+  usageStats = { ...emptyUsage }
+  // 门楼只在攻守城启用，攻方冲车抵达中门后周期撞击。
+  gateHp = 0
+  ramDamage = 0
+  protected ramTimer = 0
+  protected campAlerted = false
+  protected readonly commandedGroups = new Set<number>()
   result: BattleOutcome | null = null
   protected enemyLordId: string | null = null
   protected nextAttackDir?: AttackDirection
@@ -69,7 +86,7 @@ export class CombatRuntime {
   }
 
   // 入场、增援和训练复活共用装备重置，切换武器本身不会修复盾牌或补箭。
-  protected resetLoadout(unit: CombatUnit, profile?: BattleLaunchConfig['heroProfile']): void {
+  protected resetLoadout(unit: CombatUnit, profile?: CompanionBattleProfile): void {
     const tournament = this.battleType === 'tournament'
     const troop = troopById.get(unit.troopId) ?? troopById.get('militia')!
     unit.groupId = unit.mounted ? unit.weapon === 'bow' ? 4 : 3 : unit.weapon === 'bow' ? 2 : 1
@@ -78,7 +95,8 @@ export class CombatRuntime {
     unit.couchedLance = false
     unit.couchedCooldown = 0
     unit.activeWeaponSlot = unit.weapon === 'bow' ? 3 : unit.weapon === 'spear' ? 2 : 0
-    if (unit.isHero) {
+    const personal = unit.isHero || unit.companionId !== undefined
+    if (personal) {
       // 克隆外部槽位，防止消耗弹药污染再次入场的战役配置。
       const defaults: WeaponSlots = [
         { weapon: 'dao', name: '骑士单手剑', itemId: 'sword_arming', attack: 28 },
@@ -91,21 +109,44 @@ export class CombatRuntime {
         // 战役中显式卸下的槽位保持为空，演武沿用默认武器。
         unit.weaponSlots[index] = slot ? { ...slot } : profile?.weaponSlots ? null : defaults[index]
       }
+      // 自定义配置可在非默认槽装备同类兵器，兼容仅携弩或标枪的副将。
+      if (unit.weaponSlots[unit.activeWeaponSlot]?.weapon !== unit.weapon) {
+        const selected = unit.weaponSlots.findIndex(slot => slot?.weapon === unit.weapon)
+        if (selected >= 0) unit.activeWeaponSlot = selected as WeaponSlotIndex
+      }
       const main = unit.weaponSlots[unit.activeWeaponSlot] ?? defaults[unit.activeWeaponSlot]!
       if (tournament || profile && !profile.weaponSlots) main.attack = unit.weaponBaseAtk
-      if (profile?.hasBow && !profile.weaponSlots && profile.bowWeaponBonusAtk) unit.weaponSlots[3]!.attack = profile.bowWeaponBonusAtk
+      if (unit.hasBow && profile && !profile.weaponSlots && unit.weapon !== 'bow') unit.weaponSlots[3]!.attack = unit.bowWeaponBaseAtk
+      main.weaponSubType = weaponStyle(unit.weapon, main.itemId, main.weaponSubType ?? profile?.weaponSubType)
+      unit.weaponSubType = main.weaponSubType
       unit.weaponBaseAtk = main.attack
-      unit.hasBow = !!unit.weaponSlots[3]
+      unit.hasBow = unit.weaponSlots.some(slot => slot?.weapon === 'bow')
       unit.antiCavalry = false
       unit.squadType = unit.mounted ? 'cavalry' : unit.weapon === 'bow' ? 'archer' : 'infantry'
+      // 逐槽克隆后加备弹，同类远程武器间切换也不会互相补充。
+      const extra = unit.isHero ? Math.floor(this.skillModifiers.extraAmmo ?? 0) : 0
+      for (const slot of unit.weaponSlots) {
+        if (slot?.weapon !== 'bow') continue
+        slot.weaponSubType = weaponStyle('bow', slot.itemId, slot.weaponSubType)
+        const capacity = slot.weaponSubType === 'throwing' ? 6 : slot.weaponSubType === 'crossbow' ? 16 : 24
+        const base = profile?.weaponSlots ? slot.maxAmmo ?? slot.ammo ?? capacity : capacity
+        slot.maxAmmo = Math.max(0, base + extra)
+        slot.ammo = THREE.MathUtils.clamp((profile?.weaponSlots ? slot.ammo ?? base : base) + extra, 0, slot.maxAmmo)
+      }
+    } else {
+      unit.weaponSlots.fill(null)
+      unit.weaponSubType = weaponStyle(unit.weapon, unit.troopId, profile?.weaponSubType)
     }
-    unit.maxAmmo = unit.isHero ? unit.weaponSlots[3]?.maxAmmo ?? 0 : unit.weapon === 'bow' ? 24 : 0
-    unit.ammo = Math.max(0, Math.min(unit.maxAmmo, unit.weaponSlots[3]?.ammo ?? unit.maxAmmo))
-    unit.maxShieldHp = unit.isHero ? profile?.shieldHp ?? 280 : troop.hasShield ? 120 + (unit.tier - 1) * 40 : 0
+    const ranged = unit.weaponSlots[unit.weapon === 'bow' ? unit.activeWeaponSlot : 3]
+    unit.maxAmmo = personal ? ranged?.maxAmmo ?? 0 : unit.weapon === 'bow' ? 24 : 0
+    unit.ammo = ranged?.ammo ?? unit.maxAmmo
+    const shield = profile?.hasShield ?? (profile?.weaponSlots ? profile.weaponSlots[1]?.weapon === 'shield' : true)
+    const durability = personal ? profile?.shieldHp ?? (shield ? 280 : 0) : troop.hasShield ? 120 + (unit.tier - 1) * 40 : 0
+    unit.maxShieldHp = Math.max(0, Math.round(durability * (unit.isHero ? this.skillModifiers.shieldHpMul ?? 1 : 1)))
     unit.shieldHp = unit.maxShieldHp
     unit.shieldBroken = false
-    unit.hasShield = unit.shieldHp > 0 && (unit.isHero || tournament ? unit.weapon === 'dao' : unit.weapon !== 'bow')
-    setUnitWeapon(unit.rig, unit.weapon, unit.hasShield)
+    unit.hasShield = unit.shieldHp > 0 && (personal || tournament ? unit.weaponSubType === 'one_handed' : unit.weapon !== 'bow')
+    setUnitWeapon(unit.rig, unit.weapon, unit.hasShield, unit.weaponSubType)
     setUnitMounted(unit.rig, unit.mounted)
   }
 
@@ -148,7 +189,7 @@ export class CombatRuntime {
     unit.position.set(x, 0, z)
     unit.weapon = spec.weapon
     unit.mounted = spec.mounted
-    this.resetLoadout(unit)
+    this.resetLoadout(unit, spec.weaponSubType ? { weaponSubType: spec.weaponSubType } : undefined)
     rig.root.rotation.y = unit.facing
     this.units.push(unit)
     if (spec.isHero) this.hero = unit
@@ -161,7 +202,17 @@ export class CombatRuntime {
   startBattle(config: BattleLaunchConfig = createSkirmish50v50Config()): void {
     this.battleType = config.battleType ?? 'field'
     const tournament = this.battleType === 'tournament'
-    this.enemyLordId = tournament ? null : config.enemyLordId ?? null
+    const hideout = this.battleType === 'hideout'
+    this.skillModifiers = tournament ? {} : { ...config.skillModifiers }
+    const siege = this.battleType === 'siege_attack' || this.battleType === 'siege_defense'
+    const engineering = 1 + Math.max(0, this.skillModifiers.engineeringSiegeBonus ?? 0)
+    this.gateHp = !siege ? 0 : 600 * (this.battleType === 'siege_defense' ? engineering : 1)
+    this.ramDamage = !siege ? 0 : 150 * (this.battleType === 'siege_attack' ? engineering : 1)
+    this.ramTimer = 0
+    this.usageStats = { ...emptyUsage }
+    this.commandedGroups.clear()
+    this.campAlerted = !hideout
+    this.enemyLordId = tournament || hideout ? null : config.enemyLordId ?? null
     this.nextAttackDir = this.nextBlockDir = undefined
     this.lanceSprint = 0
     this.playerReserve.length = 0
@@ -171,55 +222,57 @@ export class CombatRuntime {
     this.clearCounts(this.playerDeployedByTroop)
     this.clearCounts(this.playerWithdrawnByTroop)
     this.clearCounts(this.enemyWithdrawnByTroop)
-    const playerRoster = config.playerTroops
-    const enemyRoster = config.enemyTroops.length ? config.enemyTroops : ['militia']
-    for (let index = 49; index < playerRoster.length; index++) this.playerReserve.push(playerRoster[index]!)
-    for (let index = 50; index < enemyRoster.length; index++) this.enemyReserve.push(enemyRoster[index]!)
-    this.playerUnitCount = 1 + Math.min(49, playerRoster.length)
+    const { playerTroops, companions, allySlots, enemies, enemySlots } = battleRoster(config)
+    for (let index = allySlots - 1 - companions.length; index < playerTroops.length; index++) this.playerReserve.push(playerTroops[index]!)
+    for (let index = enemySlots; index < enemies.length; index++) this.enemyReserve.push(enemies[index]!)
+    this.playerUnitCount = allySlots
     this.unitAI.reset()
     this.timeScale = 1
 
     for (const unit of this.units) {
       const enemy = unit.id >= this.playerUnitCount
       const isHero = unit.id === 0
-      const roster = enemy ? enemyRoster : playerRoster
-      const rosterIndex = enemy ? unit.id - this.playerUnitCount : unit.id - 1
-      const troopId = isHero ? tournament ? enemyRoster[0]! : 'heavy_cav' : roster[rosterIndex] ?? 'militia'
-      const troop = troopById.get(troopId) ?? troopById.get('militia')!
+      const companion = companions[unit.id - 1]
+      const troopId = isHero ? tournament ? enemies[0]! : 'heavy_cav' : enemy ? enemies[unit.id - allySlots]
+        : companion?.troopId ?? playerTroops[unit.id - 1 - companions.length]
+      const troop = troopById.get(troopId ?? 'militia') ?? troopById.get('militia')!
       unit.faction = enemy ? 'enemy' : 'player'
       unit.team = enemy ? 'enemy' : 'ally'
       unit.combatSide = tournament && (config.tournamentRound ?? 1) === 1 ? unit.id : enemy ? 1 : 0
       unit.isHero = isHero
-      unit.isGeneral = !tournament && enemy && unit.id === this.playerUnitCount
+      unit.companionId = companion ? companion.id || companion.name || `companion-${unit.id}` : undefined
+      // 普通匪徒没有领主，保留真实兵种名；藏身处头目在末波单独晋升。
+      const enemyGeneral = !tournament && !hideout && enemy && unit.id === this.playerUnitCount && (troop.culture !== 'bandit' || !!this.enemyLordId)
+      unit.isGeneral = !!companion || enemyGeneral
       unit.troopId = troop.id
-      unit.troopName = unit.isHero ? '先锋将领' : unit.isGeneral ? '敌方主将' : troop.name
+      unit.troopName = unit.isHero ? '先锋将领' : companion ? companion.name ?? '随军副将' : unit.isGeneral ? '敌方主将' : troop.name
       unit.squadType = troop.squadType
       unit.tier = troop.tier
       const heroProfile = unit.isHero && !tournament ? config.heroProfile : undefined
-      unit.weapon = heroProfile?.weapon ?? troop.weapon
-      unit.primaryWeapon = heroProfile?.weapon ?? unit.weapon
-      unit.hasBow = heroProfile ? heroProfile.hasBow : unit.isHero || troop.weapon === 'bow'
-      unit.canMount = heroProfile ? heroProfile.hasHorse : (unit.isHero && !tournament) || troop.mounted
-      unit.freeWeaponSwap = !heroProfile
-      unit.primaryWeaponBaseAtk = heroProfile?.weaponBonusAtk ?? troop.attack
-      unit.bowWeaponBaseAtk = heroProfile?.bowWeaponBonusAtk ?? heroProfile?.weaponBonusAtk ?? troop.attack
-      unit.mounted = heroProfile ? heroProfile.hasHorse : troop.mounted
-      unit.hasShield = heroProfile ? false : troop.hasShield
-      unit.armor = heroProfile?.armorBonus ?? troop.armor
-      unit.weaponBaseAtk = heroProfile?.weaponBonusAtk ?? troop.attack
+      const profile = heroProfile ?? companion
+      unit.weapon = unit.primaryWeapon = profile?.weapon ?? troop.weapon
+      unit.hasBow = heroProfile ? heroProfile.hasBow : unit.isHero || unit.weapon === 'bow'
+      unit.mounted = !hideout && (companion?.mounted ?? heroProfile?.hasHorse ?? troop.mounted)
+      unit.canMount = !hideout && (unit.mounted || isHero && !profile && !tournament)
+      unit.freeWeaponSwap = !profile
+      unit.weaponBaseAtk = unit.primaryWeaponBaseAtk = profile?.weaponBonusAtk ?? companion?.attack ?? troop.attack
+      unit.bowWeaponBaseAtk = heroProfile?.bowWeaponBonusAtk ?? unit.weaponBaseAtk
+      unit.armor = (profile?.armorBonus ?? companion?.armor ?? troop.armor) + (!enemy && !isHero ? this.skillModifiers.allyArmorBonus ?? 0 : 0)
       if (enemy) unit.accentColor = '#71809A'
-      else if (heroProfile?.accentColor) unit.accentColor = heroProfile.accentColor
+      else if (profile?.accentColor) unit.accentColor = profile.accentColor
       else delete unit.accentColor
-      unit.attackRange = troop.attackRange
+      unit.attackRange = companion && unit.weapon === 'bow' ? 35 : troop.attackRange
       unit.attackCooldownBase = troop.attackCooldown
-      unit.moveSpeedBase = troop.moveSpeed
-      unit.maxSpeed = unit.isHero ? unit.mounted ? 12 : 5 : troop.moveSpeed
+      unit.moveSpeedBase = hideout ? Math.min(5, troop.moveSpeed) : troop.moveSpeed
+      unit.maxSpeed = isHero ? this.heroMoveSpeed(unit.mounted) : unit.moveSpeedBase
       unit.powerScore = troop.powerScore
       unit.antiCavalry = troop.antiCavalry ?? false
       unit.armorPierce = troop.armorPierce ?? 0
-      unit.maxHp = heroProfile?.maxHp ?? (unit.isHero && !tournament ? 520 : troop.maxHp)
-      unit.hp = heroProfile ? THREE.MathUtils.clamp(heroProfile.hp, 0, unit.maxHp) : unit.maxHp
-      unit.might = heroProfile?.might ?? (unit.isHero && !tournament ? 30 : 8)
+      // 生命加成保留已损失的血量，不复活入场前已倒地的角色。
+      const bonusHp = isHero ? this.skillModifiers.heroBonusHp ?? 0 : 0
+      unit.maxHp = Math.max(1, (profile?.maxHp ?? (companion ? 230 : isHero && !tournament ? 520 : troop.maxHp)) + bonusHp)
+      unit.hp = profile?.hp == null ? unit.maxHp : profile.hp > 0 ? THREE.MathUtils.clamp(profile.hp + bonusHp, 0, unit.maxHp) : 0
+      unit.might = profile?.might ?? (companion ? 16 : isHero && !tournament ? 30 : 8)
       unit.morale = 100
       this.vfx.restoreFlash(unit)
       unit.flashTime = 0
@@ -254,8 +307,10 @@ export class CombatRuntime {
       unit.blocking = false
       unit.charging = false
       unit.rig.root.visible = false
-      this.resetLoadout(unit, heroProfile)
-      if (!enemy && !isHero) {
+      this.resetLoadout(unit, profile)
+      if (unit.weaponSubType === 'throwing') unit.attackRange = 20
+      if (hideout && enemy && enemies.length === 1) this.deployBanditChief(unit)
+      if (!enemy && !isHero && !companion) {
         this.playerDeployedByTroop[troop.id] = (this.playerDeployedByTroop[troop.id] ?? 0) + 1
       }
     }
@@ -263,8 +318,8 @@ export class CombatRuntime {
     if (tournament) this.issueGroupMoveOrder(0, 'CHARGE')
     this.unitAI.prepareFormations(this.units)
     this.heroLeadership = Math.max(0, config.heroLeadership ?? 10)
-    audioSynth.playHorn()
-    this.playerMorale = Math.max(0, config.playerMorale ?? 100)
+    if (!hideout) audioSynth.playHorn()
+    this.playerMorale = Math.max(0, (config.playerMorale ?? 100) + (this.skillModifiers.partyMoraleBonus ?? 0))
     this.enemyMorale = 100
     this.playerReinforcements = this.playerReserve.length
     this.enemyReinforcements = this.enemyReserve.length
@@ -297,8 +352,22 @@ export class CombatRuntime {
     return this.unitAI.getSquadCommand(squad)
   }
 
+  // 仅记录传达到存活兵组的军令；开场自动指令和空兵组不计入战术成长。
+  private recordOrder(groupId: BattleGroupId, rangedOnly = false): void {
+    if (this.battleEnded || this.battleType === 'tournament') return
+    let received = false
+    for (const unit of this.units) {
+      if (unit.team !== 'ally' || unit.isHero || unit.hp <= 0 || unit.withdrawn || (groupId && unit.groupId !== groupId)) continue
+      if (rangedOnly && unit.weapon !== 'bow') continue
+      this.commandedGroups.add(unit.groupId)
+      received = true
+    }
+    if (received) this.usageStats.tacticalOrdersIssued++
+  }
+
   // 军令立即生效，停火也取消尚未离弦的射击。
   issueGroupMoveOrder(groupId: BattleGroupId, order: MoveOrder, targetPos?: OrderPosition): void {
+    this.recordOrder(groupId)
     this.unitAI.issueGroupMoveOrder(groupId, order, targetPos ?? this.hero.position, this.hero.facing)
     for (const unit of this.units) {
       if (unit.isHero || unit.team !== 'ally' || unit.withdrawn || (groupId && groupId !== unit.groupId)) continue
@@ -314,11 +383,13 @@ export class CombatRuntime {
   }
 
   issueGroupFormationOrder(groupId: BattleGroupId, formation: FormationOrder): void {
+    this.recordOrder(groupId)
     this.unitAI.issueGroupFormationOrder(groupId, formation)
     this.unitAI.prepareFormations(this.units)
   }
 
   issueGroupFireOrder(groupId: BattleGroupId, fireOrder: FireOrder): void {
+    this.recordOrder(groupId, true)
     this.unitAI.issueGroupFireOrder(groupId, fireOrder)
     if (fireOrder !== 'HOLD_FIRE') return
     for (const unit of this.units) {
@@ -351,12 +422,56 @@ export class CombatRuntime {
     this.announcementTime = 1.5
   }
 
-  // 战斗公式保持各因子显式可查；护甲在全部增伤之后扣除。
+  // 头目复用末位匪徒的兵种身份，武装与战力独立强化。
+  protected deployBanditChief(unit: CombatUnit): void {
+    unit.troopName = '匪首头目'
+    unit.isGeneral = true
+    unit.weapon = unit.primaryWeapon = 'dao'
+    unit.weaponSubType = 'two_handed'
+    unit.squadType = 'infantry'
+    unit.groupId = 1
+    unit.hasShield = unit.hasBow = unit.mounted = unit.canMount = unit.antiCavalry = false
+    unit.ammo = unit.maxAmmo = unit.shieldHp = unit.maxShieldHp = 0
+    unit.maxHp = unit.hp = Math.max(460, unit.maxHp * 3)
+    unit.armor = Math.max(48, unit.armor)
+    unit.weaponBaseAtk = Math.max(54, unit.weaponBaseAtk)
+    unit.might = 18
+    unit.powerScore = Math.max(240, unit.powerScore * 3)
+    unit.attackRange = 3
+    unit.maxSpeed = unit.moveSpeedBase = 4.6
+    unit.position.set(0, 0, -15)
+    unit.spawn.copy(unit.position)
+    setUnitMounted(unit.rig, false)
+    setUnitWeapon(unit.rig, 'dao', false, 'two_handed')
+  }
 
-  calculateDamage(attacker: CombatUnit, target: CombatUnit, moveMult: number, counterMult = 1, chargeBonus = 1, pierce = 0): number {
+  // 入场与上下马均从基础速度计算，避免反复切换时叠乘。
+  protected heroMoveSpeed(mounted: boolean): number {
+    return mounted ? 12 * (this.skillModifiers.ridingSpeedMul ?? 1) : 5 * (this.skillModifiers.athleticsSpeedMul ?? 1)
+  }
+
+  // 飞行物在离手时锁定技能倍率，不受后续换装影响。
+  protected weaponDamageMultiplier(unit: CombatUnit): number {
+    if (!unit.isHero) return 1
+    const skills = this.skillModifiers
+    switch (unit.weaponSubType) {
+      case 'two_handed': return skills.twoHandedDamageMul ?? 1
+      case 'polearm': return skills.polearmDamageMul ?? 1
+      case 'bow': return skills.bowDamageMul ?? 1
+      case 'crossbow': return skills.crossbowDamageMul ?? 1
+      case 'throwing': return skills.throwingDamageMul ?? 1
+      default: return skills.oneHandedDamageMul ?? 1
+    }
+  }
+
+  // 马身冲撞和战意爆发不套用手持武器的专长。
+  calculateDamage(attacker: CombatUnit, target: CombatUnit, moveMult: number, counterMult = 1, chargeBonus = 1, pierce = 0, weaponHit = true): number {
     // 骑兵楔阵的冲锋、马身碰撞和架枪统一在扣甲前加成一次。
     if (chargeBonus > 1 && attacker.mounted && this.unitAI.formationOf(attacker) === 'SKEIN') chargeBonus *= 1.2
+    if (weaponHit && attacker.weaponSubType === 'two_handed') { moveMult *= 1.25; pierce += 0.35 }
+    if (weaponHit && attacker.isHero && attacker.weaponSubType === 'polearm' && chargeBonus > 1) chargeBonus *= this.skillModifiers.polearmChargeMul ?? 1
     const rawDamage = (attacker.weaponBaseAtk + attacker.might * balance.combat.mightMultiplier) * moveMult * counterMult * chargeBonus
+      * (weaponHit ? this.weaponDamageMultiplier(attacker) : 1)
     return this.applyDamageCounters(attacker, target, rawDamage, pierce)
   }
 
@@ -364,7 +479,12 @@ export class CombatRuntime {
 
   protected applyDamageCounters(attacker: CombatUnit, target: CombatUnit, rawDamage: number, pierce = 0, arrowFacing?: number): number {
     const ranged = arrowFacing !== undefined
-    let multiplier = 1
+    let multiplier = attacker.team === 'ally' && !attacker.isHero ? this.skillModifiers.allyDamageMul ?? 1 : 1
+    // 攻城器械支援远射与破门近战，守城工事减免门洞附近的来袭伤害。
+    const siege = 1 + (this.skillModifiers.engineeringSiegeBonus ?? 0)
+    const gate = Math.abs(target.position.x) <= 10 && Math.abs(target.position.z) <= 8
+    if (this.battleType === 'siege_attack' && attacker.team === 'ally' && (ranged || gate)) multiplier *= siege
+    if (this.battleType === 'siege_defense' && target.team === 'ally' && gate) multiplier /= Math.max(0.1, siege)
     if (!ranged && (attacker.weapon === 'spear' || attacker.antiCavalry) && target.mounted) {
       multiplier *= balance.counters.antiCavalryMultiplier
       target.speed *= 0.25

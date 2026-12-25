@@ -1,12 +1,12 @@
 import * as THREE from 'three'
 import { disposeAll, getBiomePalette, getProceduralGroundTexture, getProceduralStoneWallTexture, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
 import { createLod0Unit, createPineTreeGeometry, createRockGeometry, disposeProceduralGeometries, type Lod0UnitRig, type UnitVisualSpec } from '../engine/ProceduralModels'
-import { boxGeometry, cachedGeometry, composeGeometry, cylinderGeometry, type GeometryPart } from '../engine/ProceduralGeometry'
+import { boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry, type GeometryPart } from '../engine/ProceduralGeometry'
 import type { RendererManager } from '../engine/RendererManager'
 import type { QualityLevel } from '../types/game'
 import type { BattleLaunchConfig, BattleOutcome } from './CombatEngine'
 import { CombatEngine, createSkirmish50v50Config, createTournamentConfig } from './CombatEngine'
-import { ARENA_RADIUS, troopById } from './CombatConfig'
+import { ARENA_RADIUS, battleRoster, troopById } from './CombatConfig'
 import { BattleCamera } from './BattleCamera'
 import { BattleVFX } from './BattleVFX'
 import { LODManager } from './LODManager'
@@ -21,8 +21,14 @@ export class BattleScene {
   lod: LODManager
   private readonly world = new THREE.Group()
   private readonly arena = new THREE.Group()
+  private readonly hideout = new THREE.Group()
+  private readonly daySky = new THREE.Group()
+  private readonly ambient = new THREE.HemisphereLight('#F5EFE2', '#355748', 2.25)
+  private readonly fireLights: THREE.PointLight[] = []
   private flagCloth?: THREE.PlaneGeometry
   private readonly siegeGroup = new THREE.Group()
+  private gate?: THREE.Mesh
+  private ram?: THREE.Mesh
   private readonly keyLight = new THREE.DirectionalLight('#FFE0A3', 3)
   private readonly sceneGeometries: THREE.BufferGeometry[] = []
   private readonly sceneMaterials: THREE.Material[] = []
@@ -45,8 +51,7 @@ export class BattleScene {
     this.scene.fog = new THREE.FogExp2('#C3B39C', 0.0052)
     this.camera = new BattleCamera(width / Math.max(1, height))
     this.buildSkyDome()
-    this.scene.add(this.world, this.arena)
-    this.scene.add(new THREE.HemisphereLight('#F5EFE2', '#355748', 2.25))
+    this.scene.add(this.world, this.arena, this.hideout, this.daySky, this.ambient)
     // 单个主光源仅投射近景刚体阴影，静态地面只接收阴影。
     this.keyLight.position.set(-34, 65, 26)
     this.keyLight.shadow.mapSize.set(1024, 1024)
@@ -70,13 +75,13 @@ export class BattleScene {
   }
 
   // 顶点渐变天穹与远山共用固定批次，补足战场纵深而不增加单位绘制开销。
-  private buildSkyDome(): void {
+  private buildSkyDome(night = false): void {
     const skyGeometry = new THREE.SphereGeometry(230, 32, 20)
     const positions = skyGeometry.getAttribute('position')
     const colors = new Float32Array(positions.count * 3)
-    const horizon = new THREE.Color('#EDC893')
-    const middle = new THREE.Color('#A7BAC2')
-    const zenith = new THREE.Color('#354F70')
+    const horizon = new THREE.Color(night ? '#425C80' : '#EDC893')
+    const middle = new THREE.Color(night ? '#172949' : '#A7BAC2')
+    const zenith = new THREE.Color(night ? '#050C22' : '#354F70')
     const color = new THREE.Color()
     for (let index = 0; index < positions.count; index++) {
       const elevation = THREE.MathUtils.clamp((positions.getY(index) / 230 + 0.12) / 1.12, 0, 1)
@@ -97,7 +102,8 @@ export class BattleScene {
     const sky = new THREE.Mesh(skyGeometry, skyMaterial)
     sky.name = 'Battle layered sky'
     sky.renderOrder = -2
-    this.scene.add(sky)
+    const skyGroup = night ? this.hideout : this.daySky
+    skyGroup.add(sky)
     this.sceneGeometries.push(skyGeometry)
     this.sceneMaterials.push(skyMaterial)
 
@@ -116,7 +122,8 @@ export class BattleScene {
       ridge.setMatrixAt(index, transformDecoration.matrix)
       ridge.setColorAt(index, new THREE.Color(index % 2 ? '#526D68' : '#3D5B6B'))
     }
-    this.world.add(ridge)
+    const landscape = night ? this.hideout : this.world
+    landscape.add(ridge)
     this.sceneGeometries.push(ridgeGeometry)
   }
 
@@ -221,6 +228,96 @@ export class BattleScene {
     }
   }
 
+  // 月夜山林仅在首次潜入时建立，重复参战复用同一组静态实例。
+  private buildHideout(): void {
+    this.hideout.name = '月夜山林匪巢'
+    this.buildSkyDome(true)
+    const moonGeo = new THREE.SphereGeometry(6, 16, 10)
+    const moonMat = new THREE.MeshBasicMaterial({ color: '#E2F1FF', fog: false, toneMapped: false })
+    const moon = new THREE.Mesh(moonGeo, moonMat)
+    moon.position.set(-42, 34, -146)
+    const soil = new THREE.CircleGeometry(120, 48).rotateX(-Math.PI / 2)
+    const ground = new THREE.Mesh(soil, getToonMaterial('#88765D', { map: getProceduralGroundTexture() }))
+    ground.position.y = -0.05
+    this.hideout.add(ground, moon)
+    this.sceneGeometries.push(soil, moonGeo)
+    this.sceneMaterials.push(moonMat)
+
+    // 三层松林和山岩环绕空地，主路留作小队潜入的视线通道。
+    const pines = new THREE.InstancedMesh(createPineTreeGeometry(), getToonMaterial('#35665A'), 150)
+    const rocks = new THREE.InstancedMesh(createRockGeometry(), getToonMaterial('#566479'), 48)
+    const matrix = new THREE.Matrix4()
+    for (const mesh of [pines, rocks]) {
+      for (let i = 0; i < mesh.count; i++) {
+        const angle = i * 2.39996
+        const radius = (mesh === pines ? 27 : 35) + 5 * (i % 4) + Math.sin(3 * i)
+        const size = (mesh === pines ? 3.8 : 11) * (1 + 0.32 * Math.cos(i))
+        matrix.makeScale(size, size * (mesh === pines ? 1.3 : 2), size)
+        mesh.setMatrixAt(i, matrix.setPosition(Math.cos(angle) * radius, 0, Math.sin(angle) * radius))
+      }
+    }
+    this.hideout.add(pines, rocks)
+
+    // 帐篷的布面、入口和支杆合批；尖桩与横梁组成可沿营地边缘重复的栅段。
+    const wood = new THREE.Color('#72472A')
+    const colored = getToonMaterial(0xffffff, { vertexColors: true })
+    const tents = new THREE.InstancedMesh(composeGeometry('hideout:tent', [
+      { geometry: coneGeometry(2.55, 3.7, 8), position: new THREE.Vector3(0, 1.8, 0), color: new THREE.Color('#E4B681') },
+      { geometry: coneGeometry(1.05, 2.3, 4), position: new THREE.Vector3(0, 1.08, 1.6), color: new THREE.Color('#392431') },
+      { geometry: cylinderGeometry(0.055, 0.085, 4.1, 5), position: new THREE.Vector3(0, 2, 0), color: wood },
+    ]), colored, 8)
+    const stakes: GeometryPart[] = [{ geometry: boxGeometry(4.25, 0.21, 0.18), position: new THREE.Vector3(0, 0.78, 0.2), color: wood }]
+    for (let i = 0; i < 7; i++) {
+      const x = (i - 3) * 0.6
+      stakes.push(
+        { geometry: cylinderGeometry(0.2, 0.23, 1.8, 6), position: new THREE.Vector3(x, 0.9, 0), color: wood },
+        { geometry: coneGeometry(0.2, 0.42, 6), position: new THREE.Vector3(x, 2, 0), color: new THREE.Color('#B58254') },
+      )
+    }
+    const fence = new THREE.InstancedMesh(composeGeometry('hideout:palisade', stakes), colored, 22)
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 ? 1 : -1
+      tents.setMatrixAt(i, matrix.makeRotationY(-side * 1.2).setPosition(side * 13, 0, 4 - Math.floor(i / 2) * 6.5))
+    }
+    for (let i = 0; i < fence.count; i++) {
+      const side = i % 2 ? 1 : -1
+      const row = Math.floor(i / 2)
+      fence.setMatrixAt(i, row < 7 ? matrix.makeRotationY(side * Math.PI / 2).setPosition(17 * side, 0, 7 - row * 4.2)
+        : matrix.identity().setPosition((row - 6.5) * 4.2 * side, 0, -20))
+    }
+    this.hideout.add(tents, fence)
+
+    // 多处火盆共用三批：盆架、明火和地面光晕，仅两处近景火光参与人物照明。
+    const sites = [[-5, 4], [5, -7], [-7, -11], [8, 5], [0, -17]] as const
+    const braziers = new THREE.InstancedMesh(composeGeometry('hideout:brazier', [
+      { geometry: cylinderGeometry(0.13, 0.33, 0.65, 6), position: new THREE.Vector3(0, 0.325, 0) },
+      { geometry: cylinderGeometry(0.55, 0.28, 0.32, 8), position: new THREE.Vector3(0, 0.76, 0) },
+    ]), getToonMaterial('#5A4037'), sites.length)
+    const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+    const flames = new THREE.InstancedMesh(composeGeometry('hideout:fire', [
+      { geometry: coneGeometry(0.46, 1.1, 6), position: new THREE.Vector3(0, 1.4, 0), color: new THREE.Color('#FF7724') },
+      { geometry: coneGeometry(0.34, 0.73, 5), position: new THREE.Vector3(0.11, 1.23, 0.14), color: new THREE.Color('#FFE393') },
+    ]), flameMat, sites.length)
+    const haloGeo = new THREE.CircleGeometry(4, 24).rotateX(-Math.PI / 2)
+    const glow = new Float32Array(haloGeo.getAttribute('position').count * 3)
+    glow.set([1, 0.27, 0.045])
+    haloGeo.setAttribute('color', new THREE.BufferAttribute(glow, 3))
+    const haloMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58, depthWrite: false, blending: THREE.AdditiveBlending })
+    const halos = new THREE.InstancedMesh(haloGeo, haloMat, sites.length)
+    sites.forEach(([x, z], i) => {
+      matrix.makeTranslation(x, 0, z)
+      for (const mesh of [braziers, flames, halos]) mesh.setMatrixAt(i, matrix)
+      if (i >= 2) return
+      const light = new THREE.PointLight('#FF8C35', 35, 10, 2)
+      light.position.set(x, 1.65, z)
+      this.fireLights.push(light)
+      this.hideout.add(light)
+    })
+    this.sceneGeometries.push(haloGeo)
+    this.sceneMaterials.push(flameMat, haloMat)
+    this.hideout.add(braziers, flames, halos)
+  }
+
   // 竞技场只在首次入场时创建。沙地、石廊、护栏、旗帜和观众各提交一批。
   private buildArena(): void {
     this.arena.name = '卡拉迪亚竞技场'
@@ -295,9 +392,10 @@ export class BattleScene {
   private syncSiegeFortifications(battleType: BattleLaunchConfig['battleType']): void {
     this.siegeGroup.traverse((object) => {
       if (object instanceof THREE.InstancedMesh) object.dispose()
-      if (object instanceof THREE.Mesh) object.geometry.dispose()
+      if (object instanceof THREE.Mesh && object !== this.gate && object !== this.ram) object.geometry.dispose()
     })
     this.siegeGroup.clear()
+    this.gate = this.ram = undefined
     if (battleType !== 'siege_attack' && battleType !== 'siege_defense') return
 
     const wallGeo = new THREE.BoxGeometry(5.6, 3.6, 2.4)
@@ -349,6 +447,23 @@ export class BattleScene {
     merlons.instanceMatrix.needsUpdate = true
     roofs.instanceMatrix.needsUpdate = true
     this.siegeGroup.add(walls, merlons, roofs)
+    // 门板和冲车各合成单网格，破门后同时让出通道，缓存几何由场景统一销毁。
+    const wood = new THREE.Color('#865734'), steel = new THREE.Color('#697279')
+    const material = getToonMaterial(0xffffff, { vertexColors: true })
+    const panels: GeometryPart[] = []
+    for (const side of [-1, 1]) {
+      panels.push({ geometry: boxGeometry(8, 4.2, 0.44), position: new THREE.Vector3(side * 4.05, 2.1, 0), color: wood })
+      for (const y of [0.65, 3.5]) panels.push({ geometry: boxGeometry(8, 0.24, 0.52), position: new THREE.Vector3(side * 4.05, y, 0), color: steel })
+    }
+    this.gate = new THREE.Mesh(composeGeometry('siege:gate', panels), material)
+    this.ram = new THREE.Mesh(composeGeometry('siege:ram', [
+      { geometry: cylinderGeometry(0.24, 0.24, 3.6, 8), position: new THREE.Vector3(0, 1.25, 0), rotation: new THREE.Euler(Math.PI / 2, 0, 0), color: wood },
+      { geometry: boxGeometry(0.6, 0.6, 0.55), position: new THREE.Vector3(0, 1.25, -1.6), color: steel },
+      { geometry: boxGeometry(1.4, 0.85, 1.8), position: new THREE.Vector3(0, 0.62, 0), color: wood },
+    ]), material)
+    this.ram.rotation.y = battleType === 'siege_defense' ? Math.PI : 0
+    this.ram.position.set(-3, 0, battleType === 'siege_defense' ? -2.75 : 2.75)
+    this.siegeGroup.add(this.gate, this.ram)
   }
 
   // 初次建立百人模型槽位，后续启动只重置战斗数据与单位位置。
@@ -357,8 +472,22 @@ export class BattleScene {
     // 按轮次重建演武名册，忽略战役后备兵和主角生命值。
     const tournament = config.battleType === 'tournament'
     if (tournament) config = createTournamentConfig(config.tournamentRound, config.tournamentLoadout)
-    this.world.visible = !tournament
+    const hideout = config.battleType === 'hideout'
+    this.world.visible = !tournament && !hideout
+    this.daySky.visible = !hideout
+    this.hideout.visible = hideout
     this.arena.visible = tournament
+    if (hideout && !this.hideout.children.length) this.buildHideout()
+    // 每次切场恢复日夜光照，月夜使用无阴影冷光，为篝火与多武器预留批次。
+    const fogColor = hideout ? '#243956' : '#C3B39C'
+    this.scene.background = new THREE.Color(fogColor)
+    this.scene.fog = new THREE.FogExp2(fogColor, hideout ? 0.024 : 0.0052)
+    this.ambient.color.set(hideout ? '#97B8EB' : '#F5EFE2')
+    this.ambient.groundColor.set(hideout ? '#30354D' : '#355748')
+    this.ambient.intensity = hideout ? 1.3 : 2.25
+    this.keyLight.color.set(hideout ? '#A1C9FF' : '#FFE0A3')
+    this.keyLight.intensity = hideout ? 1.55 : 3
+    this.keyLight.castShadow = !hideout && this.quality !== 'low'
     if (tournament && !this.flagCloth) this.buildArena()
     this.syncSiegeFortifications(config.battleType)
     const isDefense = config.battleType === 'siege_defense'
@@ -374,8 +503,7 @@ export class BattleScene {
       }
       return heroSlot ? 12 : enemy && rosterIndex === 0 ? -8 : enemy ? -4 - row * 1.8 : 12 + row * 1.8
     }
-    const playerSlots = 1 + Math.min(49, config.playerTroops.length)
-    const enemySlots = Math.min(50, Math.max(1, config.enemyTroops.length))
+    const { playerTroops, companions, allySlots: playerSlots, enemies, enemySlots } = battleRoster(config)
     const requiredSlots = playerSlots + enemySlots
     // 小规模战斗按实际人数建立槽位，切换到演武时再重建为 50v50。
     if (this.combat.units.length !== requiredSlots) {
@@ -388,13 +516,23 @@ export class BattleScene {
       const enemy = index >= playerSlots
       const rosterIndex = enemy ? index - playerSlots : index
       const heroSlot = index === 0
-      const troopId = heroSlot ? tournament ? config.enemyTroops[0]! : 'heavy_cav'
-        : (enemy ? config.enemyTroops[rosterIndex] : config.playerTroops[rosterIndex - 1]) ?? 'militia'
+      const companion = companions[index - 1]
+      const troopId = heroSlot ? tournament ? enemies[0]! : 'heavy_cav'
+        : (enemy ? enemies[rosterIndex] : companion?.troopId ?? playerTroops[rosterIndex - 1 - companions.length]) ?? 'militia'
       const troop = troopById.get(troopId) ?? troopById.get('militia')!
-      const profile = heroSlot ? config.heroProfile : undefined
+      const profile = heroSlot ? config.heroProfile : companion
       const row = Math.floor(rosterIndex / 10)
       let x = heroSlot ? 0 : (rosterIndex % 10 - 4.5) * (isSiege ? 1.45 : 1.7)
       let z = computeSpawnZ(enemy, heroSlot, rosterIndex, row)
+      if (hideout) {
+        // 守卫分驻前哨和营地深处，突击队从林间入口列队。
+        z = enemy ? 1.5 - Math.floor(rosterIndex / 4) * 4.5 % 18 : heroSlot ? 16 : 18 + row
+        if (enemy) x = (rosterIndex % 4 - 1.5) * 4 + Math.floor(rosterIndex / 16) * 0.95
+      }
+      if (companion) {
+        x = (index % 2 ? -1 : 1) * (1.9 + Math.floor((index - 1) / 2) % 4 * 1.8)
+        z = (hideout ? 16 : computeSpawnZ(false, true, 0, 0)) + Math.floor((index - 1) / 8) * 1.8
+      } else if (!enemy && !heroSlot && !hideout && companions.length) z += 1.8
       if (tournament) {
         // 首轮四角朝内，组队赛并肩对阵，决赛沿中轴线起步。
         const freeForAll = config.tournamentRound === 1
@@ -402,7 +540,7 @@ export class BattleScene {
         z = freeForAll ? Math.cos(index * Math.PI / 2) * 10 : enemy ? -8 : 8
       }
       const weapon = profile?.weapon ?? troop.weapon
-      const mounted = profile?.hasHorse ?? troop.mounted
+      const mounted = !hideout && (companion?.mounted ?? profile?.hasHorse ?? troop.mounted)
       const hasShield = heroSlot ? weapon === 'dao' : troop.hasShield
       const accentColor = enemy ? '#71809A' : profile?.accentColor
       const unit = this.combat.units[index]
@@ -429,6 +567,10 @@ export class BattleScene {
       unit.updateLod0 ??= (rig, deltaSeconds) => this.animateUnit(unit, rig, deltaSeconds)
     }
     this.combat.startBattle(config)
+    if (hideout) {
+      this.camera.yaw = 0
+      this.combat.announce('月夜潜入 · 清剿匪巢')
+    }
     if (tournament) {
       this.camera.yaw = 0
       for (const unit of this.combat.units) unit.facing = Math.atan2(-unit.position.x, -unit.position.z)
@@ -476,7 +618,7 @@ export class BattleScene {
   setQuality(quality: QualityLevel): void {
     this.quality = quality
     this.manager.setShadowQuality(quality)
-    this.keyLight.castShadow = quality !== 'low'
+    this.keyLight.castShadow = !this.hideout.visible && quality !== 'low'
     this.lod.setQuality(quality)
   }
 
@@ -559,9 +701,18 @@ export class BattleScene {
   update(dt: number, input: Parameters<CombatEngine['update']>[1], width: number, height: number): void {
     if (this.camera.isOverview) this.camera.panOverview(-input.lookX * 0.14, input.lookY * 0.14)
     this.combat.update(dt, input, width, height)
+    if (this.gate && this.ram) {
+      this.gate.visible = this.ram.visible = this.combat.gateHp > 0
+      const side = this.combat.battleType === 'siege_defense' ? -1 : 1
+      this.ram.position.z = side * (2.36 + 0.35 * Math.sin(this.combat.time * Math.PI / 0.8))
+    }
     if (this.combat.heroDown && !this.heroDownObserved) this.camera.setOverview(true)
     this.heroDownObserved = this.combat.heroDown
     this.camera.update(dt, this.heroPosition, this.mounted)
+    if (this.hideout.visible) {
+      // 只更新灯光强度，静态营地矩阵不逐帧上传。
+      for (const fire of this.fireLights) fire.intensity = 35 + Math.sin(this.frameTime * 10 + fire.position.x) * 3
+    }
     if (this.arena.visible && this.flagCloth) {
       // 跟随镜头贴近栏杆时从上方俯看，避免石墙遮挡主角。
       const camera = this.camera.camera
@@ -624,7 +775,9 @@ export class BattleScene {
     const highGuard = unit.blockDir === 'up' ? guard : unit.blockDir === 'down' ? -guard : 0
     const sideGuard = unit.blockDir === 'left' ? guard : unit.blockDir === 'right' ? -guard : 0
     const parry = unit.hasShield ? 0 : guard
-    const draw = unit.weapon === 'bow' ? (unit.isHero && this.combat.aiming ? 1 : phase) : 0
+    const crossbow = unit.weaponSubType === 'crossbow'
+    const throwing = unit.weaponSubType === 'throwing'
+    const draw = unit.weapon === 'bow' && !throwing ? (unit.isHero && this.combat.aiming ? 1 : phase) : 0
     // 斩击先蓄力再转体；枪刺前送右肩，受击时反向后仰。
     rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, -recoil * 0.29 + speed * 0.10 + couch * 0.24 + overhead * (strike * 0.36 - windup * 0.3) + strike * 0.15 - highGuard * 0.12, 14, dt)
     rig.bodyPivot.rotation.y = THREE.MathUtils.damp(rig.bodyPivot.rotation.y, slash * 0.82 - thrust * 0.42 + draw * 0.35 + sideGuard * 0.48, 15, dt)
@@ -643,6 +796,22 @@ export class BattleScene {
     rig.weaponAnchor.rotation.x = couch ? Math.PI / 2 - rig.rightArm.rotation.x - rig.bodyPivot.rotation.x
       : unit.weapon === 'bow' ? draw * 1.48 : 0.44 + thrust * 2.36 + overhead * (windup * 1.56 + strike * 2.42) + Math.abs(slash) * 1.5 + parry * 0.98
     rig.weaponAnchor.rotation.z = parry * (sideGuard * 0.35 + highGuard * 1.4) + slash * 0.84
+    // 十字弩平托后压低上弦，投枪过肩前掷，双手剑由左臂同步助力。
+    if (crossbow) {
+      const reload = Math.min(1, unit.cooldown / 1.65)
+      rig.rightArm.rotation.x = -1.24 + reload * 0.58
+      rig.rightArm.rotation.z = -0.28
+      rig.leftArm.rotation.x = -1.35 + reload * 0.72
+      rig.leftArm.rotation.z = 0.52
+      rig.weaponAnchor.rotation.x = -rig.rightArm.rotation.x + reload * 0.36
+    } else if (throwing) {
+      rig.rightArm.rotation.x = -0.4 - windup * 3.1 - strike * 1.15
+      rig.weaponAnchor.rotation.x = -rig.rightArm.rotation.x + 0.7 + phase * 0.84
+    } else if (unit.weaponSubType === 'two_handed') {
+      rig.leftArm.rotation.x = rig.rightArm.rotation.x - 0.15
+      rig.leftArm.rotation.z = 0.7 - slash * 0.4
+      rig.rightArm.rotation.z -= 0.4
+    }
     rig.head.rotation.z = -stagger * 0.1
     if (rig.cape) {
       rig.cape.rotation.x = 0.13 + speed * 0.52 + Math.sin(this.frameTime * 7 + unit.id) * speed * 0.07
@@ -679,6 +848,12 @@ export class BattleScene {
     this.arena.traverse((object) => {
       if (object instanceof THREE.InstancedMesh) object.dispose()
     })
+    this.hideout.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh) object.dispose()
+    })
+    this.fireLights.length = 0
+    this.hideout.clear()
+    this.daySky.clear()
     this.arena.clear()
     for (const geometry of this.sceneGeometries) geometry.dispose()
     this.sceneGeometries.length = 0

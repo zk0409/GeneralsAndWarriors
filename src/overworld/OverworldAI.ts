@@ -116,12 +116,28 @@ export class OverworldAI {
     this.lowFrequencyAccumulator = 0
     const playerX = this.gameStore.playerMapPos.x
     const playerZ = this.gameStore.playerMapPos.z
+    const vision = 1 + this.gameStore.activeSkillModifiers.vision + (this.gameStore.culturePassives.visionBonus ?? 0)
+    for (const camp of this.worldStore.banditHideouts) {
+      if (camp.discovered || camp.respawnDay || Math.hypot(camp.x - playerX, camp.z - playerZ) > 12 * vision) continue
+      camp.discovered = true
+      this.gameStore.grantSkillXp('scouting', 80)
+    }
     for (const agent of this.agents.values()) {
       if (agent.entity.defeated) continue
       const dx = playerX - agent.entity.x
       const dz = playerZ - agent.entity.z
       const distance = Math.hypot(dx, dz)
-      const power = this.worldStore.assessEncounter(agent.entity.id, this.gameStore.playerPowerScore).estimatedPower
+      if (!agent.entity.spotted && distance <= 40 * vision) {
+        agent.entity.spotted = true
+        this.gameStore.grantSkillXp('scouting', 24)
+      }
+      // 任务追兵锁定商队，村匪停留在勒索点，不受普通逃跑逻辑干扰。
+      if (agent.entity.questId) {
+        const caravan = this.worldStore.questCaravans.find(group => group.questId === agent.entity.questId)
+        if (caravan) this.moveEntity(agent.entity, caravan.x, caravan.z, logicDt * 1.2)
+        continue
+      }
+      const power = partyPower(agent.entity.troops)
       const canChase = distance <= 22 && this.worldStore.retreatImmunityRemaining <= 0
       if (canChase && power >= this.gameStore.playerPowerScore * 0.75) agent.mode = 'chase'
       else if (canChase) agent.mode = 'evade'
@@ -137,6 +153,8 @@ export class OverworldAI {
       }
       this.moveAgent(agent, logicDt)
     }
+    this.updateClanParties(logicDt)
+    this.updateQuestCaravans(logicDt)
     this.updateWorldLords(logicDt)
     this.updateVillagerParties(logicDt)
     this.updatePlayerCaravans(logicDt)
@@ -145,6 +163,12 @@ export class OverworldAI {
   }
 
   pushEnemyAwayAfterRetreat(enemyId: string, playerX: number, playerZ: number): boolean {
+    if (this.worldStore.raidTargetId === enemyId) {
+      this.worldStore.raidTargetId = null
+      this.worldStore.raidParty = []
+      this.worldStore.startRetreatImmunity(3)
+      return true
+    }
     const agent = this.agents.get(enemyId)
     const lord = this.worldStore.worldLords.find((entry) => entry.id === enemyId)
     if (lord) {
@@ -224,6 +248,7 @@ export class OverworldAI {
       if (!current.has(id)) {
         this.unmountAgent(agent)
         this.agents.delete(id)
+        this.routes.delete(id)
       }
     }
   }
@@ -265,17 +290,22 @@ export class OverworldAI {
   // 商队用金色骑乘棋子和家族旗，离开可见范围时只卸载模型。
   private updateSandboxMeshes(): void {
     const current = new Set<string>()
-    for (const entity of [...this.worldStore.worldLords, ...this.worldStore.villagerParties, ...this.worldStore.playerCaravans]) {
+    const world = this.worldStore
+    // 匪巢仅在发现后显示，商队与分队沿用家族旗帜。
+    for (const entity of [...world.worldLords, ...world.villagerParties, ...world.playerCaravans, ...world.clanParties,
+      ...world.questCaravans, ...world.banditHideouts.filter(c => c.discovered && !c.respawnDay)]) {
       if (!this.isActive(entity.x, entity.z)) continue
       const isLord = 'troops' in entity
       const isCaravan = 'guards' in entity
-      const color = isCaravan ? this.gameStore.hero.banner.bgColor : factionColors.get(entity.factionId) ?? '#D9A441'
+      const isCamp = 'discovered' in entity
+      const color = isCamp ? '#A63E32' : 'factionId' in entity ? factionColors.get(entity.factionId) ?? '#D9A441'
+        : this.gameStore.hero.banner.bgColor
       current.add(entity.id)
       let mesh = this.sandboxMeshes.get(entity.id)
       if (!mesh) {
         mesh = new THREE.Group()
         mesh.name = entity.id
-        const token = new THREE.Mesh(getLod2Geometry(isLord || isCaravan), getToonMaterial(isCaravan ? '#E8AC35' : isLord ? color : '#B69D73'))
+        const token = new THREE.Mesh(getLod2Geometry(!isCamp && (isLord || isCaravan)), getToonMaterial(isCaravan ? '#E8AC35' : isLord ? color : '#B69D73'))
         token.scale.setScalar(isLord ? 1.7 : isCaravan ? 1.5 : 1.15)
         token.position.y = 0.18
         const pole = new THREE.Mesh(this.poleGeometry, getToonMaterial('#62472E'))
@@ -298,7 +328,8 @@ export class OverworldAI {
   private isActive(x: number, z: number): boolean {
     const playerX = this.gameStore.playerMapPos.x
     const playerZ = this.gameStore.playerMapPos.z
-    if (Math.hypot(x - playerX, z - playerZ) > 120 * (1 + (this.gameStore.culturePassives.visionBonus ?? 0))) return false
+    if (Math.hypot(x - playerX, z - playerZ) > 120 * (1 + (this.gameStore.culturePassives.visionBonus ?? 0)
+      + this.gameStore.activeSkillModifiers.vision)) return false
     const config = this.worldStore.worldConfig
     const size = config.chunkSize
     return this.chunkManager.isChunkLoaded(Math.floor(x / size), Math.floor(z / size))
@@ -347,6 +378,93 @@ export class OverworldAI {
       if (Math.hypot(lord.x - playerX, lord.z - playerZ) >= 3.8) continue
       this.onEncounter?.(lord.id)
       return
+    }
+  }
+
+  // 防御分队围绕封地截击，进攻分队优先寻找敌对领主，均衡分队沿途清匪。
+  private updateClanParties(dt: number): void {
+    const world = this.worldStore
+    const territory = settlements.filter(town => world.townStates[town.id]?.ownerId === 'player')
+    const home = territory.length ? territory : settlements.filter(town => town.culture === this.gameStore.hero.cultureId)
+    for (const group of [...world.clanParties]) {
+      const leader = this.gameStore.companions.find(c => c.id === group.leaderId)
+      const strength = partyPower(group.troops)
+      if (!leader || !strength) {
+        this.gameStore.recallClanParty(group.id)
+        this.routes.delete(group.id)
+        continue
+      }
+      const power = strength * (1 + leader.skills.tactics / 600) + leader.skills.leadership
+      const aggressive = group.stance === 'aggressive', defensive = group.stance === 'defensive'
+      const distance = (target: { x: number; z: number }) => Math.hypot(target.x - group.x, target.z - group.z)
+      const nearHome = (target: { x: number; z: number }) => home.some(t => Math.hypot(t.x - target.x, t.z - target.z) < 32)
+      // 先选威胁，不追逐任务专属队伍，也不抢主线首领。
+      const bandits = world.worldEnemies.filter(e => !e.defeated && !e.questId
+        && !enemyTemplates.find(t => t.id === e.templateId)?.boss && distance(e) < (aggressive ? 95 : 55))
+      const enemies = world.worldLords.filter(lord => lord.action !== 'resting' && world.isFactionHostile(lord.factionId)
+        && (aggressive || distance(lord) < 50 || nearHome(lord)))
+      const threats = [...enemies, ...bandits].filter(e => (!defensive || nearHome(e)) && partyPower(e.troops) > 0
+        && partyPower(e.troops) <= power * (aggressive ? 1.15 : 1))
+      const priority = (enemy: typeof threats[number]) => distance(enemy) - (aggressive && 'factionId' in enemy ? 200 : 0)
+      const target = threats.sort((a, b) => priority(a) - priority(b))[0]
+      if (!target) {
+        const circuit = aggressive ? settlements.filter(t => t.settlementType !== 'village') : home
+        const current = circuit.findIndex(t => t.id === group.targetId)
+        const next = current < 0 ? circuit.reduce((a, b) => distance(a) < distance(b) ? a : b)
+          : distance(circuit[current]!) < 4 ? circuit[(current + 1) % circuit.length]! : circuit[current]!
+        group.action = defensive ? 'defend' : 'patrol'
+        group.targetId = next.id
+        if (distance(next) > 3) this.moveEntity(group, next.x, next.z, dt)
+        continue
+      }
+      group.action = 'factionId' in target ? 'attack_lord' : 'hunt_bandits'
+      group.targetId = target.id
+      this.moveEntity(group, target.x, target.z, dt * (1.1 + leader.skills.scouting / 1000))
+      if (distance(target) > 3.5) continue
+      // 战损写回分队本身，败军带伤员归队，胜方保留可恢复的伤员。
+      const opposition = partyPower(target.troops)
+      const win = power >= opposition
+      for (const stack of group.troops) {
+        const losses = win ? Math.round(stack.count * opposition / power * 0.45) : stack.count
+        stack.count -= losses
+        stack.wounded += Math.round(losses * 0.4)
+      }
+      if (win) {
+        world.markEnemyDefeated(target.id)
+        this.gameStore.renown += 'factionId' in target ? 4 : 1
+        this.routes.delete(target.id)
+      } else this.gameStore.recallClanParty(group.id)
+      group.targetId = undefined
+      this.routes.delete(group.id)
+    }
+  }
+
+  // 出发一段路后生成一次埋伏。追兵贴近商队才造成损失，玩家可在路上拦截。
+  private updateQuestCaravans(dt: number): void {
+    const world = this.worldStore
+    for (const group of [...world.questCaravans]) {
+      const quest = this.gameStore.activeQuests.find(q => q.id === group.questId)
+      const target = world.getTownConfig(group.destinationId)
+      if (!quest || !target) continue
+      const origin = world.getTownConfig(quest.townId)!
+      if (!group.ambushed && Math.hypot(group.x - origin.x, group.z - origin.z) >= 22) {
+        group.ambushed = true
+        world.worldEnemies.push({ id: `ambush_${quest.id}`, questId: quest.id, templateId: 'bandit_small',
+          ...this.findNearestWalkable(group.x + 10, group.z - 9),
+          troops: [{ troopId: 'looter', count: 10, wounded: 0, xpPool: 0 }] })
+      }
+      const enemy = world.worldEnemies.find(e => e.questId === quest.id && !e.defeated)
+      if (enemy && Math.hypot(group.x - enemy.x, group.z - enemy.z) < 4) {
+        group.attackProgress += dt
+        if (group.attackProgress >= 1) {
+          group.guards--
+          group.attackProgress--
+        }
+      } else this.moveEntity(group, target.x, target.z, dt * 0.78)
+      if (group.guards <= 0 || !world.isOpenCity(group.destinationId) || Math.hypot(group.x - target.x, group.z - target.z) < 4.2) {
+        this.gameStore.updateEscort(group.id)
+      }
+      if (!world.questCaravans.includes(group)) this.routes.delete(group.id)
     }
   }
 
@@ -399,7 +517,7 @@ export class OverworldAI {
         return town.settlementType === 'village' && state && state.raidedUntilDay <= day
           && this.worldStore.areFactionsAtWar(lord.factionId, state.ownerFactionId)
       }).sort((a, b) => distance(a) - distance(b))[0]
-      const bandit = this.worldStore.worldEnemies.filter((entry) => !entry.defeated
+      const bandit = this.worldStore.worldEnemies.filter((entry) => !entry.defeated && !entry.questId
         && !enemyTemplates.find((template) => template.id === entry.templateId)?.boss
         && partyPower(entry.troops) < power && distance(entry) < 42)
         .sort((a, b) => distance(a) - distance(b))[0]
@@ -416,7 +534,7 @@ export class OverworldAI {
         if (distance(village) < 3.5) {
           lord.actionProgress += dt
           if (lord.actionProgress >= 3) {
-            this.worldStore.raidVillage(village.id)
+            this.worldStore.raidVillage(village.id, false)
             lord.actionProgress = 0
             lord.action = 'patrol'
           }

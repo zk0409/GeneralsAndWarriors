@@ -4,14 +4,16 @@ import enemyPartiesJson from './config/enemyParties.json'
 import townsJson from './config/towns.json'
 import { bgmManager } from './audio/BgmManager'
 import { BattleScene } from './battle/BattleScene'
-import { buildBattleConfig } from './battle/CampaignBattleConfig'
+import { battleModifiers, buildBattleConfig } from './battle/CampaignBattleConfig'
 import { createSkirmish50v50Config, createTournamentConfig, simulateSendTroops, type BattleLaunchConfig } from './battle/CombatEngine'
 import { audioSynth } from './engine/AudioSynth'
 import KingdomModal from './ui/KingdomModal.vue'
+import ClanModal from './ui/ClanModal.vue'
 import { InputManager } from './engine/InputManager'
 import { RendererManager } from './engine/RendererManager'
 import { OverworldScene } from './overworld/OverworldScene'
 import { useGameStore } from './store/useGameStore'
+import { prepareBattleResult, type CampaignResult } from './store/gameProgression'
 import { useSaveStore, type SaveSlotId } from './store/useSaveStore'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useWorldStore } from './store/useWorldStore'
@@ -49,16 +51,18 @@ const isPortrait = ref(false)
 const showPause = ref(false)
 const showSettings = ref(false)
 const showKingdom = ref(false)
+const showClan = ref(false)
 const showTown = ref(false)
 const showParty = ref(false)
 const townId = ref<string | null>(null)
 const showEncounter = ref(false)
-const encounterMode = ref<'field' | 'siege_attack' | 'siege_defense'>('field')
+type EncounterMode = 'field' | 'siege_attack' | 'siege_defense' | 'hideout'
+const encounterMode = ref<EncounterMode>('field')
 const siegeTownId = ref<string | null>(null)
 const encounterEnemyId = ref<string | null>(null)
 const encounterAssessment = ref<EncounterAssessment | null>(null)
 const showBattleResult = ref(false)
-const battleResult = ref<BattleResultSummary | null>(null)
+const battleResult = ref<CampaignResult | null>(null)
 const toast = ref('')
 const stats = ref<BattleDebugStats>({
   fps: 0, drawCalls: 0, triangles: 0, lod0: 0, lod1: 0, lod2: 0, culled: 0, activeChunks: 0,
@@ -72,7 +76,7 @@ let toastTimer = 0
 let battleResultTimer = 0
 let presentedResult: BattleResultSummary | null = null
 let activeEnemyTemplateId: string | null = null
-let activeBattleMode: 'field' | 'siege_attack' | 'siege_defense' = 'field'
+let activeBattleMode: EncounterMode = 'field'
 let activeSiegeTownId: string | null = null
 let partyCountsBeforeBattle: Record<string, number> = {}
 let activeBattleIsSkirmish = false
@@ -83,8 +87,10 @@ const arenaNotice = ref('')
 
 const overworldScene = computed(() => scene.value instanceof OverworldScene ? scene.value : null)
 const battleScene = computed(() => scene.value instanceof BattleScene ? scene.value : null)
+const campaignModifiers = computed(() => battleModifiers(game.activeSkillModifiers))
 const playerFlagHex = computed(() => game.kingdom ? flagHexByColor[game.kingdom.flagColor] : game.hero.banner.bgColor)
 const enemyName = computed(() => {
+  if (encounterMode.value === 'hideout') return game.banditHideouts.find(c => c.id === encounterEnemyId.value)?.name ?? '强盗藏身处'
   if (encounterMode.value === 'siege_attack' && siegeTownId.value) {
     const targetTown = towns.find((entry) => entry.id === siegeTownId.value)
     return `${targetTown?.name ?? '敌方据点'}守军`
@@ -98,7 +104,7 @@ const enemyName = computed(() => {
   }
   return baseName
 })
-const modalOpen = computed(() => showTown.value || showParty.value || showEncounter.value || showSettings.value || showKingdom.value || showBattleResult.value)
+const modalOpen = computed(() => showTown.value || showParty.value || showClan.value || showEncounter.value || showSettings.value || showKingdom.value || showBattleResult.value)
 
 function notify(message: string): void {
   toast.value = message
@@ -106,15 +112,31 @@ function notify(message: string): void {
   toastTimer = window.setTimeout(() => { toast.value = '' }, 2200)
 }
 
+// 铭牌、任务追踪与地面点击共用夜袭判定，白天到达时留在营地外等候玩家决定。
+function openHideout(id: string): void {
+  if (modalOpen.value || !overworldScene.value) return
+  const assessment = game.startHideoutRaid(id)
+  if (!assessment) return notify('夜袭时段为 20 时至次日 5 时，请在匪巢附近等待')
+  overworldScene.value.setWaiting(false)
+  encounterMode.value = 'hideout'
+  encounterEnemyId.value = id
+  siegeTownId.value = null
+  encounterAssessment.value = game.companionPower ? world.assessEncounter(id, assessment.playerPower + game.companionPower) : assessment
+  showEncounter.value = true
+}
+
 function setupOverworld(sceneInstance: OverworldScene): void {
   sceneInstance.onEnterTown = (id) => {
+    // 行军控制器按目标编号回调抵达事件，匪巢不打开城镇设施。
+    if (game.banditHideouts.some(c => c.id === id)) return openHideout(id)
     arenaNotice.value = ''
     townId.value = id
     showTown.value = true
     inputs?.resetTransientInputs()
   }
   sceneInstance.onEncounter = (id) => {
-    if (showEncounter.value || showTown.value || showParty.value || showKingdom.value) return
+    if (modalOpen.value) return
+    if (game.banditHideouts.some(c => c.id === id)) return openHideout(id)
     // 主动拜访领主时，即使身处己方城门也保留交谈选项。
     const lord = world.worldLords.find((entry) => entry.id === id)
     if (lord && (lord.action === 'resting' || !lord.troops.some(stack => stack.count > 0))) return
@@ -215,7 +237,20 @@ function initializeRenderer(): boolean {
         scene.value.update(dt, modalOpen.value, scene.value.timeScale)
         manager!.stats.activeChunks = scene.value.chunkManager.getActiveChunkCount()
       } else if (scene.value instanceof BattleScene && inputs) {
+        const hero = scene.value.combat.hero
+        const previousCooldown = hero.cooldown
         scene.value.update(dt, inputs.sample(), window.innerWidth, window.innerHeight)
+        // 引擎内建单手、双手与拉弓速度；其余三种武器仅在动作起始帧缩短一次冷却。
+        if (!activeBattleIsSkirmish && !activeBattleIsTournament && hero.cooldown > previousCooldown && hero.attackTime > 0) {
+          const m = campaignModifiers.value
+          if (hero.weaponSubType === 'polearm' && hero.hitPending) {
+            hero.cooldown /= m.polearmSpeedMul
+            hero.windup /= m.polearmSpeedMul
+            hero.attackDuration /= m.polearmSpeedMul
+            hero.attackTime /= m.polearmSpeedMul
+          } else if (hero.weaponSubType === 'crossbow') hero.cooldown /= m.crossbowSpeedMul
+          else if (hero.weaponSubType === 'throwing') hero.cooldown /= m.throwingSpeedMul
+        }
         inputs.endFrame()
       }
     }
@@ -253,6 +288,7 @@ function openOverworld(): void {
   showPause.value = false
   showTown.value = false
   showParty.value = false
+  showClan.value = false
   showEncounter.value = false
   showKingdom.value = false
 }
@@ -313,6 +349,8 @@ function engageEncounter(sendTroops = false): void {
   if (!assessment || appState.value !== 'OVERWORLD') return
   activeBattleMode = encounterMode.value
   activeSiegeTownId = siegeTownId.value
+  // 玩家确认开战后才计算架设器械的工期；取消围攻不耗时、不授予工程经验。
+  if (activeBattleMode === 'siege_attack' && activeSiegeTownId) game.prepareSiege(activeSiegeTownId)
   partyCountsBeforeBattle = {}
   for (const stack of game.party) {
     partyCountsBeforeBattle[stack.troopId] = (partyCountsBeforeBattle[stack.troopId] ?? 0) + stack.count
@@ -329,23 +367,26 @@ function engageEncounter(sendTroops = false): void {
   }
   activeEnemyTemplateId = activeBattleMode === 'siege_attack'
     ? activeSiegeTownId === 'heifeng' ? 'heifeng_boss' : 'elite_large'
-    : enemy?.templateId ?? enemyLordId ?? 'rebel_medium'
+    : activeBattleMode === 'hideout' ? 'hideout' : enemy?.templateId ?? enemyLordId ?? 'rebel_medium'
   world.encounterLordId = null
   showEncounter.value = false
+  // 夜袭始终采用遭遇时的健康精锐快照，亲征和坐镇的后备兵均不得混入。
+  const playerStacks = activeBattleMode === 'hideout' ? assessment.playerTroops ?? [] : game.party
+  const skillModifiers = campaignModifiers.value
   if (sendTroops) {
     // 保留地图并暂停推进，待玩家确认缴获与收押后统一写回战役。
     activeBattleIsSkirmish = activeBattleIsTournament = false
-    battleResult.value = simulateSendTroops({
-      playerParty: [...game.party, ...garrison], enemyParty: assessment.enemyTroops ?? enemy?.troops ?? [], mode: activeBattleMode,
+    battleResult.value = prepareBattleResult(simulateSendTroops({
+      playerParty: [...playerStacks, ...garrison], enemyParty: assessment.enemyTroops ?? enemy?.troops ?? [], mode: activeBattleMode, skillModifiers,
       tacticsLevel: game.hero.stats.leadership + (game.kingdom?.generals.some(g => g.appointment === 'companion' && g.trait === 'strategist') ? 3 : 0),
-      heroPowerBonus: (game.hero.stats.might + game.companionMightBonus) * 12 + game.hero.stats.vitality * 5 + game.hero.level * 20, enemyLordId,
-    })
+      heroPowerBonus: (game.hero.stats.might + game.companionMightBonus) * 12 + game.hero.stats.vitality * 5 + game.hero.level * 20 + game.companionPower, enemyLordId,
+    }), activeBattleMode, true)
     appState.value = 'BATTLE_RESULT'
     showBattleResult.value = true
     return
   }
   const config = buildBattleConfig(game, enemy, {
-    battleType: activeBattleMode, enemyStacks: assessment.enemyTroops, allyGarrisonStacks: garrison,
+    battleType: activeBattleMode, playerStacks, enemyStacks: assessment.enemyTroops, allyGarrisonStacks: garrison, skillModifiers,
   })
   switchToBattle({ ...config, enemyLordId })
 }
@@ -354,6 +395,16 @@ function retreatEncounter(): void {
   const current = overworldScene.value
   const enemyId = encounterEnemyId.value
   world.encounterLordId = null
+  // 撤离匪巢仅解散突击队，营地和关联任务仍可再次挑战。
+  if (encounterMode.value === 'hideout') {
+    world.raidParty = []
+    world.raidTargetId = null
+    encounterMode.value = 'field'
+    encounterEnemyId.value = null
+    encounterAssessment.value = null
+    showEncounter.value = false
+    return
+  }
   // 礼貌告辞不驱赶领主，也不会触发撤退保护或守城损失。
   if (encounterAssessment.value?.hostile === false) {
     showEncounter.value = false
@@ -378,7 +429,7 @@ function retreatEncounter(): void {
   notify('撤退成功（3 秒遇敌保护）')
 }
 
-function finishBattleResult(selection?: BattleResultSummary): void {
+function finishBattleResult(selection?: CampaignResult): void {
   // 只结算一次；战役结果回写世界后立即自动存档。
   if (!battleResult.value) return
   const result = selection ?? battleResult.value
@@ -419,6 +470,15 @@ function finishBattleResult(selection?: BattleResultSummary): void {
         const capturedName = towns.find((entry) => entry.id === activeSiegeTownId)?.name ?? '据点'
         postBattleNotice = `攻克${capturedName}！已收归麾下领地`
       }
+    } else if (activeBattleMode === 'hideout') {
+      // 世界商店清除营地后会自动完成同一实体的任务，不再手工发放第二份奖励。
+      if (result.victory && encounterEnemyId.value) {
+        const quest = game.activeQuests.find(q => q.targetId === encounterEnemyId.value)
+        world.markEnemyDefeated(encounterEnemyId.value, game.day)
+        postBattleNotice = quest ? `匪巢肃清 · 委托完成 +${quest.rewardGold} 第纳尔` : '匪巢肃清，附近商路恢复平静'
+      }
+      world.raidParty = []
+      world.raidTargetId = null
     } else if (result.victory && encounterEnemyId.value) {
       world.markEnemyDefeated(encounterEnemyId.value, game.day)
       world.maintainWorldEnemies()
@@ -468,7 +528,7 @@ function showBattleResultIfNeeded(): void {
     return
   }
   presentedResult = state.result
-  battleResult.value = state.result
+  battleResult.value = activeBattleIsSkirmish ? state.result : prepareBattleResult(state.result, activeBattleMode, false)
   appState.value = 'BATTLE_RESULT'
   showBattleResult.value = true
   inputs?.resetTransientInputs()
@@ -557,6 +617,7 @@ function returnToMainMenu(): void {
   showBattleResult.value = false
   showSettings.value = false
   showKingdom.value = false
+  showClan.value = false
 }
 
 function retreatFromBattle(): void {
@@ -610,21 +671,16 @@ watch(() => [game.hero.originId, game.hero.equipment.horseId], () => {
   // 出身主题或战马槽变化时即时刷新大地图主角棋子。
   overworldScene.value?.party.refreshHeroVisual()
 })
-watch([showTown, showParty, showEncounter, showSettings, showKingdom, showBattleResult], ([townOpen, partyOpen, encounterOpen, settingsOpen, kingdomOpen], [wasTownOpen, wasPartyOpen, wasEncounterOpen, wasSettingsOpen, wasKingdomOpen]) => {
+watch([showTown, showParty, showEncounter, showSettings, showKingdom, showClan, showBattleResult], (open, previous) => {
   // 模态打开时暂停世界并清空地图触点，城镇或军帐关闭后自动存档。
-  if (townOpen || partyOpen || encounterOpen || settingsOpen) inputs?.resetTransientInputs()
+  if (modalOpen.value) inputs?.resetTransientInputs()
   const current = overworldScene.value
   if (current) {
     current.modalOpen = modalOpen.value
     current.camera.enabled = !current.modalOpen
   }
-  if (appState.value === 'OVERWORLD' && (
-    (wasTownOpen && !townOpen)
-    || (wasPartyOpen && !partyOpen)
-    || (wasEncounterOpen && !encounterOpen)
-    || (wasSettingsOpen && !settingsOpen)
-    || (wasKingdomOpen && !kingdomOpen)
-  )) saveStore.autoSave()
+  // 战报由结算流程自行存档，其他面板收起时保存任命、任务和装备。
+  if (appState.value === 'OVERWORLD' && previous.slice(0, -1).some((wasOpen, i) => wasOpen && !open[i])) saveStore.autoSave()
 })
 
 onMounted(() => {
@@ -673,7 +729,7 @@ onBeforeUnmount(() => {
       @confirm="startNewGame"
       @cancel="appState = 'MAIN_MENU'"
     />
-    <OverworldHUD v-if="overworldScene" :scene="overworldScene" :player-flag-hex="playerFlagHex" @open-party="showParty = true" />
+    <OverworldHUD v-if="overworldScene" :scene="overworldScene" :player-flag-hex="playerFlagHex" @open-party="showParty = true" @open-clan="showClan = true" />
     <BattleHUD
       v-if="battleScene && inputs && appState === 'BATTLE_ACTIVE'"
       :input="inputs"
@@ -720,6 +776,7 @@ onBeforeUnmount(() => {
       @wait="overworldScene?.setMoveSpeedScale(2); overworldScene?.setWaiting(true)"
       @visit-lord="overworldScene?.approachLord($event)" />
     <KingdomModal v-model="showKingdom" @siege-attack="openSiegeAttackEncounter" @siege-defense="openSiegeDefenseEncounter" />
+    <ClanModal v-if="showClan" v-model="showClan" />
     <PartyModal v-model="showParty" />
     <EncounterModal v-model="showEncounter" :assessment="encounterAssessment" :enemy-name="enemyName" :mode="encounterMode" @engage="engageEncounter()" @send-troops="engageEncounter(true)" @retreat="retreatEncounter" />
     <SettingsModal v-model="showSettings" :notice="toast" @toggle-fullscreen="toggleFullscreen" />

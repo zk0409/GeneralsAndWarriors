@@ -2,6 +2,10 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useGameStore } from './useGameStore'
 import { useWorldStore } from './useWorldStore'
+import { heroDevelopment } from './gameSkills'
+import { clanThresholds } from './gameClan'
+import companionsJson from '../config/companions.json'
+import questsJson from '../config/quests.json'
 import type { CustomWeapon, LordAction, PlayerCaravan, VillagerParty, WorldLordEntity } from '../types/overworld'
 import factionsJson from '../config/factions.json'
 import settlementsJson from '../config/settlements.json'
@@ -11,6 +15,8 @@ import workshops from '../config/workshops.json'
 import smithing from '../config/smithingParts.json'
 import type {
   ClanBanner,
+  ClanRoles,
+  Companion,
   CultureId,
   EquippedHeroState,
   HeroOriginId,
@@ -38,7 +44,7 @@ const legacyTowns: Record<string, string> = {
 const troopIds = new Set(troopsJson.map((troop) => troop.id))
 const factionIds = new Set([...factionsJson.map((faction) => faction.id), 'player'])
 const cityIds = new Set(settlementsJson.filter((town) => town.settlementType === 'town').map((town) => town.id))
-const saveVersion = '2.2.0'
+const saveVersion = '2.3.0'
 
 export type SaveSlotId = 'auto' | 'slot_1' | 'slot_2' | 'slot_3'
 
@@ -115,7 +121,7 @@ function normalizeHero(value: unknown): HeroState | null {
     sigilColor: typeof bannerValue.sigilColor === 'string' ? bannerValue.sigilColor : '#D9A441',
     iconId: typeof bannerValue.iconId === 'string' ? bannerValue.iconId : 'eagle',
   }
-  return {
+  const hero: HeroState = {
     name: value.name,
     originId: value.originId,
     cultureId,
@@ -143,6 +149,9 @@ function normalizeHero(value: unknown): HeroState | null {
       horseId: equipmentId('horseId'),
     },
   }
+  // 已有技能逐项校验，旧档按原三围、等级、剩余点数及四段人生经历换算。
+  const development = heroDevelopment(hero, value)
+  return { ...hero, ...development, statPoints: development.attributePoints }
 }
 
 function normalizeQuest(value: unknown): QuestProgress | null {
@@ -312,7 +321,95 @@ function normalizeCampaignSystems(value: JsonRecord) {
         minAttack: count(order.minAttack), rewardGold: count(order.rewardGold), rewardRenown: count(order.rewardRenown), expiresDay: count(order.expiresDay) })
     }
   }
+  // 身份和专长来自具名名册，装备按六个真实栏位恢复，允许使用本档自铸武器。
+  const companions: Companion[] = []
+  const dismissedEquipment: Record<string, Companion['equipment']> = {}
+  const clanRoles: ClanRoles = { quartermasterId: 'hero', scoutId: 'hero', surgeonId: 'hero', engineerId: 'hero' }
+  const members = records(value.companions)
+  for (const config of companionsJson as Companion[]) {
+    const saved = members.find(entry => entry.id === config.id)
+    const gear = saved?.equipment ?? (isRecord(value.dismissedEquipment) ? value.dismissedEquipment[config.id] : undefined)
+    if (!saved && !isRecord(gear)) continue
+    const equipment = { ...config.equipment }
+    if (isRecord(gear)) for (const slot of Object.keys(equipment) as Array<keyof typeof equipment>) {
+      const item = gear[slot]
+      equipment[slot] = typeof item === 'string' && (itemsJson.some(i => i.id === item) || Object.hasOwn(customWeapons, item)) ? item : null
+    }
+    if (!saved) dismissedEquipment[config.id] = equipment
+    else companions.push({ ...config, equipment,
+      townId: typeof saved.townId === 'string' && cityIds.has(saved.townId) ? saved.townId : config.townId,
+      governorTownId: typeof saved.governorTownId === 'string' ? saved.governorTownId : null })
+  }
+  if (isRecord(value.clanRoles)) for (const role of Object.keys(clanRoles) as Array<keyof ClanRoles>) {
+    const id = value.clanRoles[role]
+    if (typeof id === 'string' && companions.some(c => c.id === id)) clanRoles[role] = id
+  }
+  const clanParties: NonNullable<SaveData['clanParties']> = []
+  for (const group of records(value.clanParties)) {
+    const member = companions.find(c => c.id === group.leaderId), troops = normalizeStacks(group.troops)
+    if (!member || !troops || clanParties.some(g => g.leaderId === group.leaderId)) continue
+    clanParties.push({ id: `clan_${member.id}`, leaderId: member.id, name: `${member.name}的部队`, troops,
+      x: finiteNumber(group.x, 175), z: finiteNumber(group.z, 174),
+      stance: group.stance === 'aggressive' || group.stance === 'defensive' ? group.stance : 'balanced',
+      targetId: typeof group.targetId === 'string' ? group.targetId : undefined,
+      action: group.action === 'attack_lord' || group.action === 'defend' || group.action === 'hunt_bandits' ? group.action : 'patrol' })
+  }
+  const tradeCosts: NonNullable<SaveData['tradeCosts']> = {}
+  for (const [id, row] of Object.entries(isRecord(value.tradeCosts) ? value.tradeCosts : {})) {
+    if (!isRecord(row) || !count(row.quantity) || !itemsJson.some(i => i.id === id && i.category === 'trade')) continue
+    tradeCosts[id] = { quantity: count(row.quantity), cost: Math.max(0, finiteNumber(row.cost, 0)) }
+  }
+  // 旧档没有要人表时保留缺省状态，世界商店据此分摊原有兵源库存。
+  const notables: NonNullable<SaveData['notables']> = {}
+  for (const [townId, people] of Object.entries(isRecord(value.notables) ? value.notables : {})) {
+    if (!settlementsJson.some(town => town.id === townId)) continue
+    notables[townId] = records(people).flatMap(person => {
+      if (typeof person.id !== 'string' || typeof person.name !== 'string' || typeof person.occupation !== 'string') return []
+      return [{ id: person.id, name: person.name, occupation: person.occupation, townId, influence: count(person.influence),
+        relation: Math.max(-100, Math.min(100, finiteNumber(person.relation, 0))),
+        slots: records(person.slots).slice(0, 4).map((slot, index) => ({ troopId: String(slot.troopId),
+          stock: count(slot.stock), requiredRelation: [-100, -100, 15, 40][index]! })) }]
+    })
+  }
+  // 只保留有效模板与据点间的委托，实体按稳定任务编号关联，读档不重新派发追兵。
+  const activeQuests: NonNullable<SaveData['activeQuests']> = []
+  const questCooldowns: Record<string, number> = {}
+  for (const [id, until] of Object.entries(isRecord(value.questCooldowns) ? value.questCooldowns : {})) {
+    if (count(until) > count(value.day)) questCooldowns[id] = count(until)
+  }
+  for (const q of records(value.activeQuests)) {
+    const template = questsJson.sandbox.find(row => row.type === q.type)
+    const origin = settlementsJson.find(t => t.id === q.townId), target = settlementsJson.find(t => t.id === q.targetTownId)
+    if (!template || !origin || !target || typeof q.id !== 'string' || typeof q.giverId !== 'string'
+      || activeQuests.some(row => row.id === q.id || row.giverId === q.giverId)) continue
+    const goods = template.goods?.find(entry => entry.itemId === q.itemId)
+    if (q.type === 'deliver_goods' && !goods) continue
+    activeQuests.push({ id: q.id, name: typeof q.name === 'string' ? q.name : template.name, description: template.description,
+      type: template.type as typeof activeQuests[number]['type'], giverId: q.giverId, townId: origin.id, targetTownId: target.id,
+      targetId: typeof q.targetId === 'string' ? q.targetId : undefined, itemId: goods?.itemId, required: goods?.required ?? 1,
+      durationDays: template.durationDays, expiresDay: count(q.expiresDay), rewardGold: count(q.rewardGold),
+      rewardRenown: template.rewardRenown, rewardRelation: template.rewardRelation })
+    if (activeQuests.length >= 3) break
+  }
+  const banditHideouts: NonNullable<SaveData['banditHideouts']> = []
+  for (const camp of records(value.banditHideouts)) {
+    const town = settlementsJson.find(t => t.id === camp.townId && t.settlementType === 'town')
+    const troops = normalizeStacks(camp.troops)
+    if (!town || !troops?.length || camp.id !== `hideout_${town.id}` || typeof camp.name !== 'string') continue
+    banditHideouts.push({ id: `hideout_${town.id}`, name: camp.name, townId: town.id, troops, discovered: camp.discovered === true,
+      x: finiteNumber(camp.x, town.x), z: finiteNumber(camp.z, town.z), respawnDay: count(camp.respawnDay) })
+  }
+  const questCaravans: NonNullable<SaveData['questCaravans']> = []
+  for (const caravan of records(value.questCaravans)) {
+    const quest = activeQuests.find(q => q.type === 'escort_caravan' && q.id === caravan.questId && q.targetId === caravan.id)
+    if (!quest || typeof caravan.id !== 'string' || typeof caravan.name !== 'string') continue
+    questCaravans.push({ id: caravan.id, name: caravan.name, questId: quest.id, destinationId: quest.targetTownId,
+      guards: count(caravan.guards), attackProgress: Math.max(0, finiteNumber(caravan.attackProgress, 0)), ambushed: caravan.ambushed === true,
+      x: finiteNumber(caravan.x, 175), z: finiteNumber(caravan.z, 174) })
+  }
   return {
+    activeQuests, questCooldowns, banditHideouts, questCaravans,
+    companions, clanRoles, clanParties, dismissedEquipment, tradeCosts, notables: isRecord(value.notables) ? notables : undefined,
     prisoners, capturedLords, executedLordIds, honor: finiteNumber(value.honor, 0), lordRelations,
     // 旧档尚未记录释放领主得到的魅力历练。
     charmXp: count(value.charmXp),
@@ -393,6 +490,8 @@ function normalizeSaveData(value: unknown): SaveData | null {
       x: finiteNumber(enemy.x, 0),
       z: finiteNumber(enemy.z, 0),
       troops,
+      questId: typeof enemy.questId === 'string' ? enemy.questId : undefined,
+      spotted: enemy.spotted === true,
       ...(typeof enemy.spawnZoneId === 'string' ? { spawnZoneId: enemy.spawnZoneId } : {}),
       ...(enemy.defeated === true ? { defeated: true } : {}),
       ...(typeof enemy.defeatedDay === 'number' && Number.isFinite(enemy.defeatedDay)
@@ -441,6 +540,8 @@ function normalizeSaveData(value: unknown): SaveData | null {
     }
   }
 
+  // 家族等级以累计声望为准，旧版已建国的角色即使未达新门槛也保留君主身份。
+  const renown = Math.max(0, Math.floor(finiteNumber(value.renown, finiteNumber(value.battlesWon, 0) * 10)))
   return {
     version: saveVersion,
     ...normalizeCampaignSystems(value),
@@ -460,7 +561,9 @@ function normalizeSaveData(value: unknown): SaveData | null {
       z: finiteNumber(value.playerMapPos.z, 44),
     },
     battlesWon: Math.max(0, Math.floor(finiteNumber(value.battlesWon, quests.tutorialStep >= 3 ? 1 : 0))),
-    renown: Math.max(0, Math.floor(finiteNumber(value.renown, finiteNumber(value.battlesWon, 0) * 10))),
+    renown, clanTier: clanThresholds.filter(threshold => threshold <= renown).length - 1,
+    politicalRank: kingdom ? 'ruler' : value.politicalRank === 'vassal' || value.politicalRank === 'mercenary'
+      ? value.politicalRank : 'independent',
     kingdom,
     townStates,
     worldEnemies,
@@ -476,6 +579,7 @@ function normalizeSaveData(value: unknown): SaveData | null {
 function cloneHero(hero: HeroState): EquippedHeroState {
   return {
     ...hero,
+    ...heroDevelopment(hero, hero),
     banner: { ...hero.banner },
     lifeBackgroundIds: [...(hero.lifeBackgroundIds ?? [])],
     stats: { ...hero.stats },
@@ -512,6 +616,18 @@ export const useSaveStore = defineStore('save', () => {
       playerMapPos: { ...game.playerMapPos },
       battlesWon: game.battlesWon,
       renown: game.renown,
+      // 同伴装备、分队兵栈与任务地图实体均需独立快照，避免保存后继续被运行态修改。
+      clanTier: game.clanTier, politicalRank: game.politicalRank, clanRoles: { ...game.clanRoles },
+      companions: game.companions.map(c => ({ ...c, equipment: { ...c.equipment }, attributes: { ...c.attributes },
+        skills: { ...c.skills }, perks: [...c.perks] })),
+      dismissedEquipment: Object.fromEntries(Object.entries(game.dismissedEquipment).map(([id, slots]) => [id, { ...slots }])),
+      clanParties: game.clanParties.map(group => ({ ...group, troops: group.troops.map(cloneStack) })),
+      notables: Object.fromEntries(Object.entries(world.notables).map(([townId, people]) => [townId,
+        people.map(person => ({ ...person, slots: person.slots.map(slot => ({ ...slot })) }))])),
+      activeQuests: game.activeQuests.map(quest => ({ ...quest })), questCooldowns: { ...game.questCooldowns },
+      banditHideouts: world.banditHideouts.map(camp => ({ ...camp, troops: camp.troops.map(cloneStack) })),
+      questCaravans: world.questCaravans.map(caravan => ({ ...caravan })),
+      tradeCosts: Object.fromEntries(Object.entries(game.tradeCosts).map(([id, row]) => [id, { ...row }])),
       // 深拷贝嵌套的赛程、订单和商队货物，存档快照不再跟随运行时变化。
       prisoners: game.prisoners.map((entry) => ({ ...entry })),
       capturedLords: game.capturedLords.map((entry) => ({ ...entry })),
@@ -562,6 +678,7 @@ export const useSaveStore = defineStore('save', () => {
         x: enemy.x,
         z: enemy.z,
         troops: enemy.troops.map(cloneStack),
+        questId: enemy.questId, spotted: enemy.spotted,
         ...(enemy.spawnZoneId ? { spawnZoneId: enemy.spawnZoneId } : {}),
         ...(enemy.defeated ? { defeated: true } : {}),
         ...(enemy.defeatedDay !== undefined ? { defeatedDay: enemy.defeatedDay } : {}),
@@ -631,6 +748,8 @@ export const useSaveStore = defineStore('save', () => {
     world.hydrateSandbox(data)
     game.restoreProgression(data)
     game.restoreEconomy(data)
+    game.restoreClan(data)
+    game.restoreQuests(data)
     const heifengState = data.townStates.thorios
     const legacyBossDefeated = world.worldEnemies.some((enemy) => enemy.templateId === 'heifeng_boss' && enemy.defeated)
     if (heifengState?.ownerId === undefined && (data.quests.tutorialStep >= 5 || legacyBossDefeated)) {

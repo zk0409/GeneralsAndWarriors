@@ -1,11 +1,15 @@
 import type * as THREE from 'three'
 import type { SquadType, WeaponType } from '../types/game'
 
+// 细分造型共用原有刀、枪、弓三类动作骨架。
+export type WeaponSubType = 'one_handed' | 'two_handed' | 'polearm' | 'bow' | 'crossbow' | 'throwing'
+
 // 单位视觉规格由战斗配置一次生成，LOD 层只读模型结构。
 export interface UnitVisualSpec {
   faction: 'player' | 'enemy' | 'bandit' | 'neutral'
   squadType: SquadType
   weapon: WeaponType
+  weaponSubType?: WeaponSubType
   hasShield: boolean
   mounted: boolean
   isHero: boolean

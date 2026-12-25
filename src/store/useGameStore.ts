@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import originsJson from '../config/origins.json'
 import troopsJson from '../config/troops.json'
@@ -8,6 +8,7 @@ import itemsJson from '../config/items.json'
 import type { CultureConfig, LifeBackgroundOption, OriginConfig } from '../types/overworld'
 import type {
   CharacterCreationPayload,
+  DailyFinanceBreakdown,
   HeroOriginId,
   EquippedHeroState,
   KingdomFlagColor,
@@ -18,6 +19,9 @@ import type {
 import { createGameEconomy, type InventoryEntry } from './gameEconomy'
 import { createGameProgression } from './gameProgression'
 import { useWorldStore } from './useWorldStore'
+import { createGameSkills, heroDevelopment } from './gameSkills'
+import { createGameClan } from './gameClan'
+import { createGameQuests } from './gameQuests'
 
 interface TroopConfig {
   id: string
@@ -55,6 +59,7 @@ function getTroop(troopId: string): TroopConfig | undefined {
 
 export const useGameStore = defineStore('game', () => {
   const hero = ref<EquippedHeroState>({
+    ...heroDevelopment({ stats: { might: 0, leadership: 0, vitality: 0 }, level: 1, statPoints: 0, originId: 'commander' }),
     name: '无名将领',
     cultureId: 'empire',
     clanName: '无名家族',
@@ -89,25 +94,39 @@ export const useGameStore = defineStore('game', () => {
   const kingdom = ref<KingdomState | null>(null)
   const originSelected = ref<HeroOriginId | null>(null)
   const lastBountyReward = ref(0)
+  const world = useWorldStore()
+  // 同伴换装通过经济模块进出背包；回调仅在招募完成后的交互中执行。
+  const clan = createGameClan({ hero, gold, day, renown, kingdom, playerMapPos, party,
+    addInventory: (id, n): void => economy.addInventory(id, n),
+    removeInventory: (id, n): number => economy.removeInventory(id, n) })
+  const skills = createGameSkills(hero, clan)
+  const { activeSkillModifiers, grantSkillXp, getWeaponSkill } = skills
   const culture = computed(() => cultures.find((entry) => entry.id === hero.value.cultureId) ?? cultures[0]!)
   const culturePassives = computed(() => culture.value.passives)
+  watch(() => activeSkillModifiers.value.siegeBonus + (culturePassives.value.siegeBuildBonus ?? 0), bonus => {
+    world.siegeBonus = bonus
+  }, { immediate: true, flush: 'sync' })
 
   const totalHealthyTroops = computed(() => party.value.reduce((sum, stack) => sum + stack.count, 0))
   const totalWoundedTroops = computed(() => party.value.reduce((sum, stack) => sum + stack.wounded, 0))
-  const totalPartySize = computed(() => totalHealthyTroops.value + totalWoundedTroops.value + 1)
+  const totalPartySize = computed(() => totalHealthyTroops.value + totalWoundedTroops.value + clan.partyCompanions.value.length + 1)
   const companionGeneral = computed(() => kingdom.value?.generals.find((general) => general.appointment === 'companion') ?? null)
   const companionAppointed = computed(() => Boolean(companionGeneral.value))
   const companionMightBonus = computed(() => companionGeneral.value?.trait === 'warrior' ? 3 : 0)
   const partyCapacity = computed(() => (
-    20 + hero.value.stats.leadership * 5
+    20 + clan.clanTier.value * 20 + activeSkillModifiers.value.partyCapacity
     + (companionAppointed.value ? 15 : 0)
   ))
   const commandMorale = computed(() => Math.min(115, morale.value + (companionAppointed.value ? 15 : 0)))
   const dailyFoodCost = computed(() => Math.ceil(totalPartySize.value * 0.2))
-  const dailyWageCost = computed(() => party.value.reduce((sum, stack) => {
-    const config = getTroop(stack.troopId)
-    return sum + (stack.count + stack.wounded) * (config?.dailyWage ?? 1)
-  }, 0))
+  function wages(stacks: TroopStack[]): number {
+    return stacks.reduce((sum, stack) => {
+      const config = getTroop(stack.troopId)
+      return sum + (stack.count + stack.wounded) * (config?.dailyWage ?? 1)
+    }, 0)
+  }
+  const dailyWageCost = computed(() => Math.ceil((wages(party.value) + clan.partyCompanions.value.length * 5)
+    * (1 - activeSkillModifiers.value.partyWageReduction)))
   const cavalryRatio = computed(() => {
     const total = totalHealthyTroops.value + totalWoundedTroops.value
     if (total === 0) return 0
@@ -122,53 +141,83 @@ export const useGameStore = defineStore('game', () => {
       const power = getTroop(stack.troopId)?.powerScore ?? 0
       return sum + power * stack.count + power * stack.wounded * 0.5
     }, 0)
-    return troopPower + (hero.value.stats.might + companionMightBonus.value) * 12 + hero.value.stats.vitality * 5 + hero.value.level * 20
+    const power = troopPower + companionPower.value + (hero.value.stats.might + companionMightBonus.value) * 12 + hero.value.stats.vitality * 5 + hero.value.level * 20
+    return Math.round(power * (1 + activeSkillModifiers.value.tacticsPower))
   })
-  const canFoundKingdom = computed(() => !kingdom.value && worldTownCount() >= 2 && (battlesWon.value >= 3 || renown.value >= 30))
+  const canFoundKingdom = computed(() => !kingdom.value && world.playerTownCount >= 2 && clan.canFoundOwnKingdom.value)
   const hasUnifiedKingdom = computed(() => {
     const states = Object.values(useWorldStore().townStates)
     return Boolean(kingdom.value) && states.length > 0 && states.every((state) => state.ownerId === 'player')
   })
 
-  function worldTownCount(): number {
-    return useWorldStore().playerTownCount
-  }
+  // 同文化总督按谋士税率结算，并在每日到账之后提升当地繁荣。
+  const governors = computed(() => {
+    const generals = kingdom.value?.generals.filter(g => g.appointment === 'governor' && g.townId) ?? []
+    const assigned = clan.companions.value.filter(c => c.governorTownId && world.townStates[c.governorTownId]?.ownerId === 'player')
+    const local = assigned.filter(c => world.getTownConfig(c.governorTownId!)?.culture === c.cultureId).map(c => c.governorTownId!)
+    return { local, all: [...generals.map(g => g.townId!), ...assigned.map(c => c.governorTownId!)],
+      bonus: [...generals.filter(g => g.trait === 'strategist').map(g => g.townId!), ...local] }
+  })
+  const dailyFinanceBreakdown = computed<DailyFinanceBreakdown>(() => {
+    const perks = activeSkillModifiers.value
+    const mainPartyWage = dailyWageCost.value
+    const clanPartiesWage = clan.clanParties.value.reduce((sum, group) => sum
+      + Math.ceil((5 + wages(group.troops)) * (1 - perks.partyWageReduction)), 0)
+    const discount = (culturePassives.value.garrisonWageDiscount ?? 0) + perks.garrisonWageReduction
+    const garrisonWage = Object.values(world.townStates).reduce((sum, town) => sum
+      + (town.ownerId === 'player' ? Math.ceil(wages(town.garrison) * Math.max(0, 1 - discount)) : 0), 0)
+    const { workshopIncome, caravanIncome } = economy.dailyBusiness.value
+    const fiefTaxIncome = world.processDailyKingdomEconomy(governors.value.all, governors.value.bonus, 'preview')
+    const netDailyChange = workshopIncome + caravanIncome + fiefTaxIncome - mainPartyWage - clanPartiesWage - garrisonWage
+    return { mainPartyWage, clanPartiesWage, garrisonWage, workshopIncome, caravanIncome, fiefTaxIncome, netDailyChange }
+  })
 
-  // 跨日统一扣除维持费用并让伤兵逐步归队。
+  // 日终先冻结收入与军饷，再更新市场、属性和库存，避免新一天的价格倒算昨日收入。
   function processNewDay(): void {
-    day.value += 1
-    gold.value = Math.max(0, gold.value - dailyWageCost.value)
+    const ledger = dailyFinanceBreakdown.value
+    processDailyBusiness()
+    gold.value = Math.max(0, gold.value + ledger.netDailyChange)
+    world.processDailyKingdomEconomy(governors.value.all, governors.value.bonus, 'direct')
+    for (const id of governors.value.local) {
+      const town = world.townStates[id]!
+      town.prosperity = Math.min(100, town.prosperity + 2)
+    }
+    day.value++
+    economy.refreshSmithingOrders()
+    const leading = totalHealthyTroops.value > 0
     if (food.value >= dailyFoodCost.value) {
       food.value -= dailyFoodCost.value
+      if (leading) grantSkillXp('steward', 12 + totalPartySize.value * 0.5)
     } else {
       food.value = 0
       morale.value = Math.max(0, morale.value - 12)
     }
+    grantSkillXp('steward', world.playerTownCount * 12)
+    if (leading && morale.value >= 75) grantSkillXp('leadership', 12 + totalHealthyTroops.value * 0.5)
+    const bonuses = activeSkillModifiers.value
     for (const stack of party.value) {
-      const healed = Math.min(stack.wounded, Math.max(1, Math.ceil(stack.wounded * 0.25)))
+      const healed = Math.min(stack.wounded, Math.ceil(stack.wounded * (0.25 + bonuses.healing)))
       stack.wounded -= healed
       stack.count += healed
+      grantSkillXp('medicine', healed * 12)
+    }
+    // 外派部队自行救治，使用领队医术，不计入主角的治疗经验。
+    for (const group of clan.clanParties.value) {
+      const medicine = clan.companions.value.find(member => member.id === group.leaderId)?.skills.medicine ?? 0
+      for (const stack of group.troops) {
+        const healed = Math.min(stack.wounded, Math.ceil(stack.wounded * (0.25 + medicine * 0.0008)))
+        stack.wounded -= healed
+        stack.count += healed
+      }
     }
     // 俘虏按栈提升顺从度，士气和统御加成在扣粮后计算。
-    const bonus = (morale.value >= 80 ? 4 : 0) + Math.min(10, Math.floor(hero.value.stats.leadership / 2))
+    const bonus = (morale.value >= 80 ? 4 : 0) + Math.min(10, Math.floor(hero.value.stats.leadership / 2)) + bonuses.conformity
     for (const stack of progression.prisoners.value) {
       stack.conformity = Math.min(100, stack.conformity + 18 + Math.floor(Math.random() * 11) + bonus)
     }
-    const world = useWorldStore()
-    const governors = kingdom.value?.generals.filter((general) => general.appointment === 'governor' && general.townId) ?? []
-    world.processDailyKingdomEconomy(governors.map((general) => general.townId!),
-      governors.filter((general) => general.trait === 'strategist').map((general) => general.townId!))
     world.processSandboxDay(day.value)
-    processDailyBusiness()
+    questSystem.processQuestDay()
     world.maintainWorldEnemies(day.value)
-    // 驻军军饷从据点金库扣除，帝国文化降低维护负担。
-    for (const state of Object.values(world.townStates)) {
-      if (state.ownerId !== 'player') continue
-      const wage = state.garrison.reduce((sum, stack) => (
-        sum + (getTroop(stack.troopId)?.dailyWage ?? 1) * (stack.count + stack.wounded)
-      ), 0)
-      state.treasury = Math.max(0, state.treasury - Math.ceil(wage * (1 - (culturePassives.value.garrisonWageDiscount ?? 0))))
-    }
   }
 
   // 逐日完成一次完整结算，使长时间等待与分日行军结果一致。
@@ -195,10 +244,18 @@ export const useGameStore = defineStore('game', () => {
     playerMapPos,
     day,
     renown,
+    maxWorkshops: clan.maxWorkshops,
+    maxCaravans: clan.maxCaravans,
+    grantSkillXp, activeSkillModifiers,
     dailyFoodCost: () => dailyFoodCost.value,
   }, advanceTime, (townId) => useWorldStore().townStates[townId]?.ownerId)
   const progression = createGameProgression({
     hero,
+    grantSkillXp, getWeaponSkill, activeSkillModifiers,
+    // 沿用 v2.3 存档的到期日表，独立前缀隔开发布者冷却；伤员次日恢复出战。
+    woundCompanions(ids): void {
+      for (const id of ids) questSystem.questCooldowns.value[`wound:${id}`] = day.value + 1
+    },
     gold,
     morale,
     party,
@@ -214,6 +271,24 @@ export const useGameStore = defineStore('game', () => {
     // 惰性查询世界击败记录，避免商店初始化时产生循环依赖。
     return useWorldStore().worldEnemies.some((enemy) => enemy.templateId === enemyTemplateId && enemy.defeated)
   })
+  const questSystem = createGameQuests({ hero, gold, day, timeOfDay, food, renown, party, inventory, playerMapPos,
+    grantSkillXp, activeSkillModifiers, lordRelations: progression.lordRelations, removeInventory: economy.removeInventory })
+  // 只从健康随队同伴计算坐镇战力，伤员仍需口粮与军饷。
+  const woundedCompanionIds = computed(() => Object.entries(questSystem.questCooldowns.value)
+    .filter(([key, until]) => key.startsWith('wound:') && until > day.value).map(([key]) => key.slice(6)))
+  const companionPower = computed(() => clan.partyCompanions.value.filter(c => !woundedCompanionIds.value.includes(c.id))
+    .reduce((sum, member) => sum + 30 + Object.values(member.equipment)
+      .reduce<number>((power, id) => power + (id ? world.getItem(id)?.atk ?? world.getItem(id)?.armor ?? 0 : 0), 0), 0))
+
+  // 搭建攻城器械需要在敌方城门附近消耗实际时间，工程师与文化被动缩短工期。
+  function prepareSiege(townId: string): boolean {
+    const town = world.getTownConfig(townId)
+    if (!town || town.settlementType === 'village' || world.townStates[townId]?.ownerId !== 'enemy'
+      || Math.hypot(town.x - playerMapPos.value.x, town.z - playerMapPos.value.z) > 6) return false
+    advanceTime(12 / (1 + world.siegeBonus))
+    grantSkillXp('engineering', 65)
+    return true
+  }
 
   // 出身初始化也通过任务结算领奖，避免初始十人队伍跳过奖励。
   function initFromOrigin(originId: HeroOriginId, heroName = '无名将领'): void {
@@ -221,6 +296,7 @@ export const useGameStore = defineStore('game', () => {
     if (!origin) throw new Error(`未知出身：${originId}`)
     const maxHp = 100 + origin.stats.vitality * 10
     hero.value = {
+      ...heroDevelopment({ stats: origin.stats, level: 1, statPoints: 0, originId }),
       name: heroName,
       cultureId: origin.cultureId ?? 'empire',
       clanName: `${heroName.trim() || '无名'}家族`,
@@ -251,6 +327,8 @@ export const useGameStore = defineStore('game', () => {
     useWorldStore().setWorldConfig(useWorldStore().worldConfig)
     economy.restoreEconomy()
     progression.restoreProgression()
+    clan.restoreClan()
+    questSystem.restoreQuests()
     party.value = origin.startingParty.map(cloneStack)
     inventory.value = []
     for (const itemId of Object.values(origin.equipment)) {
@@ -262,6 +340,7 @@ export const useGameStore = defineStore('game', () => {
     battlesWon.value = 0
     renown.value = 0
     kingdom.value = null
+    clan.politicalRank.value = 'independent'
     originSelected.value = originId
     lastBountyReward.value = 0
   }
@@ -314,6 +393,7 @@ export const useGameStore = defineStore('game', () => {
       if (itemId && !inventory.value.some((entry) => entry.itemId === itemId)) economy.addInventory(itemId, 1)
     }
     hero.value.maxHp = 100 + hero.value.stats.vitality * 10
+    Object.assign(hero.value, heroDevelopment(hero.value))
     hero.value.hp = hero.value.maxHp
     const home = settlementsJson.find((entry) => entry.id === selectedCulture.startingSettlementId)!
     playerMapPos.value = useWorldStore().getSafePosition(home.x, home.z + 4)
@@ -322,32 +402,37 @@ export const useGameStore = defineStore('game', () => {
   }
 
   // 对外保留原双参数招募接口，由主商店提供当前带兵上限。
-  function recruitTroop(troopId: string, cost: number, townId?: string): boolean {
+  function recruitTroop(troopId: string, cost: number, townId?: string, notableId?: string, slotIndex?: number): boolean {
     // 旧界面没有传据点 ID，按当前进城半径找到来源；新界面可直接指定据点。
     const town = settlementsJson.find((entry) => townId ? entry.id === townId
       : Math.hypot(entry.x - playerMapPos.value.x, entry.z - playerMapPos.value.z) < 4.2)
-    const state = town ? useWorldStore().townStates[town.id] : undefined
+    const state = town ? world.townStates[town.id] : undefined
+    const people = town && world.notables[town.id]
+    const source = people?.filter(person => !notableId || person.id === notableId).flatMap(person => person.slots
+      .filter((slot, index) => slot.troopId === troopId && slot.stock > 0 && person.relation >= slot.requiredRelation
+        && (slotIndex === undefined || index === slotIndex)))[0]
+    // 旧版无据点调用可补普通兵，高阶兵与贵族兵必须有可用的兵源。
+    const template = troopsJson.find(troop => troop.id === troopId)
+    if ((townId && !state) || ((people || notableId) && !source)
+      || (!state && template && (template.isNoble || template.tier > 2))) return false
+    if (people) world.syncRecruitStock(town!.id)
     if (state && (state.raidedUntilDay > day.value || state.ownerId === 'enemy'
       || !state.availableRecruits.includes(troopId) || (state.recruitStock[troopId] ?? 0) < 1)) return false
     const discount = getTroop(troopId)?.squadType === 'infantry' ? culturePassives.value.recruitCostDiscount ?? 0 : 0
     if (!progression.recruitTroop(troopId, Math.ceil(cost * (1 - discount)), partyCapacity.value)) return false
-    if (state) {
+    if (source) {
+      source.stock--
+      world.syncRecruitStock(town!.id)
+    } else if (state) {
       state.recruitStock[troopId] = (state.recruitStock[troopId] ?? 1) - 1
       if (state.recruitStock[troopId] === 0) state.availableRecruits = state.availableRecruits.filter((id) => id !== troopId)
     }
     return true
   }
 
-  // 体魄点数同时提高气血上限和当前气血。
+  // 兼容旧角色页的三项加点按钮。
   function allocateStat(stat: 'might' | 'leadership' | 'vitality'): boolean {
-    if (hero.value.statPoints <= 0) return false
-    hero.value.stats[stat] += 1
-    hero.value.statPoints -= 1
-    if (stat === 'vitality') {
-      hero.value.maxHp += 10
-      hero.value.hp += 10
-    }
-    return true
+    return skills.allocateAttribute(({ might: 'vigor', leadership: 'social', vitality: 'endurance' } as const)[stat])
   }
 
   // 建国前校验控城与战绩，并创建三个可任命部将。
@@ -364,6 +449,7 @@ export const useGameStore = defineStore('game', () => {
         { id: 'gao-shou', name: '高守', trait: 'warden', appointment: null, townId: null },
       ],
     }
+    clan.politicalRank.value = 'ruler'
     progression.checkTutorialProgress({ type: 'foundKingdom' })
     return true
   }
@@ -418,7 +504,7 @@ export const useGameStore = defineStore('game', () => {
     }
     if (state.ownerId !== 'neutral' || renown.value < 40 || gold.value < 500) return false
     gold.value -= 500
-    renown.value -= 40
+    // 声望是累计家族资历，安抚仅消耗金钱。
     return worldStore.setTownOwnership(townId, 'player')
   }
 
@@ -438,6 +524,7 @@ export const useGameStore = defineStore('game', () => {
         }
       }
     } else if (appointment === 'governor' && townId && kingdom.value) {
+      for (const member of clan.companions.value) if (member.governorTownId === townId) member.governorTownId = null
       for (const other of kingdom.value.generals) {
         if (other.id !== generalId && other.appointment === 'governor' && other.townId === townId) {
           other.appointment = null
@@ -488,9 +575,12 @@ export const useGameStore = defineStore('game', () => {
     totalPartySize,
     partyCapacity,
     companionMightBonus,
+    companionPower,
+    woundedCompanionIds,
     commandMorale,
     dailyFoodCost,
     dailyWageCost,
+    dailyFinanceBreakdown,
     cavalryRatio,
     playerPowerScore,
     canFoundKingdom,
@@ -499,7 +589,11 @@ export const useGameStore = defineStore('game', () => {
     initFromCharacterCreation,
     processNewDay,
     advanceTime,
+    prepareSiege,
     ...economy,
+    ...clan,
+    ...skills,
+    ...questSystem,
     ...progression,
     recruitTroop,
     allocateStat,

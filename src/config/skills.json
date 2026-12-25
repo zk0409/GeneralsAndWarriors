@@ -1,0 +1,113 @@
+{
+  "attributes": [{"id":"vigor","name":"活力"},{"id":"control","name":"控制"},{"id":"endurance","name":"耐力"},{"id":"cunning","name":"狡诈"},{"id":"social","name":"社交"},{"id":"intelligence","name":"智力"}],
+  "skills": [
+    {"id":"oneHanded","name":"单手","attribute":"vigor","perks":[
+      {"level":25,"options":[{"id":"oneHanded_25_a","name":"锋刃","description":"单手伤害 +5%","modifiers":{"oneHandedDamage":0.05}},{"id":"oneHanded_25_b","name":"快剑","description":"单手攻速 +6%","modifiers":{"oneHandedSpeed":0.06}}]},
+      {"level":50,"options":[{"id":"oneHanded_50_a","name":"铁壁","description":"盾牌耐久 +18%","modifiers":{"shieldDurability":0.18}},{"id":"oneHanded_50_b","name":"街斗","description":"护甲 +3","modifiers":{"armor":3}}]},
+      {"level":100,"options":[{"id":"oneHanded_100_a","name":"迎击","description":"单手伤害 +9%","modifiers":{"oneHandedDamage":0.09}},{"id":"oneHanded_100_b","name":"连斩","description":"单手攻速 +9%","modifiers":{"oneHandedSpeed":0.09}}]},
+      {"level":150,"options":[{"id":"oneHanded_150_a","name":"剑盾大师","description":"盾牌耐久 +28%","modifiers":{"shieldDurability":0.28}},{"id":"oneHanded_150_b","name":"决斗家","description":"单手伤害 +13%","modifiers":{"oneHandedDamage":0.13}}]}
+    ]},
+    {"id":"twoHanded","name":"双手","attribute":"vigor","perks":[
+      {"level":25,"options":[{"id":"twoHanded_25_a","name":"劈砍","description":"双手伤害 +7%","modifiers":{"twoHandedDamage":0.07}},{"id":"twoHanded_25_b","name":"短握","description":"双手攻速 +5%","modifiers":{"twoHandedSpeed":0.05}}]},
+      {"level":50,"options":[{"id":"twoHanded_50_a","name":"破阵","description":"双手伤害 +8%","modifiers":{"twoHandedDamage":0.08}},{"id":"twoHanded_50_b","name":"强体","description":"生命上限 +12","modifiers":{"maxHp":12}}]},
+      {"level":100,"options":[{"id":"twoHanded_100_a","name":"横扫","description":"双手攻速 +10%","modifiers":{"twoHandedSpeed":0.1}},{"id":"twoHanded_100_b","name":"厚甲","description":"护甲 +5","modifiers":{"armor":5}}]},
+      {"level":150,"options":[{"id":"twoHanded_150_a","name":"断钢","description":"双手伤害 +15%","modifiers":{"twoHandedDamage":0.15}},{"id":"twoHanded_150_b","name":"流星","description":"双手攻速 +13%","modifiers":{"twoHandedSpeed":0.13}}]}
+    ]},
+    {"id":"polearm","name":"长杆","attribute":"vigor","perks":[
+      {"level":25,"options":[{"id":"polearm_25_a","name":"突刺","description":"长杆伤害 +6%","modifiers":{"polearmDamage":0.06}},{"id":"polearm_25_b","name":"收枪","description":"长杆攻速 +6%","modifiers":{"polearmSpeed":0.06}}]},
+      {"level":50,"options":[{"id":"polearm_50_a","name":"架枪","description":"冲锋伤害 +14%","modifiers":{"chargeDamage":0.14}},{"id":"polearm_50_b","name":"长柄格挡","description":"护甲 +3","modifiers":{"armor":3}}]},
+      {"level":100,"options":[{"id":"polearm_100_a","name":"枪阵","description":"长杆伤害 +10%","modifiers":{"polearmDamage":0.1}},{"id":"polearm_100_b","name":"迅刺","description":"长杆攻速 +9%","modifiers":{"polearmSpeed":0.09}}]},
+      {"level":150,"options":[{"id":"polearm_150_a","name":"重骑冲阵","description":"冲锋伤害 +25%","modifiers":{"chargeDamage":0.25}},{"id":"polearm_150_b","name":"长枪宗师","description":"长杆伤害 +14%","modifiers":{"polearmDamage":0.14}}]}
+    ]},
+    {"id":"bow","name":"弓","attribute":"control","perks":[
+      {"level":25,"options":[{"id":"bow_25_a","name":"强弓","description":"弓伤害 +5%","modifiers":{"bowDamage":0.05}},{"id":"bow_25_b","name":"快搭","description":"弓攻速 +6%","modifiers":{"bowSpeed":0.06}}]},
+      {"level":50,"options":[{"id":"bow_50_a","name":"猎鹰","description":"侦察半径 +8%","modifiers":{"vision":0.08}},{"id":"bow_50_b","name":"满弦","description":"弓伤害 +8%","modifiers":{"bowDamage":0.08}}]},
+      {"level":100,"options":[{"id":"bow_100_a","name":"连珠","description":"弓攻速 +10%","modifiers":{"bowSpeed":0.1}},{"id":"bow_100_b","name":"穿杨","description":"弓伤害 +11%","modifiers":{"bowDamage":0.11}}]},
+      {"level":150,"options":[{"id":"bow_150_a","name":"神射","description":"弓伤害 +14%","modifiers":{"bowDamage":0.14}},{"id":"bow_150_b","name":"骑射","description":"骑乘速度 +9%","modifiers":{"mountedSpeed":0.09}}]}
+    ]},
+    {"id":"crossbow","name":"弩","attribute":"control","perks":[
+      {"level":25,"options":[{"id":"crossbow_25_a","name":"硬弩","description":"弩伤害 +7%","modifiers":{"crossbowDamage":0.07}},{"id":"crossbow_25_b","name":"上弦","description":"弩攻速 +7%","modifiers":{"crossbowSpeed":0.07}}]},
+      {"level":50,"options":[{"id":"crossbow_50_a","name":"破甲矢","description":"弩伤害 +9%","modifiers":{"crossbowDamage":0.09}},{"id":"crossbow_50_b","name":"持盾弩手","description":"盾牌耐久 +16%","modifiers":{"shieldDurability":0.16}}]},
+      {"level":100,"options":[{"id":"crossbow_100_a","name":"绞盘","description":"弩攻速 +11%","modifiers":{"crossbowSpeed":0.11}},{"id":"crossbow_100_b","name":"攻城弩炮","description":"攻城效率 +9%","modifiers":{"siegeBonus":0.09}}]},
+      {"level":150,"options":[{"id":"crossbow_150_a","name":"狙击","description":"弩伤害 +15%","modifiers":{"crossbowDamage":0.15}},{"id":"crossbow_150_b","name":"轮射","description":"弩攻速 +15%","modifiers":{"crossbowSpeed":0.15}}]}
+    ]},
+    {"id":"throwing","name":"投掷","attribute":"control","perks":[
+      {"level":25,"options":[{"id":"throwing_25_a","name":"稳手","description":"投掷伤害 +6%","modifiers":{"throwingDamage":0.06}},{"id":"throwing_25_b","name":"掷斧","description":"投掷攻速 +7%","modifiers":{"throwingSpeed":0.07}}]},
+      {"level":50,"options":[{"id":"throwing_50_a","name":"贯盾","description":"投掷伤害 +9%","modifiers":{"throwingDamage":0.09}},{"id":"throwing_50_b","name":"轻装","description":"行军速度 +3%","modifiers":{"mapSpeed":0.03}}]},
+      {"level":100,"options":[{"id":"throwing_100_a","name":"猎骑","description":"冲锋伤害 +14%","modifiers":{"chargeDamage":0.14}},{"id":"throwing_100_b","name":"连投","description":"投掷攻速 +10%","modifiers":{"throwingSpeed":0.1}}]},
+      {"level":150,"options":[{"id":"throwing_150_a","name":"雷霆一掷","description":"投掷伤害 +16%","modifiers":{"throwingDamage":0.16}},{"id":"throwing_150_b","name":"飞蝗","description":"投掷攻速 +14%","modifiers":{"throwingSpeed":0.14}}]}
+    ]},
+    {"id":"riding","name":"骑术","attribute":"endurance","perks":[
+      {"level":25,"options":[{"id":"riding_25_a","name":"驭马","description":"骑乘速度 +6%","modifiers":{"mountedSpeed":0.06}},{"id":"riding_25_b","name":"骑撞","description":"冲锋伤害 +9%","modifiers":{"chargeDamage":0.09}}]},
+      {"level":50,"options":[{"id":"riding_50_a","name":"换马","description":"行军速度 +4%","modifiers":{"mapSpeed":0.04}},{"id":"riding_50_b","name":"马铠","description":"护甲 +3","modifiers":{"armor":3}}]},
+      {"level":100,"options":[{"id":"riding_100_a","name":"奔袭","description":"骑乘速度 +9%","modifiers":{"mountedSpeed":0.09}},{"id":"riding_100_b","name":"重踏","description":"冲锋伤害 +16%","modifiers":{"chargeDamage":0.16}}]},
+      {"level":150,"options":[{"id":"riding_150_a","name":"风驰","description":"骑乘速度 +14%","modifiers":{"mountedSpeed":0.14}},{"id":"riding_150_b","name":"铁蹄","description":"冲锋伤害 +24%","modifiers":{"chargeDamage":0.24}}]}
+    ]},
+    {"id":"athletics","name":"跑动","attribute":"endurance","perks":[
+      {"level":25,"options":[{"id":"athletics_25_a","name":"健步","description":"行军速度 +3%","modifiers":{"mapSpeed":0.03}},{"id":"athletics_25_b","name":"坚韧","description":"生命上限 +8","modifiers":{"maxHp":8}}]},
+      {"level":50,"options":[{"id":"athletics_50_a","name":"负重","description":"护甲 +3","modifiers":{"armor":3}},{"id":"athletics_50_b","name":"耐力训练","description":"生命上限 +12","modifiers":{"maxHp":12}}]},
+      {"level":100,"options":[{"id":"athletics_100_a","name":"长途跋涉","description":"行军速度 +5%","modifiers":{"mapSpeed":0.05}},{"id":"athletics_100_b","name":"康复训练","description":"每日恢复率 +8%","modifiers":{"healing":0.08}}]},
+      {"level":150,"options":[{"id":"athletics_150_a","name":"不屈","description":"生命上限 +25","modifiers":{"maxHp":25}},{"id":"athletics_150_b","name":"钢筋铁骨","description":"护甲 +7","modifiers":{"armor":7}}]}
+    ]},
+    {"id":"smithing","name":"锻造","attribute":"endurance","perks":[
+      {"level":25,"options":[{"id":"smithing_25_a","name":"省力锤法","description":"锻造体力减免 +6%","modifiers":{"smithingStaminaReduction":0.06}},{"id":"smithing_25_b","name":"护具修缮","description":"护甲 +2","modifiers":{"armor":2}}]},
+      {"level":50,"options":[{"id":"smithing_50_a","name":"盾缘包铁","description":"盾牌耐久 +12%","modifiers":{"shieldDurability":0.12}},{"id":"smithing_50_b","name":"作坊学徒","description":"工坊收益 +6%","modifiers":{"workshopIncome":0.06}}]},
+      {"level":100,"options":[{"id":"smithing_100_a","name":"淬火","description":"单手伤害 +6%","modifiers":{"oneHandedDamage":0.06}},{"id":"smithing_100_b","name":"重锻","description":"双手伤害 +7%","modifiers":{"twoHandedDamage":0.07}}]},
+      {"level":150,"options":[{"id":"smithing_150_a","name":"炉火纯青","description":"锻造体力减免 +18%","modifiers":{"smithingStaminaReduction":0.18}},{"id":"smithing_150_b","name":"工匠行会","description":"工坊收益 +15%","modifiers":{"workshopIncome":0.15}}]}
+    ]},
+    {"id":"scouting","name":"侦察","attribute":"cunning","perks":[
+      {"level":25,"options":[{"id":"scouting_25_a","name":"望远","description":"侦察半径 +10%","modifiers":{"vision":0.1}},{"id":"scouting_25_b","name":"向导","description":"行军速度 +4%","modifiers":{"mapSpeed":0.04}}]},
+      {"level":50,"options":[{"id":"scouting_50_a","name":"追踪","description":"侦察半径 +12%","modifiers":{"vision":0.12}},{"id":"scouting_50_b","name":"捷径","description":"行军速度 +5%","modifiers":{"mapSpeed":0.05}}]},
+      {"level":100,"options":[{"id":"scouting_100_a","name":"哨探","description":"坐镇战力 +7%","modifiers":{"tacticsPower":0.07}},{"id":"scouting_100_b","name":"林间潜行","description":"行军速度 +6%","modifiers":{"mapSpeed":0.06}}]},
+      {"level":150,"options":[{"id":"scouting_150_a","name":"千里眼","description":"侦察半径 +25%","modifiers":{"vision":0.25}},{"id":"scouting_150_b","name":"先发制人","description":"坐镇战力 +12%","modifiers":{"tacticsPower":0.12}}]}
+    ]},
+    {"id":"tactics","name":"战术","attribute":"cunning","perks":[
+      {"level":25,"options":[{"id":"tactics_25_a","name":"包抄","description":"坐镇战力 +5%","modifiers":{"tacticsPower":0.05}},{"id":"tactics_25_b","name":"急行","description":"行军速度 +3%","modifiers":{"mapSpeed":0.03}}]},
+      {"level":50,"options":[{"id":"tactics_50_a","name":"伏击","description":"坐镇战力 +7%","modifiers":{"tacticsPower":0.07}},{"id":"tactics_50_b","name":"围困","description":"攻城效率 +6%","modifiers":{"siegeBonus":0.06}}]},
+      {"level":100,"options":[{"id":"tactics_100_a","name":"有序撤退","description":"战后救活率 +7%","modifiers":{"survival":0.07}},{"id":"tactics_100_b","name":"诱敌深入","description":"坐镇战力 +9%","modifiers":{"tacticsPower":0.09}}]},
+      {"level":150,"options":[{"id":"tactics_150_a","name":"运筹帷幄","description":"坐镇战力 +15%","modifiers":{"tacticsPower":0.15}},{"id":"tactics_150_b","name":"破城奇谋","description":"攻城效率 +15%","modifiers":{"siegeBonus":0.15}}]}
+    ]},
+    {"id":"roguery","name":"流氓习气","attribute":"cunning","perks":[
+      {"level":25,"options":[{"id":"roguery_25_a","name":"绳结","description":"俘虏上限 +4","modifiers":{"prisonerCapacity":4}},{"id":"roguery_25_b","name":"威慑","description":"每日顺从增长 +3","modifiers":{"conformity":3}}]},
+      {"level":50,"options":[{"id":"roguery_50_a","name":"黑市","description":"交易优惠 +2%","modifiers":{"tradeDiscount":0.02}},{"id":"roguery_50_b","name":"看守","description":"俘虏上限 +7","modifiers":{"prisonerCapacity":7}}]},
+      {"level":100,"options":[{"id":"roguery_100_a","name":"软硬兼施","description":"每日顺从增长 +5","modifiers":{"conformity":5}},{"id":"roguery_100_b","name":"奇袭","description":"坐镇战力 +6%","modifiers":{"tacticsPower":0.06}}]},
+      {"level":150,"options":[{"id":"roguery_150_a","name":"匪首","description":"俘虏上限 +15","modifiers":{"prisonerCapacity":15}},{"id":"roguery_150_b","name":"收编","description":"每日顺从增长 +9","modifiers":{"conformity":9}}]}
+    ]},
+    {"id":"charm","name":"魅力","attribute":"social","perks":[
+      {"level":25,"options":[{"id":"charm_25_a","name":"礼节","description":"好感奖励 +10%","modifiers":{"relationBonus":0.1}},{"id":"charm_25_b","name":"说客","description":"每日顺从增长 +2","modifiers":{"conformity":2}}]},
+      {"level":50,"options":[{"id":"charm_50_a","name":"商会人脉","description":"商队收益 +6%","modifiers":{"caravanIncome":0.06}},{"id":"charm_50_b","name":"乡绅","description":"好感奖励 +15%","modifiers":{"relationBonus":0.15}}]},
+      {"level":100,"options":[{"id":"charm_100_a","name":"议价","description":"交易优惠 +2%","modifiers":{"tradeDiscount":0.02}},{"id":"charm_100_b","name":"招贤","description":"带兵上限 +5","modifiers":{"partyCapacity":5}}]},
+      {"level":150,"options":[{"id":"charm_150_a","name":"众望所归","description":"好感奖励 +25%","modifiers":{"relationBonus":0.25}},{"id":"charm_150_b","name":"同心","description":"部队军饷减免 +6%","modifiers":{"partyWageReduction":0.06}}]}
+    ]},
+    {"id":"leadership","name":"统御","attribute":"social","perks":[
+      {"level":25,"options":[{"id":"leadership_25_a","name":"队列","description":"带兵上限 +5","modifiers":{"partyCapacity":5}},{"id":"leadership_25_b","name":"军纪","description":"部队军饷减免 +3%","modifiers":{"partyWageReduction":0.03}}]},
+      {"level":50,"options":[{"id":"leadership_50_a","name":"教导","description":"每日顺从增长 +3","modifiers":{"conformity":3}},{"id":"leadership_50_b","name":"动员","description":"带兵上限 +8","modifiers":{"partyCapacity":8}}]},
+      {"level":100,"options":[{"id":"leadership_100_a","name":"亲卫","description":"坐镇战力 +8%","modifiers":{"tacticsPower":0.08}},{"id":"leadership_100_b","name":"守备","description":"驻军军饷减免 +10%","modifiers":{"garrisonWageReduction":0.1}}]},
+      {"level":150,"options":[{"id":"leadership_150_a","name":"大军团","description":"带兵上限 +18","modifiers":{"partyCapacity":18}},{"id":"leadership_150_b","name":"赏罚分明","description":"部队军饷减免 +9%","modifiers":{"partyWageReduction":0.09}}]}
+    ]},
+    {"id":"trade","name":"交易","attribute":"social","perks":[
+      {"level":25,"options":[{"id":"trade_25_a","name":"精打细算","description":"交易优惠 +1%","modifiers":{"tradeDiscount":0.01}},{"id":"trade_25_b","name":"驼队","description":"商队收益 +6%","modifiers":{"caravanIncome":0.06}}]},
+      {"level":50,"options":[{"id":"trade_50_a","name":"行商","description":"交易优惠 +2%","modifiers":{"tradeDiscount":0.02}},{"id":"trade_50_b","name":"置业","description":"工坊收益 +8%","modifiers":{"workshopIncome":0.08}}]},
+      {"level":100,"options":[{"id":"trade_100_a","name":"联营","description":"工坊收益 +12%","modifiers":{"workshopIncome":0.12}},{"id":"trade_100_b","name":"货运","description":"商队收益 +12%","modifiers":{"caravanIncome":0.12}}]},
+      {"level":150,"options":[{"id":"trade_150_a","name":"市场行家","description":"交易优惠 +3%","modifiers":{"tradeDiscount":0.03}},{"id":"trade_150_b","name":"丝路巨贾","description":"商队收益 +18%","modifiers":{"caravanIncome":0.18}}]}
+    ]},
+    {"id":"steward","name":"管理","attribute":"intelligence","perks":[
+      {"level":25,"options":[{"id":"steward_25_a","name":"配给","description":"部队军饷减免 +4%","modifiers":{"partyWageReduction":0.04}},{"id":"steward_25_b","name":"编户","description":"带兵上限 +4","modifiers":{"partyCapacity":4}}]},
+      {"level":50,"options":[{"id":"steward_50_a","name":"屯田","description":"驻军军饷减免 +6%","modifiers":{"garrisonWageReduction":0.06}},{"id":"steward_50_b","name":"后勤","description":"带兵上限 +7","modifiers":{"partyCapacity":7}}]},
+      {"level":100,"options":[{"id":"steward_100_a","name":"督工","description":"工坊收益 +10%","modifiers":{"workshopIncome":0.1}},{"id":"steward_100_b","name":"精简开支","description":"部队军饷减免 +7%","modifiers":{"partyWageReduction":0.07}}]},
+      {"level":150,"options":[{"id":"steward_150_a","name":"宰辅","description":"带兵上限 +16","modifiers":{"partyCapacity":16}},{"id":"steward_150_b","name":"军屯","description":"驻军军饷减免 +15%","modifiers":{"garrisonWageReduction":0.15}}]}
+    ]},
+    {"id":"medicine","name":"医术","attribute":"intelligence","perks":[
+      {"level":25,"options":[{"id":"medicine_25_a","name":"急救","description":"战后救活率 +4%","modifiers":{"survival":0.04}},{"id":"medicine_25_b","name":"草药","description":"每日恢复率 +5%","modifiers":{"healing":0.05}}]},
+      {"level":50,"options":[{"id":"medicine_50_a","name":"清创","description":"战后救活率 +6%","modifiers":{"survival":0.06}},{"id":"medicine_50_b","name":"休养","description":"每日恢复率 +7%","modifiers":{"healing":0.07}}]},
+      {"level":100,"options":[{"id":"medicine_100_a","name":"野战医院","description":"战后救活率 +8%","modifiers":{"survival":0.08}},{"id":"medicine_100_b","name":"药师","description":"每日恢复率 +10%","modifiers":{"healing":0.1}}]},
+      {"level":150,"options":[{"id":"medicine_150_a","name":"妙手回春","description":"战后救活率 +12%","modifiers":{"survival":0.12}},{"id":"medicine_150_b","name":"康复营","description":"每日恢复率 +15%","modifiers":{"healing":0.15}}]}
+    ]},
+    {"id":"engineering","name":"工程","attribute":"intelligence","perks":[
+      {"level":25,"options":[{"id":"engineering_25_a","name":"木工","description":"攻城效率 +5%","modifiers":{"siegeBonus":0.05}},{"id":"engineering_25_b","name":"加固","description":"盾牌耐久 +10%","modifiers":{"shieldDurability":0.1}}]},
+      {"level":50,"options":[{"id":"engineering_50_a","name":"营垒","description":"驻军军饷减免 +6%","modifiers":{"garrisonWageReduction":0.06}},{"id":"engineering_50_b","name":"地道","description":"攻城效率 +7%","modifiers":{"siegeBonus":0.07}}]},
+      {"level":100,"options":[{"id":"engineering_100_a","name":"抛石机","description":"攻城效率 +10%","modifiers":{"siegeBonus":0.1}},{"id":"engineering_100_b","name":"水力工坊","description":"工坊收益 +10%","modifiers":{"workshopIncome":0.1}}]},
+      {"level":150,"options":[{"id":"engineering_150_a","name":"攻城大师","description":"攻城效率 +16%","modifiers":{"siegeBonus":0.16}},{"id":"engineering_150_b","name":"防御工事","description":"驻军军饷减免 +12%","modifiers":{"garrisonWageReduction":0.12}}]}
+    ]}
+  ]
+}

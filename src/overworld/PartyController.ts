@@ -77,11 +77,13 @@ export class PartyController {
     // 文化只强化对应地貌或骑兵占比；沙漠行军惩罚对阿塞莱免除。
     const biome = this.navGrid.getTerrainAt(this.position.x, this.position.z)
     const passives = this.gameStore.culturePassives
+    const perks = this.gameStore.activeSkillModifiers
     const terrain = biome === 'desert' ? (passives.desertSpeedBonus ? 1 + passives.desertSpeedBonus : 0.85)
       : biome === 'highland' ? 1 + (passives.snowForestSpeedBonus ?? 0) + (passives.forestSpeedBonus ?? 0)
         : biome === 'plains' ? 1 + (passives.forestSpeedBonus ?? 0) : 1
     return this.baseSpeed * (1 + this.gameStore.cavalryRatio * (0.35 + (passives.mountedMapSpeedBonus ?? 0)))
-      * roadBonus * 1.1 * (1 + horseBonus) * terrain
+      * roadBonus * 1.1 * (1 + horseBonus) * terrain * (1 + perks.mapSpeed)
+      * (this.gameStore.hero.equipment.horseId ? 1 + perks.mountedSpeed : 1)
   }
 
   refreshHeroVisual(): void {
@@ -154,6 +156,8 @@ export class PartyController {
         const dz = this.target.z - this.position.z
         const distance = Math.hypot(dx, dz)
         const step = this.moveSpeed * safeDt
+        // 按实际走过的距离积累侦察经验，原地等待与越过终点的余量不计。
+        this.gameStore.grantSkillXp('scouting', Math.min(step, distance) * 0.25)
         if (distance <= step || distance < 0.03) {
           this.position.x = this.target.x
           this.position.z = this.target.z

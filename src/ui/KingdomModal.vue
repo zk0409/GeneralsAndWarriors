@@ -84,7 +84,8 @@ function updateGeneral(generalId: string, event: Event): void {
       </header>
       <div class="scroll-body min-h-0 flex-1 overflow-y-auto">
         <template v-if="!game.kingdom">
-          <p class="mb-3 text-sm">占有两座城池，并达到三场胜利或三十声望后，可建立王国。</p>
+          <!-- 建国门槛与家族的政治阶梯共用声望表。 -->
+          <p class="mb-3 text-sm">占有两座城池，家族达到 T4（声望 {{ game.clanThresholds[4] }}）后，可自立为王。</p>
           <label class="block text-sm font-semibold">
             国号
             <input v-model="kingdomName" maxlength="4" class="mt-1 min-h-11 w-full border border-[#9C7639]/60 bg-white px-3" />
@@ -106,7 +107,7 @@ function updateGeneral(generalId: string, event: Event): void {
               </button>
             </div>
           </fieldset>
-          <p class="mt-3 text-sm text-[#76613C]">胜场 {{ game.battlesWon }} · 声望 {{ game.renown }} · 控城 {{ world.playerTownCount }}</p>
+          <p class="mt-3 text-sm text-[#76613C]">家族 T{{ game.clanTier }}/6 · 声望 {{ game.renown }} · 控城 {{ world.playerTownCount }}/2</p>
         </template>
 
         <template v-else>

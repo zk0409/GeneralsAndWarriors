@@ -161,6 +161,7 @@
   },
   {
     "id": "axe_battle",
+    "weaponSkill": "twoHanded",
     "name": "北境战斧",
     "category": "weapon",
     "basePrice": 260,
@@ -188,12 +189,33 @@
   },
   {
     "id": "crossbow_medieval",
+    "weaponSkill": "crossbow",
     "name": "钢臂十字弩",
     "category": "weapon",
     "basePrice": 420,
     "weaponType": "bow",
     "atk": 34,
     "description": "钢臂十字弩，由卡拉迪亚各地工匠与村庄供应。"
+  },
+  {
+    "id": "throwing_javelin",
+    "name": "倒钩标枪",
+    "category": "weapon",
+    "weaponType": "bow",
+    "weaponSkill": "throwing",
+    "basePrice": 210,
+    "atk": 27,
+    "description": "带倒钩的短枪，适合骑兵在接战前投掷。"
+  },
+  {
+    "id": "throwing_axe",
+    "name": "北地飞斧",
+    "category": "weapon",
+    "weaponType": "bow",
+    "weaponSkill": "throwing",
+    "basePrice": 175,
+    "atk": 23,
+    "description": "配重偏向斧刃的投掷短斧。"
   },
   {
     "id": "armor_gambeson",

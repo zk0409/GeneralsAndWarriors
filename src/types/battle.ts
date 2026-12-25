@@ -160,6 +160,10 @@ export interface BattleKillFeedItem {
 // 双方伤亡、经验奖励、战利品和战斗用时的结算明细。
 export interface BattleResultSummary {
   victory?: boolean
+  // 旧战报缺少行为统计时，按装备、参战人数与杀敌记录折算。
+  skillUsage?: Partial<Record<import('./game').SkillId, number>>
+  autoResolved?: boolean
+  battleType?: 'field' | 'siege_attack' | 'siege_defense' | 'tournament' | 'hideout'
   // 结算界面可从敌方伤兵中选择收押；显式空数组或空领主表示放弃。
   capturedPrisoners?: Array<{ troopId: string; count: number }>
   capturedLordId?: string | null

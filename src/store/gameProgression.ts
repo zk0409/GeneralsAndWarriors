@@ -5,7 +5,9 @@ import culturesJson from '../config/cultures.json'
 import settlementsJson from '../config/settlements.json'
 import type { CultureConfig } from '../types/overworld'
 import type { BattleResultSummary } from '../types/battle'
-import type { HeroState, PrisonerStack, QuestProgress, SaveData, TournamentRanking, TournamentState, TroopStack } from '../types/game'
+import type { BattleOutcome } from '../battle/CombatSettlement'
+import type { EquippedHeroState, PrisonerStack, QuestProgress, SaveData, SkillId, SkillModifiers, WeaponSkill,
+  TournamentRanking, TournamentState, TroopStack } from '../types/game'
 import { useWorldStore } from './useWorldStore'
 import type { BountyTemplate, QuestTemplate } from '../types/overworld'
 
@@ -19,7 +21,11 @@ interface TroopConfig {
 }
 
 interface ProgressionState {
-  hero: Ref<HeroState>
+  hero: Ref<EquippedHeroState>
+  activeSkillModifiers: Ref<SkillModifiers>
+  grantSkillXp: (id: SkillId, xp: number) => number
+  getWeaponSkill: (itemId: string) => WeaponSkill
+  woundCompanions: (ids: string[]) => void
   gold: Ref<number>
   morale: Ref<number>
   party: Ref<TroopStack[]>
@@ -51,6 +57,33 @@ function safeCount(value: number | undefined): number {
   return Number.isFinite(value) ? Math.max(0, Math.floor(value ?? 0)) : 0
 }
 
+// 战斗层的额外字段随收押、拾取选择一同保留，旧战报仍可按原口径读取。
+export type CampaignResult = BattleResultSummary & Pick<BattleOutcome, 'usageStats' | 'woundedCompanionIds'>
+
+// 战报预览和战役入账共用同一份行为折算。一个单位为八点基础经验，允许部分单位。
+export function prepareBattleResult(result: CampaignResult, battleType: NonNullable<CampaignResult['battleType']>, autoResolved: boolean): CampaignResult {
+  const stats = result.usageStats
+  const usage: NonNullable<CampaignResult['skillUsage']> = {}
+  if (stats && !autoResolved) {
+    for (const id of ['oneHanded','twoHanded','polearm','bow','crossbow','throwing'] as const) {
+      const hits = safeCount(stats[`${id}Hits`]), damage = safeCount(stats[`${id}DamageDealt`])
+      if (hits || damage) usage[id] = hits + damage / 40
+    }
+    usage.riding = safeCount(stats.mountedCombatDist) / 10 + safeCount(stats.chargeHits) * 2
+    usage.athletics = safeCount(stats.footCombatDist) / 10 + safeCount(stats.footDodges) + safeCount(stats.footBlocks)
+    usage.tactics = safeCount(stats.tacticalOrdersIssued)
+    usage.leadership = safeCount(stats.formationKills)
+  }
+  // 坐镇、以少胜多、百人会战和攻守城的奖励各计算一次；医术按我方实伤结算。
+  const allies = Object.values(result.player.deployedByTroop ?? {}).reduce((sum, count) => sum + count, 0)
+  const enemies = result.enemy.killed + result.enemy.wounded + result.enemy.surviving
+  if (autoResolved || (result.victory && enemies > allies + 1)) usage.tactics = (usage.tactics ?? 0) + (30 + enemies) / 8
+  if (allies + enemies + 1 >= 100) usage.leadership = (usage.leadership ?? 0) + 10
+  usage.medicine = (result.player.wounded + (result.woundedCompanionIds?.length ?? 0)) * 10 / 8
+  if (battleType.startsWith('siege_')) usage.engineering = 100 / 8
+  return { ...result, battleType, autoResolved, skillUsage: usage }
+}
+
 // 将任务奖励、战后结算和兵种晋升集中在成长模块。
 export function createGameProgression(
   state: ProgressionState,
@@ -65,7 +98,7 @@ export function createGameProgression(
   const honor = ref(0)
   const charmXp = ref(0)
   const lordRelations = ref<Record<string, number>>({})
-  const prisonerCapacity = computed(() => 10 + Math.floor(state.partyCapacity.value * 0.4))
+  const prisonerCapacity = computed(() => 10 + Math.floor(state.partyCapacity.value * 0.4) + state.activeSkillModifiers.value.prisonerCapacity)
   const prisonerCount = computed(() => prisoners.value.reduce((sum, entry) => sum + entry.count, 0))
   const tournamentState = ref<TournamentState | null>(null)
   const tournamentLeaderboard = ref<TournamentRanking[]>([])
@@ -152,6 +185,7 @@ export function createGameProgression(
     const quantity = Math.min(stack.count, count)
     const income = quantity * prisonerPrice(troopId)
     gold.value += income
+    state.grantSkillXp('roguery', quantity * 12)
     stack.count -= quantity
     if (!stack.count) prisoners.value.splice(prisoners.value.indexOf(stack), 1)
     return income
@@ -190,6 +224,7 @@ export function createGameProgression(
     } else if (action === 'release') {
       honor.value += 10
       charmXp.value += 10
+      state.grantSkillXp('charm', 70)
       renown.value += 5
       relations[lordId] = Math.min(100, (relations[lordId] ?? 0) + 18)
     } else if (action === 'ransom') gold.value += entry.ransomValue
@@ -266,7 +301,10 @@ export function createGameProgression(
     while (hero.value.xp >= Math.floor(100 * Math.pow(hero.value.level, 1.4))) {
       hero.value.xp -= Math.floor(100 * Math.pow(hero.value.level, 1.4))
       hero.value.level += 1
-      hero.value.statPoints += 2
+      // 每级一点专精，每三级一点属性；旧界面的三围按钮共享属性点。
+      hero.value.focusPoints++
+      if (hero.value.level % 3 === 0) hero.value.attributePoints++
+      hero.value.statPoints = hero.value.attributePoints
       hero.value.maxHp += 5
       hero.value.hp = hero.value.maxHp
       levels += 1
@@ -299,7 +337,7 @@ export function createGameProgression(
   // 招募后立即检查当前总兵力是否达到募兵教学目标。
   function recruitTroop(troopId: string, cost: number, partyCapacity: number): boolean {
     const config = getTroop(troopId)
-    const partySize = totalHealthyTroops() + party.value.reduce((sum, stack) => sum + stack.wounded, 0) + 1
+    const partySize = state.totalPartySize.value
     if (!config || partySize >= partyCapacity || !Number.isFinite(cost) || cost < 0 || gold.value < cost) {
       return false
     }
@@ -348,13 +386,18 @@ export function createGameProgression(
     const bounty = quests.value.activeBounty
     if (!bounty || bounty.current < bounty.required) return 0
     gold.value += bounty.rewardGold
+    state.grantSkillXp('charm', 40)
     lastBountyReward.value = bounty.rewardGold
     quests.value.activeBounty = null
     return lastBountyReward.value
   }
 
   // 仅对实际部署栈结算伤亡，未参战士兵留在原栈且不获本场经验。
-  function applyPostBattleResult(result: BattleResultSummary, enemyTemplateId: string): void {
+  function applyPostBattleResult(result: CampaignResult, enemyTemplateId: string): void {
+    if (result.battleType === 'tournament') return
+    // 实战与坐镇都已在战斗层按军医加成分配死伤，只有旧战报需要二次换算。
+    const settled = result.autoResolved !== undefined && !!result.skillUsage
+    if (result.woundedCompanionIds?.length) state.woundCompanions(result.woundedCompanionIds)
     const requestedDeployments = result.player.deployedByTroop
     const remainingDeployments = new Map<string, number>()
     if (requestedDeployments) {
@@ -383,6 +426,8 @@ export function createGameProgression(
     const totalDeployed = rows.reduce((sum, row) => sum + row.deployed, 0)
     const remainingKills = new Map<string, number>()
     const remainingWounds = new Map<string, number>()
+    // 按实际参战伤亡救治，跨小兵栈保留取整余数，避免拆栈改变总存活率。
+    let rescue = 0, treated = 0
     for (const [troopId, casualties] of Object.entries(result.player.casualtiesByTroop)) {
       remainingKills.set(troopId, safeCount(casualties.killed))
       remainingWounds.set(troopId, safeCount(casualties.wounded))
@@ -393,6 +438,12 @@ export function createGameProgression(
       remainingKills.set(troopId, (remainingKills.get(troopId) ?? 0) - row.killed)
       row.wounded = Math.min(row.deployed - row.killed, remainingWounds.get(troopId) ?? 0)
       remainingWounds.set(troopId, (remainingWounds.get(troopId) ?? 0) - row.wounded)
+      if (!settled) rescue += row.killed * Math.min(1, state.activeSkillModifiers.value.survival)
+      const saved = Math.floor(rescue)
+      rescue -= saved
+      row.killed -= saved
+      row.wounded += saved
+      treated += row.wounded
     }
 
     const earnedExperience = safeCount(result.experienceGained)
@@ -420,6 +471,28 @@ export function createGameProgression(
       row.stack.xpPool += row.experience
     }
 
+    // 新战报优先采用真实动作次数；旧战报由装备及击杀折算，坐镇不练个人兵器。
+    const { grantSkillXp } = state
+    const enemyCount = result.enemy.killed + result.enemy.wounded + result.enemy.surviving
+    const auto = result.autoResolved ?? (!result.killFeed.length && !result.killStreak && result.durationSec % 8 === 0 && result.durationSec > 0)
+    if (result.skillUsage) {
+      for (const [id, count] of Object.entries(result.skillUsage)) grantSkillXp(id as SkillId, count * 8)
+    } else if (!auto) {
+      const equipment = hero.value.equipment
+      const actions = 1 + safeCount(result.killStreak) + safeCount(result.enemy.killed + result.enemy.wounded) * 0.25
+      const weapons = new Set([equipment.mainWeaponId, equipment.rangedWeaponId, equipment.polearmWeaponId]
+        .filter((id): id is string => !!id).map(state.getWeaponSkill))
+      if (!weapons.size) weapons.add('oneHanded')
+      for (const skill of weapons) grantSkillXp(skill, actions * 18 / weapons.size)
+      grantSkillXp(equipment.horseId ? 'riding' : 'athletics', actions * 9)
+    }
+    if (!settled) {
+      if (auto || (result.victory && enemyCount > totalDeployed + 1)) grantSkillXp('tactics', 30 + enemyCount)
+      if (totalDeployed + enemyCount + 1 >= 100) grantSkillXp('leadership', 80)
+      grantSkillXp('medicine', treated * 10)
+      if (result.battleType?.startsWith('siege_') || (!result.battleType && world.siegeTownId)) grantSkillXp('engineering', 100)
+    }
+    world.siegeTownId = null
     gold.value += safeCount(result.copperGained)
     for (const loot of result.loot) addInventory(loot.itemId, loot.quantity)
     if (result.victory) {

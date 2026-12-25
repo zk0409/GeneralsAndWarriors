@@ -67,6 +67,14 @@
       "rewardXp": 300
     }
   ],
+  "sandbox": [
+    { "type": "hideout", "name": "夜袭匪巢", "description": "寻到匪巢，入夜后带至多九名精锐突袭。", "durationDays": 8, "rewardGold": 680, "rewardRenown": 18, "rewardRelation": 18 },
+    { "type": "escort_caravan", "name": "商路护卫", "description": "伴随商队抵达邻城，途中截杀觊觎货物的劫匪。", "durationDays": 7, "rewardGold": 550, "rewardRenown": 12, "rewardRelation": 16 },
+    { "type": "deliver_goods", "name": "紧急采购", "description": "将指定物资带回委托人所在据点。", "durationDays": 10, "rewardGold": 220, "rewardRenown": 6, "rewardRelation": 12,
+      "goods": [{"itemId":"horse_steppe","required":2},{"itemId":"iron","required":5},{"itemId":"sword_arming","required":3},{"itemId":"grain","required":15}] },
+    { "type": "village_bandits", "name": "村口的勒索者", "description": "在村庄附近击败前来收保护费的强盗。", "durationDays": 5, "rewardGold": 360, "rewardRenown": 10, "rewardRelation": 17 },
+    { "type": "lord_errand", "name": "领主差事", "description": "到指定封地交涉，代送密信或征收欠税。", "durationDays": 6, "rewardGold": 300, "rewardRenown": 9, "rewardRelation": 14 }
+  ],
   "bounties": [
     {
       "id": "bounty_hunt_bandits",

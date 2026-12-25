@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import type { WeaponType } from '../types/game'
-import type { Lod0UnitRig } from './UnitRigTypes'
+import type { Lod0UnitRig, WeaponSubType } from './UnitRigTypes'
 import { addPart, boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry, octahedronGeometry, type GeometryPart, type MeshRecord } from './ProceduralGeometry'
 
 // 换装状态只保存当前网格；visualVersion 使实例批次及时重建。
 interface UnitEquipmentState {
   weapon: WeaponType
+  weaponSubType?: WeaponSubType
   color: string
   hasShield: boolean
   weaponRecords: MeshRecord[]
@@ -15,14 +16,39 @@ interface UnitEquipmentState {
 const equipmentStates = new WeakMap<Lod0UnitRig, UnitEquipmentState>()
 
 // 剑、骑枪与复合弓分别合为单几何，固定金属木材色不随阵营复制。
-function createWeapon(rig: Lod0UnitRig, weapon: WeaponType): MeshRecord[] {
+function createWeapon(rig: Lod0UnitRig, weapon: WeaponType, style?: WeaponSubType): MeshRecord[] {
   // 演武器械只替换刃部与枪头，仍保留与实战一致的持握点和长度。
   const training = rig.root.userData.training && weapon !== 'bow'
   const wood = new THREE.Color('#70503A')
   const metal = new THREE.Color('#C8D1D7')
   const gold = new THREE.Color('#B99A59')
   let parts: GeometryPart[]
-  if (weapon === 'dao') {
+  // 大剑延长握柄，弩臂与扳机、投枪与缠绳全部烘入各自的顶点色几何。
+  if (style === 'two_handed') {
+    parts = [
+      { geometry: cylinderGeometry(0.036, 0.032, 0.46, 7), position: new THREE.Vector3(0, -0.08, 0), color: wood },
+      { geometry: octahedronGeometry(0.076), position: new THREE.Vector3(0, -0.32, 0), color: gold },
+      { geometry: boxGeometry(0.43, 0.065, 0.085), position: new THREE.Vector3(0, 0.15, 0), color: gold },
+      { geometry: boxGeometry(0.115, 1.13, 0.05), position: new THREE.Vector3(0, 0.74, 0), color: metal },
+      { geometry: coneGeometry(0.081, 0.2, 4), position: new THREE.Vector3(0, 1.4, 0), scale: new THREE.Vector3(1, 1, 0.4), color: metal },
+    ]
+  } else if (style === 'crossbow') {
+    parts = [
+      { geometry: boxGeometry(0.085, 0.1, 0.93), position: new THREE.Vector3(0, 0, 0.12), color: wood },
+      { geometry: boxGeometry(0.075, 0.14, 0.085), position: new THREE.Vector3(0, -0.07, 0), color: gold },
+      { geometry: boxGeometry(0.02, 0.02, 0.68), position: new THREE.Vector3(0, 0.065, 0.28), color: metal },
+    ]
+    for (const side of [-1, 1]) parts.push(
+      { geometry: boxGeometry(0.49, 0.05, 0.04), position: new THREE.Vector3(0.23 * side, 0.04, 0.41), rotation: new THREE.Euler(0, side * 0.38, 0), color: metal },
+      { geometry: boxGeometry(0.57, 0.012, 0.012), position: new THREE.Vector3(0.23 * side, 0.04, 0.15), rotation: new THREE.Euler(0, -side * 0.65, 0), color: gold },
+    )
+  } else if (style === 'throwing') {
+    parts = [
+      { geometry: cylinderGeometry(0.021, 0.017, 1.28, 5), position: new THREE.Vector3(0, 0.07, 0), color: wood },
+      { geometry: cylinderGeometry(0.03, 0.03, 0.17, 5), color: gold },
+      { geometry: coneGeometry(0.065, 0.26, 4), position: new THREE.Vector3(0, 0.83, 0), color: metal },
+    ]
+  } else if (weapon === 'dao') {
     parts = [
       { geometry: cylinderGeometry(0.027, 0.027, 0.20, 6), position: new THREE.Vector3(0, -0.08, 0), color: wood },
       { geometry: boxGeometry(0.25, 0.045, 0.06), position: new THREE.Vector3(0, 0.04, 0), color: gold },
@@ -42,9 +68,10 @@ function createWeapon(rig: Lod0UnitRig, weapon: WeaponType): MeshRecord[] {
       { geometry: cylinderGeometry(0.009, 0.009, 0.80, 4), position: new THREE.Vector3(0, 0.05, 0.06), rotation: new THREE.Euler(Math.PI / 2, 0, 0), color: metal },
     ]
   }
-  const record = addPart(rig.weaponAnchor, composeGeometry(`equipment:weapon:${weapon}${training ? ':training' : ''}`, parts), 0xffffff, rig.meshes, false)
+  const key = style === 'two_handed' || style === 'crossbow' || style === 'throwing' ? style : weapon
+  const record = addPart(rig.weaponAnchor, composeGeometry(`equipment:weapon:${key}${training ? ':training' : ''}`, parts), 0xffffff, rig.meshes, false)
   record.mesh.userData.noOutline = true
-  if (weapon === 'bow') {
+  if (weapon === 'bow' && style !== 'throwing') {
     // 箭囊跟随躯干，弓与箭囊分属不同关节，换装时一起回收。
     const quiverParts: GeometryPart[] = [
       { geometry: cylinderGeometry(0.085, 0.071, 0.42, 7), color: wood },
@@ -96,14 +123,17 @@ export function initializeUnitEquipment(rig: Lod0UnitRig, weapon: WeaponType, co
 export function setUnitShieldVisible(rig: Lod0UnitRig, visible: boolean): void {
   const state = equipmentStates.get(rig)
   if (!state || state.hasShield === visible) return
-  setUnitWeapon(rig, state.weapon, visible)
+  setUnitWeapon(rig, state.weapon, visible, state.weaponSubType)
 }
 
 // 热换装同步移除旧索引，避免命中闪白恢复到已经卸载的材质。
-export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType, hasShield?: boolean): void {
+export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType, hasShield?: boolean, style?: WeaponSubType): void {
   const state = equipmentStates.get(rig)
   if (!state) return
-  const changeWeapon = state.weapon !== weapon
+  // 同大类切换细分武器也需刷新实例来源，普通刀枪弓沿用原几何键。
+  if (style === 'one_handed' || style === 'polearm' || style === 'bow') style = undefined
+  if (style === 'two_handed' || weapon === 'bow') hasShield = false
+  const changeWeapon = state.weapon !== weapon || state.weaponSubType !== style
   if (!changeWeapon && (hasShield === undefined || state.hasShield === hasShield)) return
   for (const record of changeWeapon ? [...state.weaponRecords, ...state.shieldRecords] : state.shieldRecords) {
     record.object.removeFromParent()
@@ -113,10 +143,11 @@ export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType, hasShield?: 
     rig.originalMaterials.splice(index, 1)
   }
   state.weapon = weapon
+  state.weaponSubType = style
   state.hasShield = hasShield ?? state.hasShield
   rig.shieldAnchor.visible = state.hasShield && weapon !== 'bow'
   if (changeWeapon) {
-    state.weaponRecords = createWeapon(rig, weapon)
+    state.weaponRecords = createWeapon(rig, weapon, style)
     for (const record of state.weaponRecords) rig.originalMaterials.push(record.mesh.material as THREE.Material)
   }
   state.shieldRecords = createShield(rig, state, rig.root.userData.outlinesVisible !== false)

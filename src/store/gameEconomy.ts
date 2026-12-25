@@ -6,6 +6,7 @@ import smithing from '../config/smithingParts.json'
 import { useWorldStore } from './useWorldStore'
 import type { ForgeParams, HeroState, OwnedWorkshop, SaveData, SmithingOrder, SmithingTemplate, TroopStack } from '../types/game'
 import type { CultureConfig, PlayerCaravan, TownConfig } from '../types/overworld'
+import type { SkillId, SkillModifiers } from '../types/game'
 
 export interface InventoryEntry {
   itemId: string
@@ -23,6 +24,10 @@ interface EconomyState {
   day: Ref<number>
   renown: Ref<number>
   dailyFoodCost: () => number
+  maxWorkshops: Ref<number>
+  maxCaravans: Ref<number>
+  activeSkillModifiers: Ref<SkillModifiers>
+  grantSkillXp: (id: SkillId, xp: number) => number
 }
 
 const towns = townsJson as TownConfig[]
@@ -46,8 +51,8 @@ export function createGameEconomy(
   const playerCaravans = toRef(world, 'playerCaravans')
   const caravanReports = toRef(world, 'caravanReports')
   const ownedWorkshops = ref<OwnedWorkshop[]>([])
-  const maxWorkshops = computed(() => Math.min(4, 1 + Math.floor(renown.value / 50)))
-  const maxCaravans = computed(() => Math.min(3, 1 + Math.floor(renown.value / 75)))
+  const { maxWorkshops, maxCaravans, activeSkillModifiers, grantSkillXp } = state
+  const tradeCosts = ref<NonNullable<SaveData['tradeCosts']>>({})
   const smithingStamina = ref(100)
   const unlockedSmithingParts = ref<string[]>([...basicParts])
   const smithingOrders = ref<Record<string, SmithingOrder[]>>({})
@@ -69,6 +74,13 @@ export function createGameEconomy(
     const entry = inventory.value.find((item) => item.itemId === itemId)
     if (!entry || !Number.isFinite(quantity) || quantity <= 0) return 0
     const removed = Math.min(entry.quantity, Math.floor(quantity))
+    // 非出售途径消耗材料时也要同步冲减成本，不能把旧成本留给下一批货。
+    const basis = tradeCosts.value[itemId]
+    if (basis && basis.quantity <= removed) delete tradeCosts.value[itemId]
+    else if (basis) {
+      basis.cost *= (basis.quantity - removed) / basis.quantity
+      basis.quantity -= removed
+    }
     entry.quantity -= removed
     if (entry.quantity <= 0) {
       inventory.value = inventory.value.filter((item) => item.itemId !== itemId)
@@ -86,7 +98,7 @@ export function createGameEconomy(
     const stock = id ? world.townStates[id]?.marketStock : undefined
     const buying = mode === 'buy'
     const reduction = (culturesJson.cultures as CultureConfig[]).find((culture) => culture.id === hero.value.cultureId)?.passives.tradePenaltyReduction ?? 0
-    const discount = reduction * 0.3
+    const discount = Math.min(0.15, reduction * 0.3 + activeSkillModifiers.value.tradeDiscount)
     const marketPrice = id && world.getItemTownPrice(id, itemId, mode)
     if (id && (!stock || !marketPrice)) return 0
     let remaining = Math.min(Math.floor(qty), buying ? stock?.[itemId] ?? (townId ? 0 : Infinity)
@@ -119,6 +131,17 @@ export function createGameEconomy(
     }
     if (stock && traded && (!buying || itemId in stock)) stock[itemId] = start + (buying ? -traded : traded)
     gold.value += buying ? -total : total
+    // 按动态成交总价记录加权成本，只有真正卖出获利的已购货物授予交易经验。
+    const item = getItem(itemId)
+    if (traded && item?.category === 'trade') {
+      const basis = tradeCosts.value[itemId] ?? { quantity: 0, cost: 0 }
+      if (buying) tradeCosts.value[itemId] = { quantity: basis.quantity + traded, cost: basis.cost + total }
+      else if (basis.quantity > 0) {
+        const margin = (total / traded - basis.cost / basis.quantity) * Math.min(basis.quantity, traded)
+        if (margin > 0) grantSkillXp('trade', margin * 0.6)
+      }
+    }
+    if (!buying && item?.category === 'loot') grantSkillXp('roguery', traded * 8)
     return traded
   }
 
@@ -163,6 +186,7 @@ export function createGameEconomy(
       totalGold += Math.floor(sold * item.basePrice * multiplier)
     }
     gold.value += totalGold
+    grantSkillXp('roguery', soldCount * 8)
     return { soldCount, totalGold }
   }
 
@@ -193,6 +217,7 @@ export function createGameEconomy(
     smithingStamina.value = 100
     hero.value.hp = hero.value.maxHp
     for (const stack of party.value) {
+      grantSkillXp('medicine', stack.wounded * 12)
       stack.count += stack.wounded
       stack.wounded = 0
     }
@@ -250,6 +275,7 @@ export function createGameEconomy(
 
   // 载入旧档和开新局时清空上一角色的产业、体力与部件进度。
   function restoreEconomy(data: Partial<SaveData> = {}): void {
+    tradeCosts.value = data.tradeCosts ?? {}
     ownedWorkshops.value = data.ownedWorkshops ?? []
     smithingStamina.value = data.smithingStamina ?? 100
     unlockedSmithingParts.value = [...new Set([...basicParts, ...(data.unlockedSmithingParts ?? [])])]
@@ -260,10 +286,13 @@ export function createGameEconomy(
 
   // 先检查整张配方，材料或体力不足时不产生部分扣费。
   function consumeSmithingInputs(inputs: InventoryEntry[], cost: number): boolean {
+    const baseCost = cost
+    cost = Math.ceil(cost * (1 - activeSkillModifiers.value.smithingStaminaReduction))
     if (smithingStamina.value < cost || inputs.some(({ itemId, quantity }) =>
       !inventory.value.some((entry) => entry.itemId === itemId && entry.quantity >= quantity))) return false
     for (const input of inputs) removeInventory(input.itemId, input.quantity)
     smithingStamina.value -= cost
+    grantSkillXp('smithing', baseCost * 2)
     return true
   }
 
@@ -444,46 +473,71 @@ export function createGameEconomy(
     planCaravanRoute(caravan)
   }
 
-  // 每日只生产和结账一次，长时间休息没有地图帧时补算一次完整贸易行程。
-  function processDailyBusiness(): void {
-    smithingStamina.value = 100
-    refreshSmithingOrders()
-    for (const workshop of ownedWorkshops.value) {
+  // 在库存副本上顺序预演同城工坊，账本和跨日结算使用同一批产量与利润。
+  const dailyBusiness = computed(() => {
+    const stocks: Record<string, Record<string, number>> = {}
+    const production = ownedWorkshops.value.map(workshop => {
       const config = workshops.find((entry) => entry.id === workshop.type)!
       const town = world.townStates[workshop.townId]!
-      const stock = town.marketStock
+      const stock = stocks[workshop.townId] ??= { ...town.marketStock }
       const input = config.inputs.reduce((best, id) => (stock[id] ?? 0) > (stock[best] ?? 0) ? id : best)
       const conditions = world.getMarketConditions(workshop.townId, input)
-      const quantity = Math.min(3, stock[input] ?? 0)
-      workshop.lastDailyProfit = 0
-      if (!quantity || !world.isOpenCity(workshop.townId)) continue
+      const quantity = world.isOpenCity(workshop.townId) ? Math.min(3, stock[input] ?? 0) : 0
       const gross = 45 + town.prosperity + (conditions.supplied ? 35 : 0)
       const modifier = (conditions.war ? 0.7 : 1) * (1 - Math.min(0.6, conditions.disrupted * 0.2))
-      workshop.lastDailyProfit = Math.round(gross * modifier * quantity / 3)
-      stock[input] -= quantity
-      stock[config.output] = (stock[config.output] ?? 0) + 1
-      gold.value += workshop.lastDailyProfit
-    }
-    for (const caravan of playerCaravans.value) {
-      if (caravan.lastTravelDay < day.value - 1) {
-        if (!world.isOpenCity(caravan.destinationId) || caravan.destinationId === caravan.originId) planCaravanRoute(caravan)
-        const town = getTown(caravan.destinationId)!
-        if (caravan.destinationId !== caravan.originId) {
-          Object.assign(caravan, world.getSafePosition(town.x, town.z))
-          tradeCaravan(caravan)
-        }
+      const profit = Math.round(gross * modifier * quantity / 3 * (1 + activeSkillModifiers.value.workshopIncome))
+      if (quantity) {
+        stock[input] -= quantity
+        stock[config.output] = (stock[config.output] ?? 0) + 1
       }
-      caravan.lastDailyProfit = Math.min(220, Math.max(0, Math.round(caravan.pendingProfit * 0.85)))
+      return { workshop, profit, input, output: config.output, quantity }
+    })
+    // 客栈等无地图帧的整日补算一次在途货物，已在地图上移动的商队仅结算已实现利润。
+    const routes = playerCaravans.value.map(caravan => {
+      const destination = caravan.destinationId
+      const travel = caravan.lastTravelDay < day.value && destination !== caravan.originId && world.isOpenCity(destination)
+      const cargo = caravan.cargo
+      let net = caravan.pendingProfit
+      if (travel && cargo) {
+        const stock = stocks[destination] ??= { ...world.townStates[destination]!.marketStock }
+        const price = world.getItemPriceInfo(destination, cargo.itemId, 'sell', stock[cargo.itemId]).price
+        net += (price - cargo.unitCost) * cargo.quantity
+        stock[cargo.itemId] = (stock[cargo.itemId] ?? 0) + cargo.quantity
+      }
+      const profit = Math.round(Math.min(220, Math.max(0, net * 0.85)) * (1 + activeSkillModifiers.value.caravanIncome))
+      return { caravan, profit, travel }
+    })
+    return { production, routes, workshopIncome: production.reduce((sum, row) => sum + row.profit, 0),
+      caravanIncome: routes.reduce((sum, row) => sum + row.profit, 0) }
+  })
+
+  // 这里只更新产业和库存，主商店按净额统一计入现金，避免收入或支出重复入账。
+  function processDailyBusiness(): void {
+    const { production, routes } = dailyBusiness.value
+    smithingStamina.value = 100
+    for (const { workshop, profit, input, output, quantity } of production) {
+      workshop.lastDailyProfit = profit
+      if (!quantity) continue
+      const stock = world.townStates[workshop.townId]!.marketStock
+      stock[input] -= quantity
+      stock[output] = (stock[output] ?? 0) + 1
+    }
+    for (const { caravan, travel, profit } of routes) {
+      if (travel) {
+        const town = getTown(caravan.destinationId)!
+        Object.assign(caravan, world.getSafePosition(town.x, town.z))
+        tradeCaravan(caravan)
+      } else if (!world.isOpenCity(caravan.destinationId) || caravan.destinationId === caravan.originId) planCaravanRoute(caravan)
+      caravan.lastDailyProfit = profit
       caravan.pendingProfit = 0
-      caravan.totalProfit += caravan.lastDailyProfit
-      gold.value += caravan.lastDailyProfit
+      caravan.totalProfit += profit
     }
   }
 
   return {
-    ownedWorkshops, maxWorkshops, buyWorkshop, convertWorkshop, sellWorkshop,
-    playerCaravans, caravanReports, maxCaravans, startCaravan, planCaravanRoute, tradeCaravan,
-    currentTownId, processDailyBusiness,
+    ownedWorkshops, tradeCosts, buyWorkshop, convertWorkshop, sellWorkshop,
+    playerCaravans, caravanReports, startCaravan, planCaravanRoute, tradeCaravan,
+    currentTownId, dailyBusiness, processDailyBusiness, refreshSmithingOrders,
     getItem, customWeapons, smithingStamina, smithingOrders, unlockedSmithingParts,
     refineMaterial, smeltWeapon, previewCustomWeapon, forgeCustomWeapon, fulfillSmithingOrder,
     restoreEconomy,

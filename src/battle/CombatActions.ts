@@ -2,19 +2,28 @@ import * as THREE from 'three'
 import { setUnitMounted, setUnitShieldVisible, setUnitWeapon } from '../engine/ProceduralModels'
 import { audioSynth } from '../engine/AudioSynth'
 import type { InputSnapshot } from '../engine/InputManager'
-import { balance, angleDelta } from './CombatConfig'
-import type { DamageLabel } from './BattleVFX'
+import { balance, angleDelta, weaponStyle } from './CombatConfig'
+import type { DamageLabel, PooledArrow } from './BattleVFX'
 import { CombatRuntime } from './CombatRuntime'
-import type { AttackDirection, CombatUnit, WeaponSlotIndex } from './CombatTypes'
+import type { AttackDirection, CombatUnit, WeaponSlotIndex, WeaponSubType } from './CombatTypes'
 
 const projectedTarget = new THREE.Vector3()
 const aimDirection = new THREE.Vector3()
 const bowAimPoint = new THREE.Vector3()
 const DIRECTIONS = ['up', 'left', 'right', 'down'] as const
 const LIGHT_MULTIPLIERS = [1, 1.05, 1.25] as const
+// 伤害与命中数使用同一个来源，避免飞行中切换武器导致错记。
+const usageKeys = {
+  one_handed: ['oneHandedDamageDealt', 'oneHandedHits'], two_handed: ['twoHandedDamageDealt', 'twoHandedHits'],
+  polearm: ['polearmDamageDealt', 'polearmHits'], bow: ['bowDamageDealt', 'bowHits'],
+  crossbow: ['crossbowDamageDealt', 'crossbowHits'], throwing: ['throwingDamageDealt', 'throwingHits'],
+} as const
 
 // 英雄操作、近战判定与箭矢命中共用同一伤害入口。
 export class CombatActions extends CombatRuntime {
+  // 复用箭池对象存储本次发射的弹种，不增加每帧分配。
+  private readonly projectileStyles = new WeakMap<PooledArrow, WeaponSubType>()
+
   // 一键催马时可继续用摇杆转向，受击、格挡或切换武器会中断。
   couchLance(): void {
     const hero = this.hero
@@ -44,19 +53,27 @@ export class CombatActions extends CombatRuntime {
     // 单选副手会同时拔出单手武器，破盾后再次切换不可恢复耐久。
     const main = slot.weapon === 'shield' ? hero.weaponSlots[0] : slot
     if (!main || main.weapon === 'shield') return
+    const style = weaponStyle(main.weapon, main.itemId, main.weaponSubType)
+    if (slot.weapon === 'shield' && style !== 'one_handed') { this.announce('双手武器无法持盾'); return }
+    const previous = hero.weaponSlots[hero.activeWeaponSlot]
     hero.activeWeaponSlot = slotIndex
-    if (hero.weapon === main.weapon) return
+    if ((previous?.weapon === 'shield' ? hero.weaponSlots[0] : previous) === main && hero.weaponSubType === style) return
     this.cancelAim()
     this.vfx.restoreFlash(hero)
     hero.weapon = main.weapon
+    hero.weaponSubType = style
     hero.weaponBaseAtk = main.attack
+    if (main.weapon === 'bow') {
+      hero.maxAmmo = main.maxAmmo ?? 0
+      hero.ammo = main.ammo ?? hero.maxAmmo
+    }
     hero.squadType = hero.mounted ? 'cavalry' : hero.weapon === 'bow' ? 'archer' : 'infantry'
-    hero.hasShield = hero.weapon === 'dao' && !hero.shieldBroken && hero.shieldHp > 0 && !!hero.weaponSlots[1]
+    hero.hasShield = style === 'one_handed' && !hero.shieldBroken && hero.shieldHp > 0 && hero.weaponSlots[1]?.weapon === 'shield'
     hero.couchedLance = hero.hitPending = hero.blocking = false
     hero.attackTime = hero.windup = this.lightBuffer = this.heavyBuffer = 0
     hero.attackDir = hero.weapon === 'spear' ? 'down' : 'right'
-    setUnitWeapon(hero.rig, hero.weapon, hero.hasShield)
-    this.announce(hero.weapon === 'bow' ? hero.ammo ? `${main.name} · ${hero.ammo}/${hero.maxAmmo}` : '箭矢耗尽 · 请切换近战' : main.name)
+    setUnitWeapon(hero.rig, hero.weapon, hero.hasShield, style)
+    this.announce(hero.weapon === 'bow' ? hero.ammo ? `${main.name} · ${hero.ammo}/${hero.maxAmmo}` : '弹药耗尽 · 请切换近战' : main.name)
   }
 
   protected updateHero(dt: number, input: Readonly<InputSnapshot>): void {
@@ -66,7 +83,7 @@ export class CombatActions extends CombatRuntime {
       if (hero.canMount) {
         hero.mounted = !hero.mounted
         hero.squadType = hero.mounted ? 'cavalry' : hero.weapon === 'bow' ? 'archer' : 'infantry'
-        hero.maxSpeed = hero.mounted ? 12 : 5
+        hero.maxSpeed = this.heroMoveSpeed(hero.mounted)
         hero.speed = 0
         setUnitMounted(hero.rig, hero.mounted)
         this.announce(hero.mounted ? '上马 · 铁骑踏阵' : '下马 · 步战迎敌')
@@ -93,6 +110,7 @@ export class CombatActions extends CombatRuntime {
     const moveX = input.moveX * cos - input.moveY * sin
     const moveZ = -input.moveX * sin - input.moveY * cos
     if (input.pressed.dodge && hero.stamina >= 20 && hero.stagger <= 0 && hero.dodgeTime <= 0) {
+      if (!hero.mounted) this.usageStats.footDodges++
       hero.stamina -= 20
       hero.dodgeTime = hero.invincible = hero.mounted ? 0.4 : 0.3
       hero.dodgeX = moving > 0.1 ? moveX / moving : Math.sin(hero.facing)
@@ -126,7 +144,7 @@ export class CombatActions extends CombatRuntime {
       hero.charging = hero.speed > hero.maxSpeed * 0.6
     } else {
       hero.charging = false
-      const speed = hero.blocking ? 2.2 : this.aiming ? 2.7 : hero.attackTime > 0 ? 2.8 : 5
+      const speed = hero.maxSpeed * (hero.blocking ? 0.44 : this.aiming ? 0.54 : hero.attackTime > 0 ? 0.56 : 1)
       hero.velocity.x += moveX * speed * dt * 12
       hero.velocity.z += moveZ * speed * dt * 12
       if (moving > 0.1 && hero.attackTime <= 0 && !this.aiming) hero.facing += angleDelta(Math.atan2(moveX, moveZ), hero.facing) * Math.min(1, dt * 16)
@@ -140,22 +158,26 @@ export class CombatActions extends CombatRuntime {
 
     if (hero.weapon === 'bow') {
       if (hero.ammo <= 0) {
-        if (input.pressed.light) this.announce('箭矢耗尽 · 请切换近战')
+        if (input.pressed.light) this.announce('弹药耗尽 · 请切换近战')
         this.cancelAim()
         return
       }
-      if (input.held.light && hero.cooldown <= 0) {
+      // 弩与投枪点按即发；上弦通过冷却计时，重新切槽不会清除。
+      const instant = hero.weaponSubType === 'crossbow' || hero.weaponSubType === 'throwing'
+      const trigger = instant ? this.lightBuffer > 0 : input.held.light
+      if (trigger && hero.cooldown <= 0) {
         this.aiming = true
-        hero.bowCharge = Math.min(1.3, hero.bowCharge + dt)
-        this.camera.setAimZoom(true)
+        hero.bowCharge = instant ? 1.1 : Math.min(1.3, hero.bowCharge + dt * (this.skillModifiers.bowDrawSpeedMul ?? 1))
+        this.camera.setAimZoom(!instant)
         this.scanBowTarget()
       }
-      if (input.released.light && this.aiming) {
-        this.fireArrow(hero, Math.min(1, hero.bowCharge / 1.1))
-        audioSynth.playBowRelease()
-        hero.cooldown = 0.4
-        hero.attackTime = hero.attackDuration = 0.3
-        hero.attackKind = 'shot'
+      if ((instant || input.released.light) && this.aiming) {
+        if (this.fireArrow(hero, Math.min(1, hero.bowCharge / 1.1))) {
+          audioSynth.playBowRelease()
+          hero.cooldown = hero.weaponSubType === 'crossbow' ? 1.65 : instant ? 0.78 : 0.4
+          hero.attackTime = hero.attackDuration = instant ? 0.5 : 0.3
+          hero.attackKind = 'shot'
+        }
         this.cancelAim()
       } else if (!input.held.light && !input.released.light) this.cancelAim()
       this.lightBuffer = 0
@@ -203,7 +225,10 @@ export class CombatActions extends CombatRuntime {
         }
       }
     }
-    const speedBuff = unit.buffTime > 0 ? 0.75 : 1
+    const twoHanded = unit.weaponSubType === 'two_handed'
+    const speedSkill = !unit.isHero ? 1 : twoHanded ? this.skillModifiers.twoHandedSpeedMul ?? 1
+      : unit.weaponSubType === 'one_handed' ? this.skillModifiers.oneHandedSpeedMul ?? 1 : 1
+    const speedBuff = (unit.buffTime > 0 ? 0.75 : 1) * (twoHanded ? 1.24 : 1) / Math.max(0.1, speedSkill)
     unit.attackKind = kind
     unit.attackDuration = (unit.isHero ? kind === 'heavy' ? 0.62 : 0.34 : kind === 'shot' ? 1 : 0.9) * speedBuff
     unit.attackTime = unit.attackDuration
@@ -219,9 +244,10 @@ export class CombatActions extends CombatRuntime {
     const heavy = attacker.attackKind === 'heavy'
     const thrust = attacker.attackDir === 'down'
     const overhead = attacker.attackDir === 'up'
-    const range = (attacker.weapon === 'spear' ? 3.35 : attacker.mounted ? 2.7 : 2.2) + (thrust ? 0.8 : 0)
+    const twoHanded = attacker.weaponSubType === 'two_handed'
+    const range = (attacker.weapon === 'spear' ? 3.35 : twoHanded ? 3 : attacker.mounted ? 2.7 : 2.2) + (thrust ? 0.8 : 0)
     // 左右横斩偏向起手一侧；上劈和突刺牺牲覆盖角换取重创或穿甲。
-    const arc = thrust ? 0.32 : overhead ? 0.48 : heavy ? 1.4 : 1.05
+    const arc = thrust ? 0.32 : overhead ? 0.48 : (heavy ? 1.4 : 1.05) + (twoHanded ? 0.55 : 0)
     const facing = attacker.facing + (attacker.attackDir === 'left' ? 0.42 : attacker.attackDir === 'right' ? -0.42 : 0)
     const multiplier = heavy ? 1.6 : attacker.isHero ? LIGHT_MULTIPLIERS[Math.max(0, attacker.combo - 1)]! : 1
     const charge = attacker.charging ? 1.3 : 1
@@ -241,8 +267,11 @@ export class CombatActions extends CombatRuntime {
     }
   }
 
-  protected damage(attacker: CombatUnit, target: CombatUnit, amount: number, heavy: boolean, unblockable: boolean, isRanged = false, arrowFacing?: number): void {
+  protected damage(attacker: CombatUnit, target: CombatUnit, amount: number, heavy: boolean, unblockable: boolean,
+    source: WeaponSubType | 'charge' | 'rage' = attacker.weaponSubType ?? weaponStyle(attacker.weapon, attacker.troopId), arrowFacing?: number): void {
     if (target.hp <= 0 || target.invincible > 0) return
+    const isRanged = arrowFacing !== undefined
+    if (!this.campAlerted && target.team === 'enemy') this.campAlerted = true
     let label: DamageLabel = ''
     const incoming = arrowFacing ?? Math.atan2(attacker.position.x - target.position.x, attacker.position.z - target.position.z)
     const frontal = Math.abs(angleDelta(incoming, target.facing)) < Math.PI * 0.48
@@ -252,8 +281,10 @@ export class CombatActions extends CombatRuntime {
     const frontBlocked = target.blocking && frontal && !unblockable
     // 箭矢可由正面盾牌被动截获，重斩与战斧对盾面造成额外损耗。
     if (frontal && (target.blocking || isRanged) && !unblockable && target.hasShield && !target.shieldBroken) {
-      const axe = attacker.weapon === 'dao' && attacker.weaponSlots[0]?.itemId === 'axe_battle'
-      const loss = Math.max(1, Math.ceil(amount * (heavy ? 1.6 : 1) * (axe && !isRanged ? 1.5 : 1)))
+      if (target.isHero && !target.mounted && target.blocking) this.usageStats.footBlocks++
+      const axe = source === 'one_handed' && attacker.weaponSlots[0]?.itemId === 'axe_battle'
+      const shieldBreak = source === 'throwing' ? 3.5 : source === 'two_handed' ? 2.1 : axe ? 1.5 : 1
+      const loss = Math.max(1, Math.ceil(amount * (heavy ? 1.6 : 1) * shieldBreak))
       target.shieldHp = Math.max(0, target.shieldHp - loss)
       if (!target.shieldHp) {
         target.shieldBroken = true
@@ -272,6 +303,7 @@ export class CombatActions extends CombatRuntime {
       const elapsed = this.wallTime - target.blockAt
       const perfect = elapsed >= 0 && elapsed <= balance.combat.parryWindowSec
       if (perfect || target.blockDir === attacker.attackDir) {
+        if (target.isHero && !target.mounted) this.usageStats.footBlocks++
         attacker.stagger = perfect ? balance.combat.parryStaggerSec : 0.48
         attacker.hitPending = false
         attacker.attackTime = 0
@@ -294,6 +326,15 @@ export class CombatActions extends CombatRuntime {
         amount *= 0.65
         target.stamina = Math.max(0, target.stamina - 12)
         if (target.stamina <= 0) { target.blocking = false; target.stagger = 1; label = '破防' }
+      }
+    }
+    // 只记真实扣血，排除盾挡、无敌、过量伤害和与武器无关的范围技。
+    if (attacker.isHero && amount > 0 && source !== 'rage') {
+      if (!isRanged && attacker.mounted && (attacker.charging || source === 'charge' || attacker.couchedLance)) this.usageStats.chargeHits++
+      if (source !== 'charge') {
+        const [damageKey, hitKey] = usageKeys[source]
+        this.usageStats[damageKey] += Math.min(target.hp, amount)
+        this.usageStats[hitKey]++
       }
     }
     target.hp = Math.max(0, target.hp - amount)
@@ -327,8 +368,8 @@ export class CombatActions extends CombatRuntime {
         if (target.team === 'ally') this.playerMorale = Math.max(0, this.playerMorale - 25)
         else this.enemyMorale = Math.max(0, this.enemyMorale - 25)
       }
-      // 敌将仍属于敌军编制，只有独立英雄不写入士兵战损。
-      if (!target.isHero && this.battleType !== 'tournament') {
+      // 副将独立结算负伤，敌将仍属于敌军编制。
+      if (!target.isHero && target.companionId === undefined && this.battleType !== 'tournament') {
         const casualtyTotals = target.team === 'ally' ? this.playerCasualtyTotals : this.enemyCasualtyTotals
         casualtyTotals[target.troopId] = (casualtyTotals[target.troopId] ?? 0) + 1
       }
@@ -344,6 +385,10 @@ export class CombatActions extends CombatRuntime {
   // 仅保留三条两秒内播报，并统计主角五秒连斩称号。
 
   protected recordKill(attacker: CombatUnit, target: CombatUnit): void {
+    // 只累计收到玩家军令且仍在作战的友军兵组协同击杀。
+    if (!attacker.isHero && attacker.team === 'ally' && !attacker.routed && this.commandedGroups.has(attacker.groupId)) {
+      this.usageStats.formationKills++
+    }
     if (attacker.isHero) {
       this.heroStreak = this.time - this.lastHeroKillTime <= 5 ? this.heroStreak + 1 : 1
       this.lastHeroKillTime = this.time
@@ -373,6 +418,7 @@ export class CombatActions extends CombatRuntime {
   protected knockback(source: CombatUnit, target: CombatUnit, force: number): void {
     // 楔阵加强骑兵冲击，紧密盾墙与环形防线削弱冲锋击退。
     if (source.charging && source.mounted) {
+      if (source.isHero) force *= this.skillModifiers.chargeKnockbackMul ?? 1
       if (this.unitAI.formationOf(source) === 'SKEIN') force *= 1.2
       const formation = this.unitAI.formationOf(target)
       if (formation === 'SHIELD_WALL' || formation === 'CIRCLE') force *= 0.48
@@ -404,7 +450,7 @@ export class CombatActions extends CombatRuntime {
       if (target.combatSide === hero.combatSide) {
         target.buffTime = 6
         target.morale = Math.min(100, target.morale + 25)
-      } else this.damage(hero, target, this.calculateDamage(hero, target, 2.4), true, true)
+      } else this.damage(hero, target, this.calculateDamage(hero, target, 2.4, 1, 1, 0, false), true, true, 'rage')
     }
     // 爆发的命中不会立刻返还战意，下一轮由后续正常战斗积累。
     hero.rage = 0
@@ -414,9 +460,10 @@ export class CombatActions extends CombatRuntime {
 
   protected scanBowTarget(): void {
     let bestScore = 0.15
+    const instant = this.hero.weaponSubType === 'throwing' || this.hero.weaponSubType === 'crossbow'
     this.lockedTarget = null
     this.lockScreen.visible = false
-    const candidateCount = this.grid.queryRadius(this.hero.position.x, this.hero.position.z, 50, this.candidates)
+    const candidateCount = this.grid.queryRadius(this.hero.position.x, this.hero.position.z, this.hero.weaponSubType === 'throwing' ? 22 : 50, this.candidates)
     for (let candidate = 0; candidate < candidateCount; candidate++) {
       const target = this.units[this.candidates[candidate]!]!
       if (target.combatSide === this.hero.combatSide || target.hp <= 0) continue
@@ -424,7 +471,10 @@ export class CombatActions extends CombatRuntime {
       projectedTarget.y += target.mounted ? 1.5 : 1.1
       projectedTarget.project(this.camera.camera)
       if (projectedTarget.z <= -1 || projectedTarget.z >= 1) continue
-      const score = projectedTarget.x * projectedTarget.x + projectedTarget.y * projectedTarget.y
+      // 俯视跟随镜头把中距离目标投在准星上方；点射优先选取前方同一瞄准线上的敌人。
+      if (instant && (projectedTarget.y < -0.05 || projectedTarget.y > 1 || Math.abs(projectedTarget.x) > 0.3)) continue
+      const vertical = instant ? projectedTarget.y * 0.35 : projectedTarget.y
+      const score = projectedTarget.x * projectedTarget.x + vertical * vertical
       if (score >= bestScore) continue
       bestScore = score
       this.lockedTarget = target
@@ -436,9 +486,12 @@ export class CombatActions extends CombatRuntime {
     else this.hero.facing = this.camera.yaw + Math.PI
   }
 
-  protected fireArrow(attacker: CombatUnit, charge: number): void {
-    if (attacker.ammo <= 0) return
-    const speed = 26 + charge * 16
+  protected fireArrow(attacker: CombatUnit, charge: number): boolean {
+    if (attacker.ammo <= 0) return false
+    const style = attacker.weaponSubType ?? 'bow'
+    const crossbow = style === 'crossbow', throwing = style === 'throwing'
+    const speed = crossbow ? 72 : throwing ? 21 : 26 + charge * 16
+    const gravity = throwing ? 12 : crossbow ? 1.5 : 3
     const originY = attacker.mounted ? 2.1 : 1.45
     const target = attacker.isHero ? this.lockedTarget : this.findNearestOpponent(attacker)
     if (target && target.hp > 0) {
@@ -451,16 +504,25 @@ export class CombatActions extends CombatRuntime {
       )
       aimDirection.copy(bowAimPoint).sub(attacker.position)
       aimDirection.y -= originY
-      aimDirection.y += 0.5 * 3 * flight * flight
+      aimDirection.y += 0.5 * gravity * flight * flight
       aimDirection.normalize()
+    } else if (attacker.isHero && (throwing || crossbow)) {
+      // 无锁定目标时仍沿镜头水平朝向发射，投枪略抬手以形成自然抛物线。
+      aimDirection.set(-Math.sin(this.camera.yaw), throwing ? 0.23 : 0, -Math.cos(this.camera.yaw)).normalize()
     } else if (attacker.isHero) this.camera.camera.getWorldDirection(aimDirection)
     else aimDirection.set(Math.sin(attacker.facing), 0, Math.cos(attacker.facing))
-    const damage = (attacker.weaponBaseAtk + attacker.might * 2.5) * (0.65 + charge * 1.1)
-    // 箭池满或拉弓被取消时不扣弹药。
-    if (!this.vfx.spawnArrow(attacker.id, attacker.position.x, originY, attacker.position.z, aimDirection.x * speed, aimDirection.y * speed, aimDirection.z * speed, damage)) return
+    const damage = (attacker.weaponBaseAtk + attacker.might * balance.combat.mightMultiplier)
+      * (throwing ? 2.15 : crossbow ? 1.8 : 0.65 + charge * 1.1) * this.weaponDamageMultiplier(attacker)
+    // 箭池按顺序取首个空槽，满池时不扣弹药；改变实例比例区分短弩矢与长投枪。
+    const arrow = this.vfx.arrows.find(item => !item.active)
+    if (!arrow || !this.vfx.spawnArrow(attacker.id, attacker.position.x, originY, attacker.position.z, aimDirection.x * speed, aimDirection.y * speed, aimDirection.z * speed, damage)) return false
+    this.projectileStyles.set(arrow, style)
+    arrow.mesh.scale.set(throwing ? 1.5 : 1, throwing ? 1.5 : 1, throwing ? 1.45 : crossbow ? 0.65 : 1)
     attacker.ammo--
-    if (attacker.weaponSlots[3]) attacker.weaponSlots[3].ammo = attacker.ammo
-    if (attacker.isHero && !attacker.ammo) this.announce('箭矢耗尽 · 请切换近战')
+    const slot = attacker.weaponSlots[attacker.activeWeaponSlot]
+    if (slot?.weapon === 'bow') slot.ammo = attacker.ammo
+    if (attacker.isHero && !attacker.ammo) this.announce('弹药耗尽 · 请切换近战')
+    return true
   }
 
   protected updateArrows(dt: number): void {
@@ -470,11 +532,18 @@ export class CombatActions extends CombatRuntime {
       arrow.previousX = position.x
       arrow.previousY = position.y
       arrow.previousZ = position.z
-      arrow.vy -= 3 * dt
+      const style = this.projectileStyles.get(arrow) ?? 'bow'
+      const gravity = style === 'throwing' ? 12 : style === 'crossbow' ? 1.5 : 3
       position.x += arrow.vx * dt
-      position.y += arrow.vy * dt
+      position.y += (arrow.vy - 0.5 * gravity * dt) * dt
+      arrow.vy -= gravity * dt
       position.z += arrow.vz * dt
       arrow.life -= dt
+      // 门楼未破时截住穿越门板的平射，越过门楣的高抛仍可命中。
+      if (this.gateHp > 0 && position.z * arrow.previousZ <= 0 && Math.abs(position.x) <= 8.2 && position.y < 4.2) {
+        this.vfx.recycleArrow(arrow)
+        continue
+      }
       if (arrow.life <= 0 || position.y < 0 || Math.abs(position.x) > 80 || Math.abs(position.z) > 80) { this.vfx.recycleArrow(arrow); continue }
       const attacker = this.units[arrow.owner]!
       const sx = position.x - arrow.previousX
@@ -506,7 +575,8 @@ export class CombatActions extends CombatRuntime {
         if (dx * dx + dy * dy + dz * dz > (target.mounted ? 0.85 : 0.62) ** 2) continue
         // 骑射手可能已绕到目标身后，盾牌朝向只比对箭矢实际飞来的方向。
         const incoming = Math.atan2(-sx, -sz)
-        this.damage(attacker, target, this.applyDamageCounters(attacker, target, arrow.damage, 0, incoming), false, false, true, incoming)
+        const pierce = style === 'crossbow' ? 0.58 : style === 'throwing' ? 0.18 : 0
+        this.damage(attacker, target, this.applyDamageCounters(attacker, target, arrow.damage, pierce, incoming), false, false, style, incoming)
         this.vfx.recycleArrow(arrow)
         break
       }
