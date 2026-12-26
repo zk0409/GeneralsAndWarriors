@@ -137,6 +137,17 @@ const labels = computed(() => {
   const area = labelArea.value?.getBoundingClientRect()
   if (!data || !area) return []
   const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager' | 'caravan' | 'hideout' | 'escort'; text: string; flag: string; hostile: boolean; left: number; top: number; width: number }> = []
+  const cameraDistance = Math.max(18, props.scene.camera.distance)
+  const townFootprints = data.towns.flatMap((town) => {
+    const settlementType = townIndex.get(town.id)?.settlementType
+    const footprintScale = settlementType === 'village' ? 0.56 : settlementType === 'castle' ? 1.08 : 1
+    const width = Math.min(360, Math.max(96, 6000 / cameraDistance * footprintScale))
+    const height = Math.min(300, Math.max(72, 5000 / cameraDistance * footprintScale))
+    if (!Number.isFinite(town.x) || !Number.isFinite(town.y)
+      || town.x < -width || town.x > window.innerWidth + width
+      || town.y < -height || town.y > window.innerHeight + height) return []
+    return [{ left: town.x - width / 2, right: town.x + width / 2, top: town.y - 4, bottom: town.y + height }]
+  })
   // 任务实体优先排位，防止匪巢或护送商队被同处城门的普通铭牌挤掉。
   const entriesByKind = {
     hideout: data.enemies.filter(e => e.tierLabel === '夜袭'),
@@ -162,19 +173,37 @@ const labels = computed(() => {
         : kind === 'villager' ? `商队 · ${entry.name}` : `${entry.name} · ${'troopCount' in entry ? entry.troopCount : 0}人`
       const flag = kind === 'town' ? townColor(entry.id) : 'bannerColor' in entry && entry.bannerColor ? entry.bannerColor : hostile ? '#cc4736' : '#e4c58a'
       const width = Math.min(kind === 'town' ? 168 : 144, 34 + Array.from(text).length * (kind === 'town' ? 10 : 9))
-      const left = Math.max(area.left, Math.min(area.right - width, entry.x - width / 2))
-      for (const shift of [0, -28, 28, -56, 56]) {
-        const top = entry.y - 28 + shift
-        if (top < area.top || top + 28 > area.bottom) continue
-        if (left < area.left + 214 && top < area.top + (objectivesCollapsed.value ? 50 : area.height - 54)) continue
-        if (left + width > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
-        if (left + width > area.right - 174 && top + 44 > area.bottom - 100) continue
-        if (left < area.left + 228 && top + 44 > area.bottom - 58) continue
-        if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + width > area.left + 228 && top + 28 > area.bottom - 54) continue
-        if (placed.some(other => Math.abs((left + width / 2) - (other.left + other.width / 2)) < (width + other.width) / 2 + 8
-          && Math.abs(top - other.top) < 30)) continue
-        placed.push({ id: entry.id, kind, text, flag, hostile, left, top, width })
-        break
+      const baseLeft = Math.max(area.left, Math.min(area.right - width, entry.x - width / 2))
+      const leftCandidates = [baseLeft]
+      if (kind !== 'town') {
+        for (const footprint of townFootprints) {
+          if (baseLeft + width <= footprint.left || baseLeft >= footprint.right) continue
+          leftCandidates.push(footprint.left - width - 8, footprint.right + 8)
+        }
+      }
+      const uniqueLeftCandidates = [...new Set(leftCandidates)]
+        .map((left) => Math.max(area.left, Math.min(area.right - width, left)))
+      const verticalShifts = [0, -28, 28, -56, 56]
+      let labelPlaced = false
+      for (const left of uniqueLeftCandidates) {
+        for (const shift of verticalShifts) {
+          const top = entry.y - 28 + shift
+          if (top < area.top || top + 28 > area.bottom) continue
+          if (left < area.left + 214 && top < area.top + (objectivesCollapsed.value ? 50 : area.height - 54)) continue
+          if (left + width > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
+          if (left + width > area.right - 174 && top + 44 > area.bottom - 100) continue
+          if (left < area.left + 228 && top + 44 > area.bottom - 58) continue
+          if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + width > area.left + 228 && top + 28 > area.bottom - 54) continue
+          if (kind !== 'town' && townFootprints.some(footprint =>
+            left < footprint.right && left + width > footprint.left
+            && top < footprint.bottom && top + 28 > footprint.top)) continue
+          if (placed.some(other => Math.abs((left + width / 2) - (other.left + other.width / 2)) < (width + other.width) / 2 + 8
+            && Math.abs(top - other.top) < 30)) continue
+          placed.push({ id: entry.id, kind, text, flag, hostile, left, top, width })
+          labelPlaced = true
+          break
+        }
+        if (labelPlaced) break
       }
     }
   }
