@@ -3,10 +3,11 @@ import { computed, ref, watch } from 'vue'
 import towns from '../config/towns.json'
 import { useWorldStore } from '../store/useWorldStore'
 import troopsJson from '../config/troops.json'
-import { assetRegistry, createFallbackPortraitUrl } from '../engine/AssetRegistry'
 import { useGameStore } from '../store/useGameStore'
 import type { AttributeId, HeroState, SkillId, TroopStack } from '../types/game'
 import type { ItemConfig } from '../types/overworld'
+import GameIcon from './GameIcon.vue'
+import CharacterPortrait from './CharacterPortrait.vue'
 
 import type { TroopConfig } from '../types/battle'
 
@@ -52,7 +53,6 @@ const dungeonTargets = ref<Record<string, string>>({})
 const execution = ref('')
 const freeSlots = computed(() => Math.max(0, game.partyCapacity - game.totalPartySize))
 const feedback = ref('')
-const portraitUrl = ref(createFallbackPortraitUrl(game.hero.originId))
 
 const slotDefinitions: Array<{ key: EquipmentSlot; label: string }> = [
   { key: 'mainWeaponId', label: '1 · 主手' },
@@ -153,14 +153,6 @@ function promote(stack: TroopStack, target: TroopConfig): void {
   notify(success ? `晋升成功：${target.name}` : '经验或第纳尔不足，暂不能晋升')
 }
 
-let portraitRequest = 0
-watch(() => ({ portraitId: companion.value?.id ?? game.hero.originId, fallbackId: companion.value ? 'commander' : game.hero.originId }), async ({ portraitId, fallbackId }) => {
-  // 切换将领时先显示内置立绘，再异步替换成 public/art/portraits 下的 PNG。
-  const request = ++portraitRequest
-  portraitUrl.value = createFallbackPortraitUrl(fallbackId)
-  const url = await assetRegistry.getPortraitUrl(portraitId)
-  if (request === portraitRequest) portraitUrl.value = url
-}, { immediate: true })
 </script>
 
 <template>
@@ -228,7 +220,7 @@ watch(() => ({ portraitId: companion.value?.id ?? game.hero.originId, fallbackId
             <option v-for="c in game.companions" :key="c.id" :value="c.id">{{ c.name }} · {{ c.nickname }}</option>
           </select>
           <div v-if="companion" class="space-y-2 text-xs">
-            <img class="hero-portrait companion-portrait" :src="portraitUrl" :alt="`${companion.name}立绘`" />
+            <CharacterPortrait class="hero-portrait companion-portrait" :portrait-id="companion.id" :alt="`${companion.name}立绘`" />
             <h3 class="text-base font-bold">{{ companion.name }} · {{ companion.nickname }}</h3>
             <p>{{ companion.personality }} · {{ away ? '外派中，归队后可换装' : game.woundedCompanionIds.includes(companion.id) ? '负伤休养' : '在队副将' }}</p>
             <p class="text-left">{{ companion.biography }}</p>
@@ -237,7 +229,7 @@ watch(() => ({ portraitId: companion.value?.id ?? game.hero.originId, fallbackId
           <template v-else>
           <!-- 立绘与家族战旗同列并排，保留装备与属性的可视空间。 -->
           <div class="flex items-center justify-center gap-3">
-            <img class="hero-portrait h-[min(24dvh,150px)] w-1/2 object-contain" :src="portraitUrl" :alt="`${game.hero.name}立绘`" />
+            <CharacterPortrait class="hero-portrait player-portrait" :portrait-id="game.hero.originId" :alt="`${game.hero.name}立绘`" />
             <svg class="w-14" viewBox="0 0 72 90" role="img" aria-label="家族旗帜">
               <path d="M2 2H70V68L36 88 2 68Z" :fill="game.hero.banner.bgColor" stroke="#ad8042" stroke-width="3"/>
               <use :href="`#clan-${game.hero.banner.iconId}`" :fill="game.hero.banner.sigilColor" transform="translate(10 12) scale(.81)"/>
@@ -256,7 +248,7 @@ watch(() => ({ portraitId: companion.value?.id ?? game.hero.originId, fallbackId
             <h3 class="font-bold tracking-[.1em]">装备槽</h3>
             <div class="mt-3 grid gap-2 sm:grid-cols-3">
               <article v-for="slot in slotDefinitions" :key="slot.key" class="min-w-0 break-all border border-[#9C7639]/25 bg-[#FFF7E8]/50 p-2">
-                <p class="text-xs text-[#76613C]">{{ slot.label }}</p>
+                <p class="flex items-center gap-1 text-xs text-[#76613C]"><GameIcon :name="slot.key === 'horseId' ? 'horse' : slot.key === 'armorId' ? 'helm' : slot.key === 'rangedWeaponId' ? 'bow' : slot.key === 'offhandShieldId' ? 'shield' : 'sword'" :size="17" />{{ slot.label }}</p>
                 <p class="mt-1 font-bold">{{ itemById(equipment[slot.key])?.name ?? '空置' }}</p>
                 <p class="mt-1 text-xs text-[#76613C]">{{ itemBonus(itemById(equipment[slot.key])) }}</p>
                 <button v-if="equipment[slot.key] && !away" class="mt-2 min-h-12 border border-[#9C7639] px-3 text-xs" @click="unequip(slot.key)">卸下</button>
@@ -285,7 +277,7 @@ watch(() => ({ portraitId: companion.value?.id ?? game.hero.originId, fallbackId
         <p class="mb-2 text-center text-xs">健康 {{ game.totalHealthyTroops }}　伤兵 {{ game.totalWoundedTroops }}　上限 {{ game.partyCapacity }}　每日粮草 {{ game.dailyFoodCost }}　日饷 {{ game.dailyWageCost }} 第纳尔</p>
         <div class="grid items-start gap-2 sm:grid-cols-2">
           <article v-for="{stack,troop,targets} in partyForDisplay" :key="troop.id" class="ledger space-y-2">
-            <h3 class="font-bold">{{ troop.name }} · {{ troop.tier }} 阶 · {{ troop.isHorseArcher ? '骑射' : groups[troop.squadType] }} <small v-if="troop.isNoble" class="text-[#954920]">贵族</small></h3>
+            <h3 class="flex items-center gap-1 font-bold"><GameIcon :name="troop.isHorseArcher ? 'horse-archer' : troop.squadType" :size="18" />{{ troop.name }} · {{ troop.tier }} 阶 · {{ troop.isHorseArcher ? '骑射' : groups[troop.squadType] }} <small v-if="troop.isNoble" class="text-[#954920]">贵族</small></h3>
             <p class="text-xs">健康 {{ stack.count }} · 伤兵 {{ stack.wounded }} · 战力 {{ troop.powerScore }} · {{ targets.length ? `经验 ${stack.xpPool}/${xpRequired(troop)}` : '已达顶阶' }}</p>
             <!-- 每条分支按目标兵种独立报价，顶阶不再显示虚构经验门槛。 -->
             <button v-for="target in targets" :key="target.id" class="w-full px-2 text-left text-xs" :disabled="!canPromote(stack,troop,target)" @click="promote(stack,target)">
@@ -320,7 +312,7 @@ watch(() => ({ portraitId: companion.value?.id ?? game.hero.originId, fallbackId
             <button class="px-2" :disabled="!dungeonTargets[lord.lordId] || dungeonTargets[lord.lordId] === lord.dungeonTownId" @click="game.disposeCapturedLord(lord.lordId,'dungeon',dungeonTargets[lord.lordId]); execution = ''">关入地牢</button>
             <button class="px-2" @click="game.disposeCapturedLord(lord.lordId,'ransom'); notify(`赎金 +${lord.ransomValue} 第纳尔`)">接受赎金放人 · {{ lord.ransomValue }}</button>
             <button class="px-2" @click="game.disposeCapturedLord(lord.lordId,'release'); notify('关系提升 · 荣誉 +10 · 魅力历练 +10 · 声望 +5')">当场释放</button>
-            <button class="primary px-2" @click="execution = lord.lordId">⚠ 处决</button>
+            <button class="primary px-2" @click="execution = lord.lordId"><GameIcon name="warning" :size="15" /> 处决</button>
           </div>
           <!-- 永久处置须在当前领主行内再次确认，切换页签时撤销待确认状态。 -->
           <div v-if="execution === lord.lordId" class="flex flex-wrap items-center gap-2 border-l-4 border-[#8d3026] bg-red-100 p-2 text-[#8d3026]" role="alert">
@@ -350,5 +342,6 @@ watch(() => ({ portraitId: companion.value?.id ?? game.hero.originId, fallbackId
   background: linear-gradient(145deg, #f4fbff, #f5e8c8);
   box-shadow: 0 3px 9px rgba(56, 76, 91, .16);
 }
-.companion-portrait { width: min(44%, 100px); height: 92px; object-fit: cover; }
+.player-portrait { width: min(50%, 116px); height: min(24dvh, 150px); }
+.companion-portrait { width: min(44%, 100px); height: 92px; margin-inline: auto; }
 </style>

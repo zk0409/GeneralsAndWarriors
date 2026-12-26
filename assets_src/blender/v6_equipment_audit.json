@@ -1,0 +1,5791 @@
+{
+  "stage": "Blender-export-validated",
+  "visualReview": "pending parent Blender MCP screenshot review",
+  "coordinateSystem": "glTF +Y up; Three.js +Z forward",
+  "materialCount": 1,
+  "textureCount": 0,
+  "preservation": "Exact source positions/colors/connectivity retained, outward winding repaired through position seams; only closed detail shells appended",
+  "sourceTopologyNote": "Retained source GLBs split vertices at authored normal/color seams; indexed-edge counts for those surfaces are reported separately from the closed new shells.",
+  "passed": true,
+  "assets": [
+    {
+      "asset": "sword",
+      "root": "ASSET_sword",
+      "node": "SM_sword",
+      "sourceFile": "equipment/equipment.glb",
+      "sourceSha256": "529e11a188ef08714ecc788457c962c9b0e197c4e25c28bf9d06e30b9bb649ff",
+      "sourceWindingRepair": {
+        "flippedTriangles": 0,
+        "components": 12,
+        "adjacencyConflicts": 0,
+        "nonManifoldPositionEdges": 0,
+        "weldToleranceForAuditOnly": 1e-06
+      },
+      "sourceTriangles": 298,
+      "triangles": 1034,
+      "addedTriangles": 736,
+      "budget": [
+        800,
+        1800
+      ],
+      "vertices": 642,
+      "sourceBounds": {
+        "x": [
+          -0.2460707277059555,
+          0.2460707277059555
+        ],
+        "y": [
+          -0.28999999165534973,
+          0.9599999785423279
+        ],
+        "z": [
+          -0.03500000014901161,
+          0.05405255779623985
+        ]
+      },
+      "bounds": {
+        "x": [
+          -0.2460707277059555,
+          0.2460707277059555
+        ],
+        "y": [
+          -0.28999999165534973,
+          0.9599999785423279
+        ],
+        "z": [
+          -0.03500000014901161,
+          0.05405255779623985
+        ]
+      },
+      "boundsDelta": {
+        "x": [
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0
+        ]
+      },
+      "boundsPreserved": true,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "nonFiniteVertices": 0,
+      "detailDegenerateTriangles": 0,
+      "openDetailShells": [],
+      "zeroVolumeDetailShells": [],
+      "attachmentContactWarnings": [],
+      "connections": [
+        {
+          "parts": [
+            "raised_leather_grip",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.0638966616881492,
+            "y": 0.3100201738336752,
+            "z": 0.06001521022474761
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_collar_upper",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.066,
+            "y": 0.027999999999999997,
+            "z": 0.06276973007548015
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_collar_lower",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.064,
+            "y": 0.024999999999999994,
+            "z": 0.060867617042889836
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_open_scroll_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.18514714491132142,
+            "y": 0.07951209978059831,
+            "z": 0.01857879965338212
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_gem_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.03799999999999999,
+            "y": 0.02771281292110206,
+            "z": 0.0186
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "blade_ridge_inlay_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018624322583774215,
+            "y": 0.5895105290215203,
+            "z": 0.020493487913879782
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_open_scroll_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.18514714491132142,
+            "y": 0.07951209978059831,
+            "z": 0.01857879965338212
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_gem_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.03799999999999999,
+            "y": 0.02771281292110206,
+            "z": 0.0186
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "blade_ridge_inlay_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018624322583774215,
+            "y": 0.5895105290215203,
+            "z": 0.020493487913879782
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_gem_bezel",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.086,
+            "y": 0.09301715040229198,
+            "z": 0.012000000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "pommel_crown",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.074,
+            "y": 0.07600000000000004,
+            "z": 0.012000000000000002
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "pommel_stone",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.046,
+            "y": 0.05000000000000002,
+            "z": 0.01736
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        }
+      ],
+      "parts": {
+        "source": {
+          "triangles": 298,
+          "bounds": {
+            "x": [
+              -0.2460707277059555,
+              0.2460707277059555
+            ],
+            "y": [
+              -0.28999999165534973,
+              0.9599999785423279
+            ],
+            "z": [
+              -0.03500000014901161,
+              0.05405255779623985
+            ]
+          },
+          "nonManifoldIndexedEdges": 112,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.003722077297996243,
+          "attachmentVolumeContact": null
+        },
+        "raised_leather_grip": {
+          "triangles": 160,
+          "bounds": {
+            "x": [
+              -0.03197929874162614,
+              0.031917362946523066
+            ],
+            "y": [
+              -0.20126617328674185,
+              0.10875400054693332
+            ],
+            "z": [
+              -0.03018614705850063,
+              0.029829063166246974
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.3760912334893596e-05,
+          "attachmentVolumeContact": {
+            "samples": 61,
+            "insideSourceVolume": 37,
+            "maximumZInset": 0.014795153753480068,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_collar_upper": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.033,
+              0.033
+            ],
+            "y": [
+              0.085,
+              0.113
+            ],
+            "z": [
+              -0.03138486503774007,
+              0.03138486503774007
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.98712465215035e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 15,
+            "maximumZInset": 0.02990286,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_collar_lower": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.032,
+              0.032
+            ],
+            "y": [
+              -0.216,
+              -0.191
+            ],
+            "z": [
+              -0.030433808521444918,
+              0.030433808521444918
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.5078837431145492e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 12,
+            "maximumZInset": 0.02816572,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_open_scroll_-1": {
+          "triangles": 84,
+          "bounds": {
+            "x": [
+              -0.225363725271746,
+              -0.040216580360424574
+            ],
+            "y": [
+              0.10940628901302293,
+              0.18891838879362124
+            ],
+            "z": [
+              0.0012154289806778264,
+              0.019794228634059947
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.506795309369187e-05,
+          "attachmentVolumeContact": {
+            "samples": 65,
+            "insideSourceVolume": 49,
+            "maximumZInset": 0.01971628898067783,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_gem_-1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.16199999999999998,
+              -0.12399999999999999
+            ],
+            "y": [
+              0.14614359353944897,
+              0.17385640646055103
+            ],
+            "z": [
+              0.0152,
+              0.0338
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 8.399731703263848e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 29,
+            "maximumZInset": 0.00992263,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "blade_ridge_inlay_-1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.02044860264393617,
+              -0.0018242800601619546
+            ],
+            "y": [
+              0.1924762054706172,
+              0.7819867344921375
+            ],
+            "z": [
+              0.015306476051333368,
+              0.03579996396521315
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.090449393310086e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 32,
+            "maximumZInset": 0.007253053948666634,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_open_scroll_1": {
+          "triangles": 84,
+          "bounds": {
+            "x": [
+              0.040216580360424574,
+              0.225363725271746
+            ],
+            "y": [
+              0.10940628901302293,
+              0.18891838879362124
+            ],
+            "z": [
+              0.0012154289806778264,
+              0.019794228634059947
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.501577642747848e-05,
+          "attachmentVolumeContact": {
+            "samples": 65,
+            "insideSourceVolume": 47,
+            "maximumZInset": 0.01969538898067783,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_gem_1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.12399999999999999,
+              0.16199999999999998
+            ],
+            "y": [
+              0.14614359353944897,
+              0.17385640646055103
+            ],
+            "z": [
+              0.0152,
+              0.0338
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 8.399731703263807e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 29,
+            "maximumZInset": 0.009901620000000002,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "blade_ridge_inlay_1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              0.0018242800601619546,
+              0.02044860264393617
+            ],
+            "y": [
+              0.1924762054706172,
+              0.7819867344921375
+            ],
+            "z": [
+              0.015306476051333368,
+              0.03579996396521315
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.0901216735784816e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 32,
+            "maximumZInset": 0.007253443948666633,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_gem_bezel": {
+          "triangles": 80,
+          "bounds": {
+            "x": [
+              -0.043,
+              0.043
+            ],
+            "y": [
+              0.09649142479885399,
+              0.18950857520114597
+            ],
+            "z": [
+              0.0215,
+              0.0335
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.6952031141822864e-05,
+          "attachmentVolumeContact": {
+            "samples": 60,
+            "insideSourceVolume": 9,
+            "maximumZInset": 0.003441320000000001,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "pommel_crown": {
+          "triangles": 64,
+          "bounds": {
+            "x": [
+              -0.037,
+              0.037
+            ],
+            "y": [
+              -0.28300000000000003,
+              -0.207
+            ],
+            "z": [
+              0.006,
+              0.018000000000000002
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.2830553508988676e-05,
+          "attachmentVolumeContact": {
+            "samples": 54,
+            "insideSourceVolume": 42,
+            "maximumZInset": 0.022039999999999997,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "pommel_stone": {
+          "triangles": 48,
+          "bounds": {
+            "x": [
+              -0.023,
+              0.023
+            ],
+            "y": [
+              -0.27,
+              -0.22
+            ],
+            "z": [
+              0.01772,
+              0.03508
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.614319746848606e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 27,
+            "maximumZInset": 0.01259089,
+            "target": "source",
+            "passed": true
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "asset": "greatsword",
+      "root": "ASSET_greatsword",
+      "node": "SM_greatsword",
+      "sourceFile": "equipment/equipment.glb",
+      "sourceSha256": "529e11a188ef08714ecc788457c962c9b0e197c4e25c28bf9d06e30b9bb649ff",
+      "sourceWindingRepair": {
+        "flippedTriangles": 0,
+        "components": 14,
+        "adjacencyConflicts": 0,
+        "nonManifoldPositionEdges": 0,
+        "weldToleranceForAuditOnly": 1e-06
+      },
+      "sourceTriangles": 338,
+      "triangles": 1122,
+      "addedTriangles": 784,
+      "budget": [
+        800,
+        1800
+      ],
+      "vertices": 690,
+      "sourceBounds": {
+        "x": [
+          -0.2460707277059555,
+          0.2460707277059555
+        ],
+        "y": [
+          -0.3700000047683716,
+          1.3899999856948853
+        ],
+        "z": [
+          -0.03500000014901161,
+          0.05405255779623985
+        ]
+      },
+      "bounds": {
+        "x": [
+          -0.2460707277059555,
+          0.2460707277059555
+        ],
+        "y": [
+          -0.3700000047683716,
+          1.3899999856948853
+        ],
+        "z": [
+          -0.03500000014901161,
+          0.05405255779623985
+        ]
+      },
+      "boundsDelta": {
+        "x": [
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0
+        ]
+      },
+      "boundsPreserved": true,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "nonFiniteVertices": 0,
+      "detailDegenerateTriangles": 0,
+      "openDetailShells": [],
+      "zeroVolumeDetailShells": [],
+      "attachmentContactWarnings": [],
+      "connections": [
+        {
+          "parts": [
+            "raised_leather_grip",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.06393888371896822,
+            "y": 0.39015004884363036,
+            "z": 0.060261357666845386
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_collar_upper",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.066,
+            "y": 0.027999999999999997,
+            "z": 0.06276973007548015
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_collar_lower",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.064,
+            "y": 0.025000000000000022,
+            "z": 0.060867617042889836
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_open_scroll_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.18514714491132142,
+            "y": 0.07951209978059831,
+            "z": 0.01857879965338212
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_gem_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.03799999999999999,
+            "y": 0.02771281292110206,
+            "z": 0.0186
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "blade_ridge_inlay_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.025354093476796215,
+            "y": 0.9248454251032738,
+            "z": 0.020497216808506247
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_open_scroll_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.18514714491132142,
+            "y": 0.07951209978059831,
+            "z": 0.01857879965338212
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_gem_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.03799999999999999,
+            "y": 0.02771281292110206,
+            "z": 0.0186
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "blade_ridge_inlay_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.025354093476796215,
+            "y": 0.9248454251032738,
+            "z": 0.020497216808506247
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_gem_bezel",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.086,
+            "y": 0.09301715040229198,
+            "z": 0.012000000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "pommel_crown",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.074,
+            "y": 0.07599999999999996,
+            "z": 0.012000000000000002
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "pommel_stone",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.046,
+            "y": 0.050000000000000044,
+            "z": 0.01736
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        }
+      ],
+      "parts": {
+        "source": {
+          "triangles": 338,
+          "bounds": {
+            "x": [
+              -0.2460707277059555,
+              0.2460707277059555
+            ],
+            "y": [
+              -0.3700000047683716,
+              1.3899999856948853
+            ],
+            "z": [
+              -0.03500000014901161,
+              0.05405255779623985
+            ]
+          },
+          "nonManifoldIndexedEdges": 112,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.006417061836028002,
+          "attachmentVolumeContact": null
+        },
+        "raised_leather_grip": {
+          "triangles": 208,
+          "bounds": {
+            "x": [
+              -0.03198776394051609,
+              0.03195111977845212
+            ],
+            "y": [
+              -0.2813324866860467,
+              0.10881756215758365
+            ],
+            "z": [
+              -0.030262507263335854,
+              0.02999885040350953
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.1426581556477705e-05,
+          "attachmentVolumeContact": {
+            "samples": 57,
+            "insideSourceVolume": 34,
+            "maximumZInset": 0.015318042909014739,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_collar_upper": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.033,
+              0.033
+            ],
+            "y": [
+              0.085,
+              0.113
+            ],
+            "z": [
+              -0.03138486503774007,
+              0.03138486503774007
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.98712465215035e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 15,
+            "maximumZInset": 0.02992093,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_collar_lower": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.032,
+              0.032
+            ],
+            "y": [
+              -0.296,
+              -0.27099999999999996
+            ],
+            "z": [
+              -0.030433808521444918,
+              0.030433808521444918
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.5078837431145553e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 12,
+            "maximumZInset": 0.02813488,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_open_scroll_-1": {
+          "triangles": 84,
+          "bounds": {
+            "x": [
+              -0.225363725271746,
+              -0.040216580360424574
+            ],
+            "y": [
+              0.10940628901302293,
+              0.18891838879362124
+            ],
+            "z": [
+              0.0012154289806778264,
+              0.019794228634059947
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.506795309369187e-05,
+          "attachmentVolumeContact": {
+            "samples": 65,
+            "insideSourceVolume": 49,
+            "maximumZInset": 0.01971628898067783,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_gem_-1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.16199999999999998,
+              -0.12399999999999999
+            ],
+            "y": [
+              0.14614359353944897,
+              0.17385640646055103
+            ],
+            "z": [
+              0.0152,
+              0.0338
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 8.399731703263848e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 29,
+            "maximumZInset": 0.00992263,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "blade_ridge_inlay_-1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.029796518819941692,
+              -0.004442425343145479
+            ],
+            "y": [
+              0.19247670941927922,
+              1.117322134522553
+            ],
+            "z": [
+              0.015302768767163364,
+              0.03579998557566961
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.5148474864231322e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 29,
+            "maximumZInset": 0.007258301232836635,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_open_scroll_1": {
+          "triangles": 84,
+          "bounds": {
+            "x": [
+              0.040216580360424574,
+              0.225363725271746
+            ],
+            "y": [
+              0.10940628901302293,
+              0.18891838879362124
+            ],
+            "z": [
+              0.0012154289806778264,
+              0.019794228634059947
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.501577642747848e-05,
+          "attachmentVolumeContact": {
+            "samples": 65,
+            "insideSourceVolume": 47,
+            "maximumZInset": 0.01969538898067783,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_gem_1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.12399999999999999,
+              0.16199999999999998
+            ],
+            "y": [
+              0.14614359353944897,
+              0.17385640646055103
+            ],
+            "z": [
+              0.0152,
+              0.0338
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 8.399731703263807e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 29,
+            "maximumZInset": 0.009901620000000002,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "blade_ridge_inlay_1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              0.004442425343145479,
+              0.029796518819941692
+            ],
+            "y": [
+              0.19247670941927922,
+              1.117322134522553
+            ],
+            "z": [
+              0.015302768767163364,
+              0.03579998557566961
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.514395722676328e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 29,
+            "maximumZInset": 0.007258471232836636,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_gem_bezel": {
+          "triangles": 80,
+          "bounds": {
+            "x": [
+              -0.043,
+              0.043
+            ],
+            "y": [
+              0.09649142479885399,
+              0.18950857520114597
+            ],
+            "z": [
+              0.0215,
+              0.0335
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.6952031141822864e-05,
+          "attachmentVolumeContact": {
+            "samples": 60,
+            "insideSourceVolume": 10,
+            "maximumZInset": 0.003470980000000002,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "pommel_crown": {
+          "triangles": 64,
+          "bounds": {
+            "x": [
+              -0.037,
+              0.037
+            ],
+            "y": [
+              -0.363,
+              -0.28700000000000003
+            ],
+            "z": [
+              0.006,
+              0.018000000000000002
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.2830553508988654e-05,
+          "attachmentVolumeContact": {
+            "samples": 54,
+            "insideSourceVolume": 42,
+            "maximumZInset": 0.02203256,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "pommel_stone": {
+          "triangles": 48,
+          "bounds": {
+            "x": [
+              -0.023,
+              0.023
+            ],
+            "y": [
+              -0.35000000000000003,
+              -0.3
+            ],
+            "z": [
+              0.01772,
+              0.03508
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.6143197468486076e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 27,
+            "maximumZInset": 0.01259089,
+            "target": "source",
+            "passed": true
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "asset": "spear",
+      "root": "ASSET_spear",
+      "node": "SM_spear",
+      "sourceFile": "equipment/equipment.glb",
+      "sourceSha256": "529e11a188ef08714ecc788457c962c9b0e197c4e25c28bf9d06e30b9bb649ff",
+      "sourceWindingRepair": {
+        "flippedTriangles": 0,
+        "components": 9,
+        "adjacencyConflicts": 0,
+        "nonManifoldPositionEdges": 0,
+        "weldToleranceForAuditOnly": 1e-06
+      },
+      "sourceTriangles": 168,
+      "triangles": 908,
+      "addedTriangles": 740,
+      "budget": [
+        800,
+        1800
+      ],
+      "vertices": 529,
+      "sourceBounds": {
+        "x": [
+          -0.09878071397542953,
+          0.11688435077667236
+        ],
+        "y": [
+          -0.6499999761581421,
+          1.75
+        ],
+        "z": [
+          -0.11224579066038132,
+          0.11224579066038132
+        ]
+      },
+      "bounds": {
+        "x": [
+          -0.09878071397542953,
+          0.11688435077667236
+        ],
+        "y": [
+          -0.6499999761581421,
+          1.75
+        ],
+        "z": [
+          -0.11224579066038132,
+          0.11224579066038132
+        ]
+      },
+      "boundsDelta": {
+        "x": [
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0
+        ]
+      },
+      "boundsPreserved": true,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "nonFiniteVertices": 0,
+      "detailDegenerateTriangles": 0,
+      "openDetailShells": [],
+      "zeroVolumeDetailShells": [],
+      "attachmentContactWarnings": [],
+      "connections": [
+        {
+          "parts": [
+            "woven_hand_grip",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.071,
+            "y": 0.2191525532377163,
+            "z": 0.0616905131676733
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_lower_collar",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.068,
+            "y": 0.03,
+            "z": 0.06467184310807045
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_upper_collar",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.068,
+            "y": 0.032,
+            "z": 0.06467184310807045
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "butt_iron",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.054,
+            "y": 0.08400000000000007,
+            "z": 0.0513570518799383
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "butt_gold_rim",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.06,
+            "y": 0.026000000000000023,
+            "z": 0.05706339097770922
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "shaft_socket_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.052,
+            "y": 0.027000000000000024,
+            "z": 0.052
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "shaft_socket_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.052,
+            "y": 0.027000000000000024,
+            "z": 0.052
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "shaft_socket_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.052,
+            "y": 0.026999999999999913,
+            "z": 0.052
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "ferrule_leaf_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.02661058612388085,
+            "y": 0.16630639749275633,
+            "z": 0.013314791228132151
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "ferrule_leaf_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.012663118960624633,
+            "y": 0.16624245784835745,
+            "z": 0.027253676250803088
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "ferrule_leaf_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.026599404202504343,
+            "y": 0.16605689777304877,
+            "z": 0.013314791228132151
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "ferrule_leaf_3",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.012663118960624633,
+            "y": 0.16624245784835745,
+            "z": 0.027253676250803088
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "head_ridge_inlay_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.02297350247234435,
+            "y": 0.24590780861678585,
+            "z": 0.016987659793834008
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "head_ridge_inlay_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.02297350247234435,
+            "y": 0.24590780861678585,
+            "z": 0.016987659793834008
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "socket_gem",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.036,
+            "y": 0.05369357503463501,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "shaft_inset_band_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.052,
+            "y": 0.02300000000000002,
+            "z": 0.052
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "shaft_inset_band_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.052,
+            "y": 0.02300000000000002,
+            "z": 0.052
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        }
+      ],
+      "parts": {
+        "source": {
+          "triangles": 168,
+          "bounds": {
+            "x": [
+              -0.09878071397542953,
+              0.11688435077667236
+            ],
+            "y": [
+              -0.6499999761581421,
+              1.75
+            ],
+            "z": [
+              -0.11224579066038132,
+              0.11224579066038132
+            ]
+          },
+          "nonManifoldIndexedEdges": 32,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.006268988680811044,
+          "attachmentVolumeContact": null
+        },
+        "woven_hand_grip": {
+          "triangles": 176,
+          "bounds": {
+            "x": [
+              -0.0355,
+              0.0355
+            ],
+            "y": [
+              -0.07957627661885813,
+              0.13957627661885816
+            ],
+            "z": [
+              -0.030845256583836633,
+              0.030845256583836668
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.465649857427494e-05,
+          "attachmentVolumeContact": {
+            "samples": 52,
+            "insideSourceVolume": 40,
+            "maximumZInset": 0.0181066,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_lower_collar": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.034,
+              0.034
+            ],
+            "y": [
+              -0.108,
+              -0.078
+            ],
+            "z": [
+              -0.032335921554035224,
+              0.032335921554035224
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.3973987582504946e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 12,
+            "maximumZInset": 0.032,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_upper_collar": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.034,
+              0.034
+            ],
+            "y": [
+              0.137,
+              0.169
+            ],
+            "z": [
+              -0.032335921554035224,
+              0.032335921554035224
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.623892008800527e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 8,
+            "maximumZInset": 0.032,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "butt_iron": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.027,
+              0.027
+            ],
+            "y": [
+              -0.648,
+              -0.564
+            ],
+            "z": [
+              -0.02567852593996915,
+              0.02567852593996915
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 5.998936284896991e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 12,
+            "maximumZInset": 0.02499385,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "butt_gold_rim": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.03,
+              0.03
+            ],
+            "y": [
+              -0.589,
+              -0.563
+            ],
+            "z": [
+              -0.02853169548885461,
+              0.02853169548885461
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.29236248394063e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 12,
+            "maximumZInset": 0.02481231,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "shaft_socket_0": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.026,
+              0.026
+            ],
+            "y": [
+              0.39,
+              0.41700000000000004
+            ],
+            "z": [
+              -0.026,
+              0.026
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.7208150626955843e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 18,
+            "maximumZInset": 0.0218,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "shaft_socket_1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.026,
+              0.026
+            ],
+            "y": [
+              0.78,
+              0.807
+            ],
+            "z": [
+              -0.026,
+              0.026
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.720815062695598e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 18,
+            "maximumZInset": 0.0206,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "shaft_socket_2": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.026,
+              0.026
+            ],
+            "y": [
+              1.27,
+              1.297
+            ],
+            "z": [
+              -0.026,
+              0.026
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.7208150626955734e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 50,
+            "maximumZInset": 0.05567656122971659,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "ferrule_leaf_0": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              0.01338655848134402,
+              0.03999714460522487
+            ],
+            "y": [
+              1.1790748539593627,
+              1.345381251452119
+            ],
+            "z": [
+              -0.006657395614066076,
+              0.006657395614066075
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.170659183574511e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 28,
+            "maximumZInset": 0.025745421077984228,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "ferrule_leaf_1": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.00566311896062463,
+              0.007000000000000002
+            ],
+            "y": [
+              1.1791201338295274,
+              1.3453625916778849
+            ],
+            "z": [
+              0.012401003721455504,
+              0.03965467997225859
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.170659183574428e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 21,
+            "maximumZInset": 0.02680704083964337,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "ferrule_leaf_2": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.0386608088977259,
+              -0.012061404695221555
+            ],
+            "y": [
+              1.1792515411308457,
+              1.3453084389038945
+            ],
+            "z": [
+              -0.006657395614066073,
+              0.006657395614066079
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.170659183574518e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.0420318702846131,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "ferrule_leaf_3": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.005663118960624638,
+              0.006999999999999996
+            ],
+            "y": [
+              1.1791201338295274,
+              1.3453625916778849
+            ],
+            "z": [
+              -0.03965467997225859,
+              -0.012401003721455504
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.170659183574423e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 23,
+            "maximumZInset": 0.026373036657419524,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "head_ridge_inlay_-1": {
+          "triangles": 24,
+          "bounds": {
+            "x": [
+              -0.030999866728859828,
+              -0.008026364256515475
+            ],
+            "y": [
+              1.3395415035680596,
+              1.5854493121848454
+            ],
+            "z": [
+              0.014012040384809127,
+              0.030999700178643137
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.8612126191091486e-06,
+          "attachmentVolumeContact": {
+            "samples": 38,
+            "insideSourceVolume": 9,
+            "maximumZInset": 0.011755922237649586,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "head_ridge_inlay_1": {
+          "triangles": 24,
+          "bounds": {
+            "x": [
+              0.008026364256515475,
+              0.030999866728859828
+            ],
+            "y": [
+              1.3395415035680596,
+              1.5854493121848454
+            ],
+            "z": [
+              0.014012040384809127,
+              0.030999700178643137
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.8528194662780734e-06,
+          "attachmentVolumeContact": {
+            "samples": 38,
+            "insideSourceVolume": 9,
+            "maximumZInset": 0.011755922237649586,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "socket_gem": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.018,
+              0.018
+            ],
+            "y": [
+              1.2681532124826824,
+              1.3218467875173174
+            ],
+            "z": [
+              0.02776,
+              0.042640000000000004
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.2334342869529383e-05,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 38,
+            "maximumZInset": 0.029692330000000003,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "shaft_inset_band_0": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.026,
+              0.026
+            ],
+            "y": [
+              0.43,
+              0.453
+            ],
+            "z": [
+              -0.026,
+              0.026
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.465879497851796e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 18,
+            "maximumZInset": 0.02167692,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "shaft_inset_band_1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.026,
+              0.026
+            ],
+            "y": [
+              0.82,
+              0.843
+            ],
+            "z": [
+              -0.026,
+              0.026
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.4658794978517878e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 18,
+            "maximumZInset": 0.02047692,
+            "target": "source",
+            "passed": true
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "asset": "lance",
+      "root": "ASSET_lance",
+      "node": "SM_lance",
+      "sourceFile": "equipment/equipment.glb",
+      "sourceSha256": "529e11a188ef08714ecc788457c962c9b0e197c4e25c28bf9d06e30b9bb649ff",
+      "sourceWindingRepair": {
+        "flippedTriangles": 0,
+        "components": 10,
+        "adjacencyConflicts": 0,
+        "nonManifoldPositionEdges": 0,
+        "weldToleranceForAuditOnly": 1e-06
+      },
+      "sourceTriangles": 204,
+      "triangles": 1120,
+      "addedTriangles": 916,
+      "budget": [
+        800,
+        1800
+      ],
+      "vertices": 645,
+      "sourceBounds": {
+        "x": [
+          -0.12999999523162842,
+          0.12999999523162842
+        ],
+        "y": [
+          -0.6499999761581421,
+          2.0999999046325684
+        ],
+        "z": [
+          -0.12363734841346741,
+          0.12363734841346741
+        ]
+      },
+      "bounds": {
+        "x": [
+          -0.12999999523162842,
+          0.12999999523162842
+        ],
+        "y": [
+          -0.6499999761581421,
+          2.0999999046325684
+        ],
+        "z": [
+          -0.12363734841346741,
+          0.12363734841346741
+        ]
+      },
+      "boundsDelta": {
+        "x": [
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0
+        ]
+      },
+      "boundsPreserved": true,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "nonFiniteVertices": 0,
+      "detailDegenerateTriangles": 0,
+      "openDetailShells": [],
+      "zeroVolumeDetailShells": [],
+      "attachmentContactWarnings": [],
+      "connections": [
+        {
+          "parts": [
+            "woven_hand_grip",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.071,
+            "y": 0.2191525532377163,
+            "z": 0.0616905131676733
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_lower_collar",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.068,
+            "y": 0.03,
+            "z": 0.06467184310807045
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_upper_collar",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.068,
+            "y": 0.032,
+            "z": 0.06467184310807045
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "butt_iron",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.054,
+            "y": 0.08400000000000007,
+            "z": 0.0513570518799383
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "butt_gold_rim",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.06,
+            "y": 0.026000000000000023,
+            "z": 0.05706339097770922
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "shaft_socket_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.052,
+            "y": 0.027000000000000024,
+            "z": 0.052
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "shaft_socket_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.052,
+            "y": 0.027000000000000024,
+            "z": 0.052
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "shaft_socket_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.052,
+            "y": 0.026999999999999913,
+            "z": 0.052
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "ferrule_leaf_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.02661058612388085,
+            "y": 0.16630639749275633,
+            "z": 0.013314791228132151
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "ferrule_leaf_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.012663118960624633,
+            "y": 0.16624245784835745,
+            "z": 0.027253676250803088
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "ferrule_leaf_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.026599404202504343,
+            "y": 0.16605689777304877,
+            "z": 0.013314791228132151
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "ferrule_leaf_3",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.012663118960624633,
+            "y": 0.16624245784835745,
+            "z": 0.027253676250803088
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "head_ridge_inlay_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.02297350247234435,
+            "y": 0.24590780861678607,
+            "z": 0.016987659793834008
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "head_ridge_inlay_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.02297350247234435,
+            "y": 0.24590780861678607,
+            "z": 0.016987659793834008
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "socket_gem",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.036,
+            "y": 0.05369357503463501,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_flute_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.09612786021177384,
+            "y": 0.1416318235733331,
+            "z": 0.009510565162951536
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_flute_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.05360568055299347,
+            "y": 0.14182937528368916,
+            "z": 0.08509865417182541
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_flute_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.05336712065871882,
+            "y": 0.14191687236966505,
+            "z": 0.08509865417182542
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_flute_3",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.09605767788849456,
+            "y": 0.1415427306213009,
+            "z": 0.009510565162951547
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_flute_4",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.05336712065871889,
+            "y": 0.14191687236966505,
+            "z": 0.08509865417182542
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "guard_flute_5",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.05360568055299347,
+            "y": 0.14182937528368916,
+            "z": 0.08509865417182541
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        }
+      ],
+      "parts": {
+        "source": {
+          "triangles": 204,
+          "bounds": {
+            "x": [
+              -0.12999999523162842,
+              0.12999999523162842
+            ],
+            "y": [
+              -0.6499999761581421,
+              2.0999999046325684
+            ],
+            "z": [
+              -0.12363734841346741,
+              0.12363734841346741
+            ]
+          },
+          "nonManifoldIndexedEdges": 32,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.010274043736704845,
+          "attachmentVolumeContact": null
+        },
+        "woven_hand_grip": {
+          "triangles": 176,
+          "bounds": {
+            "x": [
+              -0.0355,
+              0.0355
+            ],
+            "y": [
+              -0.07957627661885813,
+              0.13957627661885816
+            ],
+            "z": [
+              -0.030845256583836633,
+              0.030845256583836668
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.465649857427494e-05,
+          "attachmentVolumeContact": {
+            "samples": 52,
+            "insideSourceVolume": 44,
+            "maximumZInset": 0.11603119167770555,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_lower_collar": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.034,
+              0.034
+            ],
+            "y": [
+              -0.108,
+              -0.078
+            ],
+            "z": [
+              -0.032335921554035224,
+              0.032335921554035224
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.3973987582504946e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 12,
+            "maximumZInset": 0.032,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_upper_collar": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.034,
+              0.034
+            ],
+            "y": [
+              0.137,
+              0.169
+            ],
+            "z": [
+              -0.032335921554035224,
+              0.032335921554035224
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.623892008800527e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 42,
+            "maximumZInset": 0.07969854,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "butt_iron": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.027,
+              0.027
+            ],
+            "y": [
+              -0.648,
+              -0.564
+            ],
+            "z": [
+              -0.02567852593996915,
+              0.02567852593996915
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 5.998936284896991e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 12,
+            "maximumZInset": 0.02499478,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "butt_gold_rim": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.03,
+              0.03
+            ],
+            "y": [
+              -0.589,
+              -0.563
+            ],
+            "z": [
+              -0.02853169548885461,
+              0.02853169548885461
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.29236248394063e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 12,
+            "maximumZInset": 0.02484087,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "shaft_socket_0": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.026,
+              0.026
+            ],
+            "y": [
+              0.39,
+              0.41700000000000004
+            ],
+            "z": [
+              -0.026,
+              0.026
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.7208150626955843e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 18,
+            "maximumZInset": 0.02228696,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "shaft_socket_1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.026,
+              0.026
+            ],
+            "y": [
+              0.78,
+              0.807
+            ],
+            "z": [
+              -0.026,
+              0.026
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.720815062695598e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 18,
+            "maximumZInset": 0.02126956,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "shaft_socket_2": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.026,
+              0.026
+            ],
+            "y": [
+              1.62,
+              1.647
+            ],
+            "z": [
+              -0.026,
+              0.026
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.7208150626955707e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 50,
+            "maximumZInset": 0.05567657122971659,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "ferrule_leaf_0": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              0.01338655848134402,
+              0.03999714460522487
+            ],
+            "y": [
+              1.5290748539593626,
+              1.695381251452119
+            ],
+            "z": [
+              -0.006657395614066076,
+              0.006657395614066075
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 5.972544768195957e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 28,
+            "maximumZInset": 0.025745421077984228,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "ferrule_leaf_1": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.00566311896062463,
+              0.007000000000000002
+            ],
+            "y": [
+              1.5291201338295273,
+              1.6953625916778847
+            ],
+            "z": [
+              0.012401003721455504,
+              0.03965467997225859
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 5.972544768195821e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 21,
+            "maximumZInset": 0.02680705083964337,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "ferrule_leaf_2": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.0386608088977259,
+              -0.012061404695221555
+            ],
+            "y": [
+              1.5292515411308456,
+              1.6953084389038944
+            ],
+            "z": [
+              -0.006657395614066073,
+              0.006657395614066079
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 5.9725447681959075e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.0420318702846131,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "ferrule_leaf_3": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.005663118960624638,
+              0.006999999999999996
+            ],
+            "y": [
+              1.5291201338295273,
+              1.6953625916778847
+            ],
+            "z": [
+              -0.03965467997225859,
+              -0.012401003721455504
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 5.972544768195911e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 23,
+            "maximumZInset": 0.026373046657419526,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "head_ridge_inlay_-1": {
+          "triangles": 24,
+          "bounds": {
+            "x": [
+              -0.030999866728859828,
+              -0.008026364256515475
+            ],
+            "y": [
+              1.6895415035680594,
+              1.9354493121848455
+            ],
+            "z": [
+              0.014012040384809127,
+              0.030999700178643137
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.87380350999717e-06,
+          "attachmentVolumeContact": {
+            "samples": 38,
+            "insideSourceVolume": 9,
+            "maximumZInset": 0.011755922237649586,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "head_ridge_inlay_1": {
+          "triangles": 24,
+          "bounds": {
+            "x": [
+              0.008026364256515475,
+              0.030999866728859828
+            ],
+            "y": [
+              1.6895415035680594,
+              1.9354493121848455
+            ],
+            "z": [
+              0.014012040384809127,
+              0.030999700178643137
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.8654103571663106e-06,
+          "attachmentVolumeContact": {
+            "samples": 38,
+            "insideSourceVolume": 9,
+            "maximumZInset": 0.011755922237649586,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "socket_gem": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.018,
+              0.018
+            ],
+            "y": [
+              1.6181532124826825,
+              1.6718467875173175
+            ],
+            "z": [
+              0.02776,
+              0.042640000000000004
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.2334342869529481e-05,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 38,
+            "maximumZInset": 0.029692339999999998,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_flute_0": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              0.02697666579715359,
+              0.12310452600892743
+            ],
+            "y": [
+              0.0726899956208165,
+              0.21432181919414958
+            ],
+            "z": [
+              -0.004755282581475768,
+              0.004755282581475768
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.964318850918614e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 31,
+            "maximumZInset": 0.03127667373853763,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_flute_1": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              0.01061680343053734,
+              0.06422248398353081
+            ],
+            "y": [
+              0.07229831344492592,
+              0.21412768872861507
+            ],
+            "z": [
+              0.022091401643384363,
+              0.10719005581520978
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.941938103252998e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.015713834851519067,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_flute_2": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.06379806291561753,
+              -0.010430942256898706
+            ],
+            "y": [
+              0.07227118245164789,
+              0.21418805482131292
+            ],
+            "z": [
+              0.022091401643384367,
+              0.1071900558152098
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.983712563401048e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 26,
+            "maximumZInset": 0.015752518356615636,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_flute_3": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.12232063129507627,
+              -0.0262629534065817
+            ],
+            "y": [
+              0.072144677559007,
+              0.2136874081803079
+            ],
+            "z": [
+              -0.004755282581475765,
+              0.004755282581475783
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.9643188509186105e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 34,
+            "maximumZInset": 0.037642929999999984,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_flute_4": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.06379806291561761,
+              -0.010430942256898727
+            ],
+            "y": [
+              0.07227118245164789,
+              0.21418805482131292
+            ],
+            "z": [
+              -0.10719005581520978,
+              -0.02209140164338436
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.941938103253077e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 24,
+            "maximumZInset": 0.015752518356615643,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "guard_flute_5": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              0.01061680343053734,
+              0.06422248398353081
+            ],
+            "y": [
+              0.07229831344492592,
+              0.21412768872861507
+            ],
+            "z": [
+              -0.10719005581520978,
+              -0.022091401643384363
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.983712563401089e-06,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 23,
+            "maximumZInset": 0.015713834851519067,
+            "target": "source",
+            "passed": true
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "asset": "composite-bow",
+      "root": "ASSET_composite-bow",
+      "node": "SM_composite_bow",
+      "sourceFile": "equipment/equipment.glb",
+      "sourceSha256": "529e11a188ef08714ecc788457c962c9b0e197c4e25c28bf9d06e30b9bb649ff",
+      "sourceWindingRepair": {
+        "flippedTriangles": 0,
+        "components": 7,
+        "adjacencyConflicts": 0,
+        "nonManifoldPositionEdges": 0,
+        "weldToleranceForAuditOnly": 1e-06
+      },
+      "sourceTriangles": 296,
+      "triangles": 936,
+      "addedTriangles": 640,
+      "budget": [
+        800,
+        1800
+      ],
+      "vertices": 516,
+      "sourceBounds": {
+        "x": [
+          -0.03400000184774399,
+          0.20220917463302612
+        ],
+        "y": [
+          -0.6244271993637085,
+          0.6244271993637085
+        ],
+        "z": [
+          -0.03400000184774399,
+          0.05799807980656624
+        ]
+      },
+      "bounds": {
+        "x": [
+          -0.03400000184774399,
+          0.20220917463302612
+        ],
+        "y": [
+          -0.6244271993637085,
+          0.6244271993637085
+        ],
+        "z": [
+          -0.03400000184774399,
+          0.05799807980656624
+        ]
+      },
+      "boundsDelta": {
+        "x": [
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0
+        ]
+      },
+      "boundsPreserved": true,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "nonFiniteVertices": 0,
+      "detailDegenerateTriangles": 0,
+      "openDetailShells": [],
+      "zeroVolumeDetailShells": [],
+      "attachmentContactWarnings": [],
+      "connections": [
+        {
+          "parts": [
+            "braided_grip",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.0674,
+            "y": 0.19441936362987924,
+            "z": 0.058591269921036304
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_lower_collar",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.068,
+            "y": 0.027999999999999997,
+            "z": 0.068
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_upper_collar",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.068,
+            "y": 0.027999999999999997,
+            "z": 0.068
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "horn_limb_inlay_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.1577319292548538,
+            "y": 0.5033500089911861,
+            "z": 0.041361464855499776
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "horn_tip_sleeve_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.051315656388910086,
+            "y": 0.07822732895689732,
+            "z": 0.027712812921102038
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "twisted_string_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.009754310807466776,
+            "y": 0.5005943166247664,
+            "z": 0.01125574381172318
+          },
+          "minimum": 0.005,
+          "axis": "y",
+          "passed": true
+        },
+        {
+          "parts": [
+            "horn_limb_inlay_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.15813081638871526,
+            "y": 0.503267245122433,
+            "z": 0.041361464855499776
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "horn_tip_sleeve_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.051315656388910086,
+            "y": 0.07822732895689732,
+            "z": 0.027712812921102038
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "twisted_string_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.00975879869380232,
+            "y": 0.5005943166247663,
+            "z": 0.01125574381172318
+          },
+          "minimum": 0.005,
+          "axis": "y",
+          "passed": true
+        },
+        {
+          "parts": [
+            "grip_gem_bezel",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.056999999999999995,
+            "y": 0.10777497026377689,
+            "z": 0.010999999999999996
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        }
+      ],
+      "parts": {
+        "source": {
+          "triangles": 296,
+          "bounds": {
+            "x": [
+              -0.03400000184774399,
+              0.20220917463302612
+            ],
+            "y": [
+              -0.6244271993637085,
+              0.6244271993637085
+            ],
+            "z": [
+              -0.03400000184774399,
+              0.05799807980656624
+            ]
+          },
+          "nonManifoldIndexedEdges": 24,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.003987224948898781,
+          "attachmentVolumeContact": null
+        },
+        "braided_grip": {
+          "triangles": 152,
+          "bounds": {
+            "x": [
+              -0.0337,
+              0.0337
+            ],
+            "y": [
+              -0.09720968181493962,
+              0.09720968181493962
+            ],
+            "z": [
+              -0.029295634960518152,
+              0.02929563496051815
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.5141908312063217e-05,
+          "attachmentVolumeContact": {
+            "samples": 61,
+            "insideSourceVolume": 61,
+            "maximumZInset": 0.03128228630969737,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_lower_collar": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.034,
+              0.034
+            ],
+            "y": [
+              -0.121,
+              -0.093
+            ],
+            "z": [
+              -0.034,
+              0.034
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.0516843057928227e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 29,
+            "maximumZInset": 0.034,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_upper_collar": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.034,
+              0.034
+            ],
+            "y": [
+              0.093,
+              0.121
+            ],
+            "z": [
+              -0.034,
+              0.034
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.051684305792827e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 30,
+            "maximumZInset": 0.034,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "horn_limb_inlay_-1": {
+          "triangles": 70,
+          "bounds": {
+            "x": [
+              0.023519023212627395,
+              0.18125095246748119
+            ],
+            "y": [
+              -0.6001189394415761,
+              -0.09676893045039002
+            ],
+            "z": [
+              0.003818953663722007,
+              0.045180418519221784
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.1874585294967445e-05,
+          "attachmentVolumeContact": {
+            "samples": 61,
+            "insideSourceVolume": 53,
+            "maximumZInset": 0.033344743437867516,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "horn_tip_sleeve_-1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.07669837486317857,
+              0.12801403125208866
+            ],
+            "y": [
+              -0.615551832387313,
+              -0.5373245034304157
+            ],
+            "z": [
+              -0.012856406460551018,
+              0.01485640646055102
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.00015173251495777284,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 47,
+            "maximumZInset": 0.021697194077828233,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "twisted_string_-1": {
+          "triangles": 66,
+          "bounds": {
+            "x": [
+              0.11550448788633555,
+              0.12525879869380233
+            ],
+            "y": [
+              -0.6002964535732203,
+              -0.09970213694845392
+            ],
+            "z": [
+              -0.005627871905861588,
+              0.005627871905861592
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.3687632660741809e-06,
+          "attachmentVolumeContact": {
+            "samples": 57,
+            "insideSourceVolume": 31,
+            "maximumZInset": 0.013752926225195363,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "horn_limb_inlay_1": {
+          "triangles": 70,
+          "bounds": {
+            "x": [
+              0.02430807775738651,
+              0.18243889414610176
+            ],
+            "y": [
+              0.09650587729804996,
+              0.599773122420483
+            ],
+            "z": [
+              0.003818953663722007,
+              0.045180418519221784
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.174532489022069e-05,
+          "attachmentVolumeContact": {
+            "samples": 61,
+            "insideSourceVolume": 54,
+            "maximumZInset": 0.0296278326718632,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "horn_tip_sleeve_1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.07669837486317857,
+              0.12801403125208866
+            ],
+            "y": [
+              0.5373245034304157,
+              0.615551832387313
+            ],
+            "z": [
+              -0.012856406460551018,
+              0.01485640646055102
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.00015173251495777292,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 46,
+            "maximumZInset": 0.01986638380863861,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "twisted_string_1": {
+          "triangles": 66,
+          "bounds": {
+            "x": [
+              0.11674120130619768,
+              0.1265
+            ],
+            "y": [
+              0.09970354642677978,
+              0.6002978630515461
+            ],
+            "z": [
+              -0.005627871905861588,
+              0.005627871905861592
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.403723695538513e-06,
+          "attachmentVolumeContact": {
+            "samples": 57,
+            "insideSourceVolume": 24,
+            "maximumZInset": 0.013725406225195363,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "grip_gem_bezel": {
+          "triangles": 80,
+          "bounds": {
+            "x": [
+              -0.028499999999999998,
+              0.028499999999999998
+            ],
+            "y": [
+              -0.05388748513188844,
+              0.05388748513188844
+            ],
+            "z": [
+              0.0345,
+              0.0455
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.3844589280779302e-05,
+          "attachmentVolumeContact": {
+            "samples": 60,
+            "insideSourceVolume": 13,
+            "maximumZInset": 0.00815059333333333,
+            "target": "source",
+            "passed": true
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "asset": "crossbow",
+      "root": "ASSET_crossbow",
+      "node": "SM_crossbow",
+      "sourceFile": "equipment/equipment.glb",
+      "sourceSha256": "529e11a188ef08714ecc788457c962c9b0e197c4e25c28bf9d06e30b9bb649ff",
+      "sourceWindingRepair": {
+        "flippedTriangles": 0,
+        "components": 6,
+        "adjacencyConflicts": 0,
+        "nonManifoldPositionEdges": 0,
+        "weldToleranceForAuditOnly": 1e-06
+      },
+      "sourceTriangles": 164,
+      "triangles": 964,
+      "addedTriangles": 800,
+      "budget": [
+        800,
+        1800
+      ],
+      "vertices": 666,
+      "sourceBounds": {
+        "x": [
+          -0.42132243514060974,
+          0.42132243514060974
+        ],
+        "y": [
+          -0.15000000596046448,
+          0.0989999994635582
+        ],
+        "z": [
+          -0.26499998569488525,
+          0.5450000166893005
+        ]
+      },
+      "bounds": {
+        "x": [
+          -0.42132243514060974,
+          0.42132243514060974
+        ],
+        "y": [
+          -0.15000000596046448,
+          0.0989999994635582
+        ],
+        "z": [
+          -0.26499998569488525,
+          0.5450000166893005
+        ]
+      },
+      "boundsDelta": {
+        "x": [
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0
+        ]
+      },
+      "boundsPreserved": true,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "nonFiniteVertices": 0,
+      "detailDegenerateTriangles": 0,
+      "openDetailShells": [],
+      "zeroVolumeDetailShells": [],
+      "attachmentContactWarnings": [],
+      "connections": [
+        {
+          "parts": [
+            "stock_cheek_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000002,
+            "y": 0.092,
+            "z": 0.31
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "prod_inlay_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.32199564530178554,
+            "y": 0.04508996855017276,
+            "z": 0.1265815521417289
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "prod_tip_binding_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.06416649419522041,
+            "y": 0.05151036867535759,
+            "z": 0.05601036128814901
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "windlass_axle_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.034,
+            "y": 0.042,
+            "z": 0.04200000000000001
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "cheek_rivet_-1_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000002,
+            "y": 0.019052558883257645,
+            "z": 0.01487999999999999
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "cheek_rivet_-1_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000002,
+            "y": 0.019052558883257645,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "stock_cheek_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000002,
+            "y": 0.092,
+            "z": 0.31
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "prod_inlay_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.3215825013326831,
+            "y": 0.044768173708132845,
+            "z": 0.1265815521417289
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "prod_tip_binding_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.06416649419522041,
+            "y": 0.05151036867535759,
+            "z": 0.05601036128814901
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "windlass_axle_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.034,
+            "y": 0.042,
+            "z": 0.04200000000000001
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "cheek_rivet_1_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000002,
+            "y": 0.019052558883257645,
+            "z": 0.01487999999999999
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "cheek_rivet_1_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000002,
+            "y": 0.019052558883257645,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "butt_end_plate",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.087,
+            "y": 0.1,
+            "z": 0.027000000000000024
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "lock_housing",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.073,
+            "y": 0.04000000000000001,
+            "z": 0.1
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "front_sight",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.037,
+            "y": 0.033,
+            "z": 0.027000000000000024
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "rear_sight",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.043,
+            "y": 0.032,
+            "z": 0.028999999999999998
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "loaded_bolt",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.01,
+            "y": 0.0086602540378444,
+            "z": 0.54
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "trigger_finger_guard",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.06493950182871541,
+            "y": 0.07709134280751041,
+            "z": 0.09405927075922804
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "windlass_spoke_0",
+            "windlass_axle_1"
+          ],
+          "overlap": {
+            "x": 0.008140576474687265,
+            "y": 0.012,
+            "z": 0.008559508646656382
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "windlass_spoke_1",
+            "windlass_axle_1"
+          ],
+          "overlap": {
+            "x": 0.008140576474687265,
+            "y": 0.018706375965958498,
+            "z": 0.01447962312381971
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "windlass_spoke_2",
+            "windlass_axle_1"
+          ],
+          "overlap": {
+            "x": 0.008140576474687265,
+            "y": 0.01870637596595849,
+            "z": 0.014479623123819715
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "windlass_wheel",
+            "windlass_spoke_0"
+          ],
+          "overlap": {
+            "x": 0.008140576474687265,
+            "y": 0.027999999999999997,
+            "z": 0.008559508646656382
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "lock_stone",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.04,
+            "y": 0.03,
+            "z": 0.02232
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        }
+      ],
+      "parts": {
+        "source": {
+          "triangles": 164,
+          "bounds": {
+            "x": [
+              -0.42132243514060974,
+              0.42132243514060974
+            ],
+            "y": [
+              -0.15000000596046448,
+              0.0989999994635582
+            ],
+            "z": [
+              -0.26499998569488525,
+              0.5450000166893005
+            ]
+          },
+          "nonManifoldIndexedEdges": 192,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.010160371479908916,
+          "attachmentVolumeContact": null
+        },
+        "stock_cheek_-1": {
+          "triangles": 28,
+          "bounds": {
+            "x": [
+              -0.049,
+              -0.031
+            ],
+            "y": [
+              -0.05,
+              0.041999999999999996
+            ],
+            "z": [
+              -0.13,
+              0.18
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.0004887521999999999,
+          "attachmentVolumeContact": {
+            "samples": 44,
+            "insideSourceVolume": 34,
+            "maximumZInset": 0.3416666566666667,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "prod_inlay_-1": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              -0.37312931252946163,
+              -0.05113366722767608
+            ],
+            "y": [
+              0.03990753670485325,
+              0.08499750525502602
+            ],
+            "z": [
+              0.37305010662553795,
+              0.49963165876726684
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.065588794061666e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 42,
+            "maximumZInset": 0.031462513468787756,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "prod_tip_binding_-1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.41634388073634526,
+              -0.35217738654112485
+            ],
+            "y": [
+              0.008140674102506764,
+              0.05965104277786435
+            ],
+            "z": [
+              0.3492497908218476,
+              0.4052601521099966
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.00012292683999381616,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 52,
+            "maximumZInset": 0.024679180000000023,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "windlass_axle_-1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              -0.066,
+              -0.032
+            ],
+            "y": [
+              -0.022000000000000002,
+              0.02
+            ],
+            "z": [
+              -0.037000000000000005,
+              0.005000000000000001
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.4136478769481468e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.26949999,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "cheek_rivet_-1_0": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.052,
+              -0.033999999999999996
+            ],
+            "y": [
+              0.015473720558371177,
+              0.034526279441628824
+            ],
+            "z": [
+              -0.09824,
+              -0.08336
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.1883511542713764e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 35,
+            "maximumZInset": 0.17278,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "cheek_rivet_-1_1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.052,
+              -0.033999999999999996
+            ],
+            "y": [
+              0.015473720558371177,
+              0.034526279441628824
+            ],
+            "z": [
+              0.13076000000000002,
+              0.14564000000000002
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.1883511542713556e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 35,
+            "maximumZInset": 0.32858999999999994,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "stock_cheek_1": {
+          "triangles": 28,
+          "bounds": {
+            "x": [
+              0.031,
+              0.049
+            ],
+            "y": [
+              -0.05,
+              0.041999999999999996
+            ],
+            "z": [
+              -0.13,
+              0.18
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.0004887521999999999,
+          "attachmentVolumeContact": {
+            "samples": 44,
+            "insideSourceVolume": 35,
+            "maximumZInset": 0.3416666566666667,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "prod_inlay_1": {
+          "triangles": 40,
+          "bounds": {
+            "x": [
+              0.051026744282619,
+              0.3726092456153021
+            ],
+            "y": [
+              0.039100307970093236,
+              0.08386848167822608
+            ],
+            "z": [
+              0.37305010662553795,
+              0.49963165876726684
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.090104749288591e-05,
+          "attachmentVolumeContact": {
+            "samples": 42,
+            "insideSourceVolume": 42,
+            "maximumZInset": 0.03183923958908902,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "prod_tip_binding_1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.35217738654112485,
+              0.41634388073634526
+            ],
+            "y": [
+              0.008140674102506764,
+              0.05965104277786435
+            ],
+            "z": [
+              0.3492497908218476,
+              0.4052601521099966
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.00012199116302445164,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 52,
+            "maximumZInset": 0.02484033000000002,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "windlass_axle_1": {
+          "triangles": 32,
+          "bounds": {
+            "x": [
+              0.032,
+              0.066
+            ],
+            "y": [
+              -0.022000000000000002,
+              0.02
+            ],
+            "z": [
+              -0.037000000000000005,
+              0.005000000000000001
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.4136478769481468e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.26949999,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "cheek_rivet_1_0": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.033999999999999996,
+              0.052
+            ],
+            "y": [
+              0.015473720558371177,
+              0.034526279441628824
+            ],
+            "z": [
+              -0.09824,
+              -0.08336
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.1883511542713594e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 35,
+            "maximumZInset": 0.17278,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "cheek_rivet_1_1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.033999999999999996,
+              0.052
+            ],
+            "y": [
+              0.015473720558371177,
+              0.034526279441628824
+            ],
+            "z": [
+              0.13076000000000002,
+              0.14564000000000002
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.1883511542713573e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 35,
+            "maximumZInset": 0.32858999999999994,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "butt_end_plate": {
+          "triangles": 28,
+          "bounds": {
+            "x": [
+              -0.0435,
+              0.0435
+            ],
+            "y": [
+              -0.051000000000000004,
+              0.049
+            ],
+            "z": [
+              -0.2585,
+              -0.23149999999999998
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.00022712400000000002,
+          "attachmentVolumeContact": {
+            "samples": 44,
+            "insideSourceVolume": 39,
+            "maximumZInset": 0.03349999000000006,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "lock_housing": {
+          "triangles": 28,
+          "bounds": {
+            "x": [
+              -0.0365,
+              0.0365
+            ],
+            "y": [
+              0.05099999999999999,
+              0.091
+            ],
+            "z": [
+              -0.07500000000000001,
+              0.025
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.0002678,
+          "attachmentVolumeContact": {
+            "samples": 44,
+            "insideSourceVolume": 11,
+            "maximumZInset": 0.28999999000000004,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "front_sight": {
+          "triangles": 28,
+          "bounds": {
+            "x": [
+              -0.0185,
+              0.0185
+            ],
+            "y": [
+              0.0625,
+              0.0955
+            ],
+            "z": [
+              0.4505,
+              0.47750000000000004
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.1023000000000004e-05,
+          "attachmentVolumeContact": {
+            "samples": 44,
+            "insideSourceVolume": 17,
+            "maximumZInset": 0.09450001999999996,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "rear_sight": {
+          "triangles": 28,
+          "bounds": {
+            "x": [
+              -0.0215,
+              0.0215
+            ],
+            "y": [
+              0.063,
+              0.095
+            ],
+            "z": [
+              0.028499999999999998,
+              0.057499999999999996
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 3.706199999999999e-05,
+          "attachmentVolumeContact": {
+            "samples": 44,
+            "insideSourceVolume": 5,
+            "maximumZInset": 0.16243333,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "loaded_bolt": {
+          "triangles": 24,
+          "bounds": {
+            "x": [
+              -0.005,
+              0.005
+            ],
+            "y": [
+              0.0796698729810778,
+              0.0883301270189222
+            ],
+            "z": [
+              -0.045,
+              0.495
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.169134295108993e-05,
+          "attachmentVolumeContact": {
+            "samples": 38,
+            "insideSourceVolume": 13,
+            "maximumZInset": 0.028589819999999988,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "trigger_finger_guard": {
+          "triangles": 60,
+          "bounds": {
+            "x": [
+              -0.032997072456522475,
+              0.03194242937219294
+            ],
+            "y": [
+              -0.14791018280293422,
+              -0.07081883999542381
+            ],
+            "z": [
+              -0.09364505205612335,
+              0.0004142187031046865
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.4170036230895607e-05,
+          "attachmentVolumeContact": {
+            "samples": 52,
+            "insideSourceVolume": 19,
+            "maximumZInset": 0.02538193326191293,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "windlass_spoke_0": {
+          "triangles": 20,
+          "bounds": {
+            "x": [
+              0.056359423525312737,
+              0.0645
+            ],
+            "y": [
+              0.008,
+              0.036
+            ],
+            "z": [
+              -0.02027975432332819,
+              -0.01172024567667181
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 4.493742039494601e-07,
+          "attachmentVolumeContact": {
+            "samples": 32,
+            "insideSourceVolume": 16,
+            "maximumZInset": 0.017272080000000002,
+            "target": "windlass_axle_1",
+            "passed": true
+          }
+        },
+        "windlass_spoke_1": {
+          "triangles": 20,
+          "bounds": {
+            "x": [
+              0.0555,
+              0.06364057647468727
+            ],
+            "y": [
+              -0.024706375965958486,
+              -0.0032936240340415033
+            ],
+            "z": [
+              -0.00947962312381971,
+              0.01904884250547276
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 4.493742039494617e-07,
+          "attachmentVolumeContact": {
+            "samples": 32,
+            "insideSourceVolume": 13,
+            "maximumZInset": 0.010459113123819709,
+            "target": "windlass_axle_1",
+            "passed": true
+          }
+        },
+        "windlass_spoke_2": {
+          "triangles": 20,
+          "bounds": {
+            "x": [
+              0.0555,
+              0.06364057647468727
+            ],
+            "y": [
+              -0.02470637596595851,
+              -0.003293624034041512
+            ],
+            "z": [
+              -0.05104884250547276,
+              -0.02252037687618029
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 4.493742039494634e-07,
+          "attachmentVolumeContact": {
+            "samples": 32,
+            "insideSourceVolume": 13,
+            "maximumZInset": 0.01045911312381971,
+            "target": "windlass_axle_1",
+            "passed": true
+          }
+        },
+        "windlass_wheel": {
+          "triangles": 80,
+          "bounds": {
+            "x": [
+              0.0545,
+              0.0655
+            ],
+            "y": [
+              -0.0445,
+              0.040499999999999994
+            ],
+            "z": [
+              -0.05548221401603631,
+              0.02348221401603631
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.2980376761913915e-05,
+          "attachmentVolumeContact": {
+            "samples": 60,
+            "insideSourceVolume": 1,
+            "maximumZInset": 0.0038279300000000002,
+            "target": "windlass_spoke_0",
+            "passed": true
+          }
+        },
+        "lock_stone": {
+          "triangles": 48,
+          "bounds": {
+            "x": [
+              -0.02,
+              0.02
+            ],
+            "y": [
+              0.061,
+              0.091
+            ],
+            "z": [
+              -0.05236,
+              -0.030039999999999997
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 1.0828977183829156e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 13,
+            "maximumZInset": 0.07183999999999999,
+            "target": "source",
+            "passed": true
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "asset": "kite-shield",
+      "root": "ASSET_sculta-kite-shield-v51",
+      "node": "SM_sculta_kite_shield-v51",
+      "sourceFile": "equipment/sculta_kite_shield.glb",
+      "sourceSha256": "bdba228b8b5b274ffc1628b5af0fe1fdb9cff6e4bdf0d4cda6895063aa03af17",
+      "sourceWindingRepair": {
+        "flippedTriangles": 96,
+        "components": 6,
+        "adjacencyConflicts": 0,
+        "nonManifoldPositionEdges": 0,
+        "weldToleranceForAuditOnly": 1e-06
+      },
+      "sourceTriangles": 724,
+      "triangles": 1632,
+      "addedTriangles": 908,
+      "budget": [
+        800,
+        1800
+      ],
+      "vertices": 1998,
+      "sourceBounds": {
+        "x": [
+          -0.2762983441352844,
+          0.2762983441352844
+        ],
+        "y": [
+          -0.5207691192626953,
+          0.45951396226882935
+        ],
+        "z": [
+          -0.023588456213474274,
+          0.14899998903274536
+        ]
+      },
+      "bounds": {
+        "x": [
+          -0.2762983441352844,
+          0.2762983441352844
+        ],
+        "y": [
+          -0.5207691192626953,
+          0.45951396226882935
+        ],
+        "z": [
+          -0.023588456213474274,
+          0.14899998903274536
+        ]
+      },
+      "boundsDelta": {
+        "x": [
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0
+        ]
+      },
+      "boundsPreserved": true,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "nonFiniteVertices": 0,
+      "detailDegenerateTriangles": 0,
+      "openDetailShells": [],
+      "zeroVolumeDetailShells": [],
+      "attachmentContactWarnings": [],
+      "connections": [
+        {
+          "parts": [
+            "raised_border_inlay",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.467672121503524,
+            "y": 0.9117082039324993,
+            "z": 0.027406479441212717
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "boss_bezel",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.15600000000000003,
+            "y": 0.18000000000000002,
+            "z": 0.01521690426072246
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "boss_crown",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.094,
+            "y": 0.116,
+            "z": 0.016119999999999995
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "heraldic_feather_-1_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.09246113786129832,
+            "y": 0.18740554488238254,
+            "z": 0.031968233125913265
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "heraldic_feather_-1_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.11117636756408796,
+            "y": 0.1366022105351402,
+            "z": 0.031929955468641344
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "heraldic_feather_-1_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.12746717833002802,
+            "y": 0.08528128861003506,
+            "z": 0.01902113032590308
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "heraldic_feather_-1_3",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.14234734347493183,
+            "y": 0.03906544745076027,
+            "z": 0.01902113032590308
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "border_stud_-1_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000016,
+            "y": 0.020784609690826517,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "border_stud_-1_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000016,
+            "y": 0.020784609690826517,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "border_stud_-1_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000016,
+            "y": 0.020784609690826517,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "border_stud_-1_3",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.017999999999999995,
+            "y": 0.020784609690826517,
+            "z": 0.01487999999999999
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "heraldic_feather_1_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.09112799107670295,
+            "y": 0.18801569586499858,
+            "z": 0.031968233125913265
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "heraldic_feather_1_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.1102912670137316,
+            "y": 0.13762740814212945,
+            "z": 0.031929955468641344
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "heraldic_feather_1_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.12662122486674815,
+            "y": 0.08699903521051756,
+            "z": 0.01902113032590308
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "heraldic_feather_1_3",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.14205595829253242,
+            "y": 0.038302708872606,
+            "z": 0.01902113032590308
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "border_stud_1_0",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000016,
+            "y": 0.020784609690826517,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "border_stud_1_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000016,
+            "y": 0.020784609690826517,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "border_stud_1_2",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018000000000000016,
+            "y": 0.020784609690826517,
+            "z": 0.014880000000000004
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "border_stud_1_3",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.017999999999999995,
+            "y": 0.020784609690826517,
+            "z": 0.01487999999999999
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "crest_lower_spine",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.018,
+            "y": 0.303,
+            "z": 0.015588457268119915
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "rear_grip_plate_-1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.04700000000000001,
+            "y": 0.108,
+            "z": 0.017999999999999995
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        },
+        {
+          "parts": [
+            "rear_grip_plate_1",
+            "source"
+          ],
+          "overlap": {
+            "x": 0.04700000000000001,
+            "y": 0.108,
+            "z": 0.017999999999999995
+          },
+          "minimum": 0.005,
+          "axis": "xyz",
+          "passed": true
+        }
+      ],
+      "parts": {
+        "source": {
+          "triangles": 724,
+          "bounds": {
+            "x": [
+              -0.2762983441352844,
+              0.2762983441352844
+            ],
+            "y": [
+              -0.5207691192626953,
+              0.45951396226882935
+            ],
+            "z": [
+              -0.023588456213474274,
+              0.14899998903274536
+            ]
+          },
+          "nonManifoldIndexedEdges": 1504,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.026271820530354102,
+          "attachmentVolumeContact": null
+        },
+        "raised_border_inlay": {
+          "triangles": 120,
+          "bounds": {
+            "x": [
+              -0.233836060751762,
+              0.233836060751762
+            ],
+            "y": [
+              -0.48085410196624967,
+              0.4308541019662497
+            ],
+            "z": [
+              0.10029366090222908,
+              0.1277001403434418
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 0.00018100271616655552,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 18,
+            "maximumZInset": 0.01975761909777092,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "boss_bezel": {
+          "triangles": 120,
+          "bounds": {
+            "x": [
+              -0.07800000000000001,
+              0.07800000000000001
+            ],
+            "y": [
+              -0.07,
+              0.11000000000000001
+            ],
+            "z": [
+              0.11439154786963877,
+              0.12960845213036123
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.9497245033941e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 30,
+            "maximumZInset": 0.028243762018339794,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "boss_crown": {
+          "triangles": 48,
+          "bounds": {
+            "x": [
+              -0.047,
+              0.047
+            ],
+            "y": [
+              -0.038000000000000006,
+              0.078
+            ],
+            "z": [
+              0.12624000000000002,
+              0.14236000000000001
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 7.106616545195144e-05,
+          "attachmentVolumeContact": {
+            "samples": 50,
+            "insideSourceVolume": 21,
+            "maximumZInset": 0.009760009999999986,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "heraldic_feather_-1_0": {
+          "triangles": 30,
+          "bounds": {
+            "x": [
+              -0.11716465620746576,
+              -0.024703518346167436
+            ],
+            "y": [
+              0.03887062089911901,
+              0.22627616578150156
+            ],
+            "z": [
+              0.11354233203703828,
+              0.14551056516295155
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.302849298632501e-05,
+          "attachmentVolumeContact": {
+            "samples": 47,
+            "insideSourceVolume": 17,
+            "maximumZInset": 0.014000010000000007,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "heraldic_feather_-1_1": {
+          "triangles": 30,
+          "bounds": {
+            "x": [
+              -0.13791725868131977,
+              -0.02674089111723181
+            ],
+            "y": [
+              0.026594501011503145,
+              0.16319671154664336
+            ],
+            "z": [
+              0.1135806096943102,
+              0.14551056516295155
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 5.4157937497627784e-05,
+          "attachmentVolumeContact": {
+            "samples": 47,
+            "insideSourceVolume": 20,
+            "maximumZInset": 0.01375425718902444,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "heraldic_feather_-1_2": {
+          "triangles": 30,
+          "bounds": {
+            "x": [
+              -0.15780571813161418,
+              -0.030338539801586142
+            ],
+            "y": [
+              0.015038081667272232,
+              0.1003193702773073
+            ],
+            "z": [
+              0.11248943483704846,
+              0.13151056516295154
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 4.3267863104670326e-05,
+          "attachmentVolumeContact": {
+            "samples": 47,
+            "insideSourceVolume": 19,
+            "maximumZInset": 0.008510565162951539,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "heraldic_feather_-1_3": {
+          "triangles": 30,
+          "bounds": {
+            "x": [
+              -0.1773674444876095,
+              -0.03502010101267767
+            ],
+            "y": [
+              0.0037875965047733853,
+              0.04285304395553366
+            ],
+            "z": [
+              0.11248943483704846,
+              0.13151056516295154
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 4.286401421261983e-05,
+          "attachmentVolumeContact": {
+            "samples": 47,
+            "insideSourceVolume": 19,
+            "maximumZInset": 0.008510565162951539,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "border_stud_-1_0": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.18000000000000002,
+              -0.162
+            ],
+            "y": [
+              0.31560769515458675,
+              0.33639230484541327
+            ],
+            "z": [
+              0.11576,
+              0.13064
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.3872921682950813e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.005239999999999995,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "border_stud_-1_1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.22,
+              -0.20199999999999999
+            ],
+            "y": [
+              0.12860769515458675,
+              0.14939230484541327
+            ],
+            "z": [
+              0.11576,
+              0.13064
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.3872921682961574e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.005239999999999995,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "border_stud_-1_2": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.159,
+              -0.141
+            ],
+            "y": [
+              -0.21739230484541325,
+              -0.19660769515458673
+            ],
+            "z": [
+              0.11456546000000001,
+              0.12944546
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.3872921682965267e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 15,
+            "maximumZInset": 0.006434539999999989,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "border_stud_-1_3": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.076,
+              -0.058
+            ],
+            "y": [
+              -0.39639230484541327,
+              -0.37560769515458675
+            ],
+            "z": [
+              0.09976,
+              0.11463999999999999
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.387292168296024e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.005239999999999995,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "heraldic_feather_1_0": {
+          "triangles": 30,
+          "bounds": {
+            "x": [
+              0.02666297198011051,
+              0.11779096305681347
+            ],
+            "y": [
+              0.03830697834031899,
+              0.22632267420531757
+            ],
+            "z": [
+              0.11354233203703828,
+              0.14551056516295155
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 6.317355684514222e-05,
+          "attachmentVolumeContact": {
+            "samples": 47,
+            "insideSourceVolume": 16,
+            "maximumZInset": 0.011538524650849216,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "heraldic_feather_1_1": {
+          "triangles": 30,
+          "bounds": {
+            "x": [
+              0.0280515549050735,
+              0.1383428219188051
+            ],
+            "y": [
+              0.025473684608858106,
+              0.16310109275098755
+            ],
+            "z": [
+              0.1135806096943102,
+              0.14551056516295155
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 5.428894242290906e-05,
+          "attachmentVolumeContact": {
+            "samples": 47,
+            "insideSourceVolume": 19,
+            "maximumZInset": 0.01375425718902444,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "heraldic_feather_1_2": {
+          "triangles": 30,
+          "bounds": {
+            "x": [
+              0.03161076549213088,
+              0.15823199035887903
+            ],
+            "y": [
+              0.01268639175444711,
+              0.09968542696496467
+            ],
+            "z": [
+              0.11248943483704846,
+              0.13151056516295154
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 4.326786310467045e-05,
+          "attachmentVolumeContact": {
+            "samples": 47,
+            "insideSourceVolume": 19,
+            "maximumZInset": 0.008510565162951539,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "heraldic_feather_1_3": {
+          "triangles": 30,
+          "bounds": {
+            "x": [
+              0.03539822807211048,
+              0.1774541863646429
+            ],
+            "y": [
+              0.0011407070887436647,
+              0.03944341596134966
+            ],
+            "z": [
+              0.11248943483704846,
+              0.13151056516295154
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 4.286401421261981e-05,
+          "attachmentVolumeContact": {
+            "samples": 47,
+            "insideSourceVolume": 19,
+            "maximumZInset": 0.008510565162951539,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "border_stud_1_0": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.162,
+              0.18000000000000002
+            ],
+            "y": [
+              0.31560769515458675,
+              0.33639230484541327
+            ],
+            "z": [
+              0.11576,
+              0.13064
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.38729216829702e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.005239999999999995,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "border_stud_1_1": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.20199999999999999,
+              0.22
+            ],
+            "y": [
+              0.12860769515458675,
+              0.14939230484541327
+            ],
+            "z": [
+              0.11576,
+              0.13064
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.387292168295834e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.005239999999999995,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "border_stud_1_2": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.141,
+              0.159
+            ],
+            "y": [
+              -0.21739230484541325,
+              -0.19660769515458673
+            ],
+            "z": [
+              0.11456546000000001,
+              0.12944546
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.3872921682958237e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 15,
+            "maximumZInset": 0.006434539999999989,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "border_stud_1_3": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              0.058,
+              0.076
+            ],
+            "y": [
+              -0.39639230484541327,
+              -0.37560769515458675
+            ],
+            "z": [
+              0.09976,
+              0.11463999999999999
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.3872921682961947e-06,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 25,
+            "maximumZInset": 0.005239999999999995,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "crest_lower_spine": {
+          "triangles": 36,
+          "bounds": {
+            "x": [
+              -0.009,
+              0.009
+            ],
+            "y": [
+              -0.32,
+              -0.017
+            ],
+            "z": [
+              0.12820577136594005,
+              0.14379422863405997
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 2.1254861485081565e-05,
+          "attachmentVolumeContact": {
+            "samples": 56,
+            "insideSourceVolume": 32,
+            "maximumZInset": 0.007794238634059952,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "rear_grip_plate_-1": {
+          "triangles": 28,
+          "bounds": {
+            "x": [
+              -0.10650000000000001,
+              -0.059500000000000004
+            ],
+            "y": [
+              -0.044,
+              0.064
+            ],
+            "z": [
+              0.055,
+              0.073
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 8.776799999999999e-05,
+          "attachmentVolumeContact": {
+            "samples": 44,
+            "insideSourceVolume": 32,
+            "maximumZInset": 0.066,
+            "target": "source",
+            "passed": true
+          }
+        },
+        "rear_grip_plate_1": {
+          "triangles": 28,
+          "bounds": {
+            "x": [
+              0.059500000000000004,
+              0.10650000000000001
+            ],
+            "y": [
+              -0.044,
+              0.064
+            ],
+            "z": [
+              0.055,
+              0.073
+            ]
+          },
+          "nonManifoldIndexedEdges": 0,
+          "degenerateTriangles": 0,
+          "signedVolume": 8.7768e-05,
+          "attachmentVolumeContact": {
+            "samples": 44,
+            "insideSourceVolume": 32,
+            "maximumZInset": 0.066,
+            "target": "source",
+            "passed": true
+          }
+        }
+      },
+      "passed": true
+    }
+  ],
+  "blend": "assets_src/blender/v6_equipment.blend",
+  "pack": {
+    "id": "equipment-v6",
+    "file": "equipment/equipment_v6.glb",
+    "bytes": 389692,
+    "sha256": "7b3196317eb53dfc4c8bb18b85e6f4dd1fb75b6a75f8bfc7c4db7c13afa2d5f8",
+    "nodes": [
+      "ASSET_composite-bow",
+      "ASSET_crossbow",
+      "ASSET_greatsword",
+      "ASSET_lance",
+      "ASSET_sculta-kite-shield-v51",
+      "ASSET_spear",
+      "ASSET_sword",
+      "SM_composite_bow",
+      "SM_crossbow",
+      "SM_greatsword",
+      "SM_lance",
+      "SM_sculta_kite_shield-v51",
+      "SM_spear",
+      "SM_sword"
+    ],
+    "materials": 1,
+    "assets": {
+      "sword": {
+        "triangles": 1034,
+        "bounds": {
+          "x": [
+            -0.2460707277059555,
+            0.2460707277059555
+          ],
+          "y": [
+            -0.28999999165534973,
+            0.9599999785423279
+          ],
+          "z": [
+            -0.03500000014901161,
+            0.05405255779623985
+          ]
+        },
+        "maximumBoundsError": 0.0,
+        "colorAttribute": true,
+        "colorValues": 1357,
+        "uniqueColors": 7,
+        "authoredPaletteColors": 4,
+        "paletteMatchTolerance": 2e-05,
+        "maximumPaletteError": 9.256891968983558e-06,
+        "primitives": 1
+      },
+      "greatsword": {
+        "triangles": 1122,
+        "bounds": {
+          "x": [
+            -0.2460707277059555,
+            0.2460707277059555
+          ],
+          "y": [
+            -0.3700000047683716,
+            1.3899999856948853
+          ],
+          "z": [
+            -0.03500000014901161,
+            0.05405255779623985
+          ]
+        },
+        "maximumBoundsError": 0.0,
+        "colorAttribute": true,
+        "colorValues": 1457,
+        "uniqueColors": 7,
+        "authoredPaletteColors": 4,
+        "paletteMatchTolerance": 2e-05,
+        "maximumPaletteError": 9.256891968983558e-06,
+        "primitives": 1
+      },
+      "spear": {
+        "triangles": 908,
+        "bounds": {
+          "x": [
+            -0.09878071397542953,
+            0.11688435077667236
+          ],
+          "y": [
+            -0.6499999761581421,
+            1.75
+          ],
+          "z": [
+            -0.11224579066038132,
+            0.11224579066038132
+          ]
+        },
+        "maximumBoundsError": 0.0,
+        "colorAttribute": true,
+        "colorValues": 1065,
+        "uniqueColors": 10,
+        "authoredPaletteColors": 5,
+        "paletteMatchTolerance": 2e-05,
+        "maximumPaletteError": 9.256891968983558e-06,
+        "primitives": 1
+      },
+      "lance": {
+        "triangles": 1120,
+        "bounds": {
+          "x": [
+            -0.12999999523162842,
+            0.12999999523162842
+          ],
+          "y": [
+            -0.6499999761581421,
+            2.0999999046325684
+          ],
+          "z": [
+            -0.12363734841346741,
+            0.12363734841346741
+          ]
+        },
+        "maximumBoundsError": 0.0,
+        "colorAttribute": true,
+        "colorValues": 1249,
+        "uniqueColors": 10,
+        "authoredPaletteColors": 5,
+        "paletteMatchTolerance": 2e-05,
+        "maximumPaletteError": 9.256891968983558e-06,
+        "primitives": 1
+      },
+      "composite-bow": {
+        "triangles": 936,
+        "bounds": {
+          "x": [
+            -0.03400000184774399,
+            0.20220917463302612
+          ],
+          "y": [
+            -0.6244271993637085,
+            0.6244271993637085
+          ],
+          "z": [
+            -0.03400000184774399,
+            0.05799807980656624
+          ]
+        },
+        "maximumBoundsError": 0.0,
+        "colorAttribute": true,
+        "colorValues": 1226,
+        "uniqueColors": 8,
+        "authoredPaletteColors": 3,
+        "paletteMatchTolerance": 2e-05,
+        "maximumPaletteError": 7.850243837750224e-06,
+        "primitives": 1
+      },
+      "crossbow": {
+        "triangles": 964,
+        "bounds": {
+          "x": [
+            -0.42132243514060974,
+            0.42132243514060974
+          ],
+          "y": [
+            -0.15000000596046448,
+            0.0989999994635582
+          ],
+          "z": [
+            -0.26499998569488525,
+            0.5450000166893005
+          ]
+        },
+        "maximumBoundsError": 0.0,
+        "colorAttribute": true,
+        "colorValues": 1395,
+        "uniqueColors": 8,
+        "authoredPaletteColors": 5,
+        "paletteMatchTolerance": 2e-05,
+        "maximumPaletteError": 9.256891968983558e-06,
+        "primitives": 1
+      },
+      "kite-shield": {
+        "triangles": 1632,
+        "bounds": {
+          "x": [
+            -0.2762983441352844,
+            0.2762983441352844
+          ],
+          "y": [
+            -0.5207691192626953,
+            0.45951396226882935
+          ],
+          "z": [
+            -0.023588456213474274,
+            0.14899998903274536
+          ]
+        },
+        "maximumBoundsError": 0.0,
+        "colorAttribute": true,
+        "colorValues": 2649,
+        "uniqueColors": 10,
+        "authoredPaletteColors": 5,
+        "paletteMatchTolerance": 2e-05,
+        "maximumPaletteError": 9.256891968983558e-06,
+        "primitives": 1
+      }
+    }
+  },
+  "blenderVersion": "5.3.1",
+  "standaloneSceneObjects": 14,
+  "staleFailedReviewScenesRemoved": [],
+  "exported": true
+}

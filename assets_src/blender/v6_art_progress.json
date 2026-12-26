@@ -1,0 +1,1235 @@
+{
+  "version": 1,
+  "images": {
+    "empire": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:13:52+00:00",
+      "signature": "b0b304aa8f5fe1c2d6a19941cf66e03da770ebf10a45bd183ba4eebeec1dd1f2",
+      "file": "public/art/portraits/empire.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1149495,
+      "sha256": "a661ea2d82e32ffb7c612420ec01ec7d86a55f7718863da1cb1415a0ddaafb18",
+      "audit": {
+        "actors": [
+          {
+            "actor": "hero_ally",
+            "action": "Idle",
+            "sampledFrame": 8.2,
+            "heightMeters": 1.7998163972479233,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_hero_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 34386
+              },
+              {
+                "name": "T_hero_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 12436
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.35819363594055176,
+                0.35819366574287415
+              ],
+              "y": [
+                -0.30020031332969666,
+                0.30020031332969666
+              ],
+              "z": [
+                0.0,
+                1.799816370010376
+              ]
+            },
+            "headInFrame": [
+              0.4855577051639557,
+              0.758588433265686,
+              5.983841896057129
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.076900839805603
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:13:54+00:00"
+    },
+    "menu-keyart": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:14:15+00:00",
+      "signature": "39cd5ff060f1c097b6b9d80bb42581c5d488bba9ee7e6eddaebc342d9b7ae2d6",
+      "file": "public/art/keyart/menu-keyart.png",
+      "resolution": [
+        2048,
+        1152
+      ],
+      "bytes": 2626250,
+      "sha256": "5bc297cc280f5d54cf0119f70a67e7aa419c0352b51688d37540080b3ca329a2",
+      "audit": {
+        "actors": [
+          {
+            "actor": "ranger_ally",
+            "action": "Idle",
+            "sampledFrame": 25.0,
+            "heightMeters": 1.7994638909003697,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_ranger_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 67282
+              },
+              {
+                "name": "T_ranger_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 71114
+              }
+            ],
+            "bounds": {
+              "x": [
+                4.5846967697143555,
+                5.215303421020508
+              ],
+              "y": [
+                2.2168121337890625,
+                2.7831883430480957
+              ],
+              "z": [
+                0.01571190543472767,
+                1.671218752861023
+              ]
+            },
+            "headInFrame": [
+              0.5028608441352844,
+              0.6629974246025085,
+              9.955388069152832
+            ],
+            "projectedBounds": [
+              0.4549,
+              0.5451,
+              0.2766,
+              0.6966
+            ]
+          },
+          {
+            "actor": "troop_ally",
+            "action": "Idle",
+            "sampledFrame": 22.0,
+            "heightMeters": 1.8004425814141234,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_troop_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 73978
+              },
+              {
+                "name": "T_troop_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 63480
+              }
+            ],
+            "bounds": {
+              "x": [
+                7.2064619064331055,
+                7.833539009094238
+              ],
+              "y": [
+                2.3569533824920654,
+                2.943046808242798
+              ],
+              "z": [
+                -0.00861956924200058,
+                1.5577654838562012
+              ]
+            },
+            "headInFrame": [
+              0.8595029711723328,
+              0.6436301469802856,
+              10.118803024291992
+            ],
+            "projectedBounds": [
+              0.8013,
+              0.9135,
+              0.2782,
+              0.6715
+            ]
+          },
+          {
+            "actor": "hero_ally",
+            "action": "Idle",
+            "sampledFrame": 26.2,
+            "heightMeters": 1.7995968137365708,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_hero_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 34386
+              },
+              {
+                "name": "T_hero_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 12436
+              }
+            ],
+            "warmFaceMaterials": [
+              "MAT_hero_ally_SM_hero_ally_FaceSkin_Atlas"
+            ],
+            "rightArmPose": {
+              "method": "two-joint solve on original rig",
+              "wristTargetErrorMeters": 0.0
+            },
+            "bounds": {
+              "x": [
+                5.466000556945801,
+                6.4739990234375
+              ],
+              "y": [
+                -0.5368024110794067,
+                0.3368024230003357
+              ],
+              "z": [
+                0.019536349922418594,
+                2.4309959411621094
+              ]
+            },
+            "headInFrame": [
+              0.6983445882797241,
+              0.8378886580467224,
+              7.285216331481934
+            ],
+            "projectedBounds": [
+              0.5977,
+              0.8181,
+              0.0738,
+              0.9145
+            ]
+          }
+        ],
+        "clearances": [
+          {
+            "actors": [
+              "ranger_ally",
+              "troop_ally"
+            ],
+            "minimumGapMeters": 1.9911584854125977
+          },
+          {
+            "actors": [
+              "ranger_ally",
+              "hero_ally"
+            ],
+            "minimumGapMeters": 1.8800097107887268
+          },
+          {
+            "actors": [
+              "troop_ally",
+              "hero_ally"
+            ],
+            "minimumGapMeters": 2.0201509594917297
+          }
+        ],
+        "camera": {
+          "type": "PERSPECTIVE",
+          "lensMm": 50
+        },
+        "safeTextArea": "left 44%",
+        "allActorsGrounded": true,
+        "overworldAssets": [
+          "ivory-fortress",
+          "storybook-city",
+          "windmill-village",
+          "tree-round",
+          "tree-pine",
+          "tree-cherry"
+        ],
+        "scenery": {
+          "BG_V6_Art_IvoryFortress": {
+            "bounds": {
+              "x": [
+                7.525702953338623,
+                12.274296760559082
+              ],
+              "y": [
+                17.125703811645508,
+                21.874296188354492
+              ],
+              "z": [
+                0.34971463680267334,
+                3.5949149131774902
+              ]
+            },
+            "projectedBounds": [
+              0.6241776943206787,
+              0.9223724007606506,
+              0.631035327911377,
+              0.9610605835914612
+            ]
+          },
+          "BG_V6_Art_StorybookCity": {
+            "bounds": {
+              "x": [
+                5.588134288787842,
+                9.21186637878418
+              ],
+              "y": [
+                11.563960075378418,
+                15.411866188049316
+              ],
+              "z": [
+                0.27366483211517334,
+                2.643664836883545
+              ]
+            },
+            "projectedBounds": [
+              0.5416154861450195,
+              0.8176894783973694,
+              0.5688784122467041,
+              0.8779356479644775
+            ]
+          },
+          "BG_V6_Art_WindmillVillage": {
+            "bounds": {
+              "x": [
+                8.611546516418457,
+                11.98845386505127
+              ],
+              "y": [
+                13.311546325683594,
+                16.688453674316406
+              ],
+              "z": [
+                0.3217063248157501,
+                2.528106212615967
+              ]
+            },
+            "projectedBounds": [
+              0.712780773639679,
+              0.9779380559921265,
+              0.5947889685630798,
+              0.8584415912628174
+            ]
+          },
+          "BG_V6_Art_Tree_Round_L": {
+            "bounds": {
+              "x": [
+                4.844624996185303,
+                5.645390510559082
+              ],
+              "y": [
+                6.744599342346191,
+                7.230462074279785
+              ],
+              "z": [
+                0.18294751644134521,
+                1.5544474124908447
+              ]
+            },
+            "projectedBounds": [
+              0.4945862889289856,
+              0.5728724598884583,
+              0.4722764790058136,
+              0.7118452191352844
+            ]
+          },
+          "BG_V6_Art_Tree_Pine_R": {
+            "bounds": {
+              "x": [
+                6.7846879959106445,
+                7.618157863616943
+              ],
+              "y": [
+                7.3725481033325195,
+                8.187895774841309
+              ],
+              "z": [
+                0.07610681653022766,
+                1.7561068534851074
+              ]
+            },
+            "projectedBounds": [
+              0.6654194593429565,
+              0.7550108432769775,
+              0.4689977467060089,
+              0.7499669790267944
+            ]
+          },
+          "BG_V6_Art_Tree_Cherry_Far": {
+            "bounds": {
+              "x": [
+                9.830427169799805,
+                10.673239707946777
+              ],
+              "y": [
+                11.756797790527344,
+                12.24237060546875
+              ],
+              "z": [
+                0.14279529452323914,
+                1.6127952337265015
+              ]
+            },
+            "projectedBounds": [
+              0.8451849818229675,
+              0.9182417988777161,
+              0.5546686053276062,
+              0.7447267174720764
+            ]
+          }
+        },
+        "commanderCape": {
+          "capeBounds": {
+            "x": [
+              5.811911106109619,
+              6.797443389892578
+            ],
+            "y": [
+              -0.004631027579307556,
+              0.40313485264778137
+            ],
+            "z": [
+              0.6413196921348572,
+              2.096559524536133
+            ]
+          },
+          "silhouetteWidthMeters": 0.986
+        },
+        "commanderSword": {
+          "hand": "J_Bip_R_Hand",
+          "handWorld": [
+            5.491,
+            -0.332,
+            1.497
+          ],
+          "swordBounds": {
+            "x": [
+              5.345174789428711,
+              5.640186786651611
+            ],
+            "y": [
+              -0.41732335090637207,
+              -0.2783602774143219
+            ],
+            "z": [
+              0.7993929982185364,
+              1.5993930101394653
+            ]
+          },
+          "scale": 0.64
+        },
+        "flowers": {
+          "left": [
+            {
+              "bounds": {
+                "x": [
+                  2.7028000354766846,
+                  2.8606278896331787
+                ],
+                "y": [
+                  -0.5600000023841858,
+                  -0.5299999713897705
+                ],
+                "z": [
+                  0.02079024352133274,
+                  0.30296188592910767
+                ]
+              },
+              "projectedBounds": [
+                0.071,
+                0.106,
+                0.072,
+                0.17
+              ]
+            },
+            {
+              "bounds": {
+                "x": [
+                  2.8387999534606934,
+                  2.9966280460357666
+                ],
+                "y": [
+                  -0.5600000023841858,
+                  -0.5299999713897705
+                ],
+                "z": [
+                  0.02079024352133274,
+                  0.3981618881225586
+                ]
+              },
+              "projectedBounds": [
+                0.097,
+                0.132,
+                0.072,
+                0.202
+              ]
+            },
+            {
+              "bounds": {
+                "x": [
+                  2.9748001098632812,
+                  3.1326279640197754
+                ],
+                "y": [
+                  -0.5600000023841858,
+                  -0.5299999713897705
+                ],
+                "z": [
+                  0.02079024352133274,
+                  0.3301618695259094
+                ]
+              },
+              "projectedBounds": [
+                0.124,
+                0.158,
+                0.072,
+                0.179
+              ]
+            }
+          ],
+          "right": [
+            {
+              "bounds": {
+                "x": [
+                  6.802800178527832,
+                  6.960628032684326
+                ],
+                "y": [
+                  -0.5600000023841858,
+                  -0.5299999713897705
+                ],
+                "z": [
+                  0.014148905873298645,
+                  0.29632052779197693
+                ]
+              },
+              "projectedBounds": [
+                0.868,
+                0.902,
+                0.07,
+                0.167
+              ]
+            },
+            {
+              "bounds": {
+                "x": [
+                  6.938799858093262,
+                  7.096628189086914
+                ],
+                "y": [
+                  -0.5600000023841858,
+                  -0.5299999713897705
+                ],
+                "z": [
+                  0.014148905873298645,
+                  0.39152052998542786
+                ]
+              },
+              "projectedBounds": [
+                0.894,
+                0.929,
+                0.07,
+                0.199
+              ]
+            },
+            {
+              "bounds": {
+                "x": [
+                  7.07480001449585,
+                  7.232627868652344
+                ],
+                "y": [
+                  -0.5600000023841858,
+                  -0.5299999713897705
+                ],
+                "z": [
+                  0.014148905873298645,
+                  0.3235205411911011
+                ]
+              },
+              "projectedBounds": [
+                0.921,
+                0.955,
+                0.07,
+                0.176
+              ]
+            }
+          ]
+        },
+        "distantMountainRidge": true
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:14:22+00:00"
+    },
+    "vlandia": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:13:55+00:00",
+      "signature": "1c981f7a91d4fea1cc7684f88475446a06572716f439e793d7479783c84109c0",
+      "file": "public/art/portraits/vlandia.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1137846,
+      "sha256": "5d19fb4f695164209f898867961bbe8e68d4d998271db9cf1bdb261fd942740a",
+      "audit": {
+        "actors": [
+          {
+            "actor": "troop_ally",
+            "action": "Idle",
+            "sampledFrame": 22.0,
+            "heightMeters": 1.8004425814141234,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_troop_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 73978
+              },
+              {
+                "name": "T_troop_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 63480
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.3522818088531494,
+                0.3522818088531494
+              ],
+              "y": [
+                -0.29664164781570435,
+                0.29664161801338196
+              ],
+              "z": [
+                0.0,
+                1.8004425764083862
+              ]
+            },
+            "headInFrame": [
+              0.4897557497024536,
+              0.8007631301879883,
+              5.9546966552734375
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.0772389912605285
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:13:56+00:00"
+    },
+    "sturgia": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:13:56+00:00",
+      "signature": "e316762e0414405b8d65336e739dc3f5f91507e58ce83e2f167ec949e32f0c62",
+      "file": "public/art/portraits/sturgia.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1158424,
+      "sha256": "a8ccd34e4429a1cd4b554d5b65672febe07718a7c3f1484f551c58c9677db17a",
+      "audit": {
+        "actors": [
+          {
+            "actor": "hero_enemy",
+            "action": "Idle",
+            "sampledFrame": 34.0,
+            "heightMeters": 1.7995910916906723,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_hero_enemy_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 32002
+              },
+              {
+                "name": "T_hero_enemy_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 12436
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.36520707607269287,
+                0.36520707607269287
+              ],
+              "y": [
+                -0.31309831142425537,
+                0.31309831142425537
+              ],
+              "z": [
+                0.0,
+                1.799591064453125
+              ]
+            },
+            "headInFrame": [
+              0.4786459803581238,
+              0.7585459351539612,
+              5.972531318664551
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.0767791748046873
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:13:58+00:00"
+    },
+    "khuzait": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:13:58+00:00",
+      "signature": "b1027e9d235e9e783109f8fb3e758cc80b0b071c1175e9067535f7f91e6797b0",
+      "file": "public/art/portraits/khuzait.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1123912,
+      "sha256": "75be599f520b3fddfd36b75c431de32766d8d33f3793cfeee7c02ba50de4eb8c",
+      "audit": {
+        "actors": [
+          {
+            "actor": "ranger_enemy",
+            "action": "Idle",
+            "sampledFrame": 13.0,
+            "heightMeters": 1.799167655815836,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_ranger_enemy_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 66966
+              },
+              {
+                "name": "T_ranger_enemy_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 71114
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.3382616341114044,
+                0.3382616341114044
+              ],
+              "y": [
+                -0.29981833696365356,
+                0.29981833696365356
+              ],
+              "z": [
+                0.0,
+                1.7991676330566406
+              ]
+            },
+            "headInFrame": [
+              0.5182654857635498,
+              0.7812811136245728,
+              5.952927112579346
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.076550521850586
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:14:00+00:00"
+    },
+    "aserai": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:14:00+00:00",
+      "signature": "bf41dcafde96a5a2c4cc82ce6634bb684a743a82c24c2ec990219856b5abb6c1",
+      "file": "public/art/portraits/aserai.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1148450,
+      "sha256": "dc02312783bd73c7a09c4bb11a6962d9ea5a41d65067bbc2ced417ef6ba40d38",
+      "audit": {
+        "actors": [
+          {
+            "actor": "troop_enemy",
+            "action": "Idle",
+            "sampledFrame": 41.800000000000004,
+            "heightMeters": 1.8003354122628172,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_troop_enemy_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 73092
+              },
+              {
+                "name": "T_troop_enemy_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 63480
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.3453890383243561,
+                0.3453890383243561
+              ],
+              "y": [
+                -0.30495575070381165,
+                0.30495578050613403
+              ],
+              "z": [
+                0.0,
+                1.80033540725708
+              ]
+            },
+            "headInFrame": [
+              0.5163397192955017,
+              0.8006822466850281,
+              5.961299896240234
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.0771811199188233
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:14:02+00:00"
+    },
+    "battania": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:14:02+00:00",
+      "signature": "16be6417923e2cb61a08657f5883153a5d1c24ee7ba6643ad8869dd36acedc5b",
+      "file": "public/art/portraits/battania.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1117309,
+      "sha256": "c7efe0bd4bcb0e0f4786da57e91aa2d59070682cea0f576ded6c9f231198c4ad",
+      "audit": {
+        "actors": [
+          {
+            "actor": "ranger_ally",
+            "action": "Idle",
+            "sampledFrame": 25.0,
+            "heightMeters": 1.7994638909003697,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_ranger_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 67282
+              },
+              {
+                "name": "T_ranger_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 71114
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.3322623372077942,
+                0.3322623372077942
+              ],
+              "y": [
+                -0.2906241714954376,
+                0.2906241714954376
+              ],
+              "z": [
+                0.0,
+                1.7994638681411743
+              ]
+            },
+            "headInFrame": [
+              0.512010931968689,
+              0.7810819745063782,
+              5.947511672973633
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.076710488796234
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:14:03+00:00"
+    },
+    "commander": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:14:04+00:00",
+      "signature": "9e11a2cf6bd8587904bc9e0f830c452ea68807e74842063b005bf2082535b12f",
+      "file": "public/art/portraits/commander.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1157834,
+      "sha256": "71d31403c00744cfcbaa623cfb5c6b9da1b3fb58d88b5d4e64b2bb0cee31c122",
+      "audit": {
+        "actors": [
+          {
+            "actor": "hero_ally",
+            "action": "Idle",
+            "sampledFrame": 46.0,
+            "heightMeters": 1.802873281059874,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_hero_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 34386
+              },
+              {
+                "name": "T_hero_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 12436
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.3683781325817108,
+                0.3683781325817108
+              ],
+              "y": [
+                -0.2889787256717682,
+                0.2889787256717682
+              ],
+              "z": [
+                0.0,
+                1.8028732538223267
+              ]
+            },
+            "headInFrame": [
+              0.5231151580810547,
+              0.7556947469711304,
+              5.987363338470459
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.0785515570640563
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:14:05+00:00"
+    },
+    "ranger": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:14:06+00:00",
+      "signature": "81e857dc37a58385c8f60f898c7cb0b6d45cdcc9812082894a253b991ed836ab",
+      "file": "public/art/portraits/ranger.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1124579,
+      "sha256": "e1a2533ca10ca4a1d48b7038170a2a73e9eb29a88e78e0573b37b32b22578c34",
+      "audit": {
+        "actors": [
+          {
+            "actor": "ranger_ally",
+            "action": "Idle",
+            "sampledFrame": 43.0,
+            "heightMeters": 1.8004386652610265,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_ranger_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 67282
+              },
+              {
+                "name": "T_ranger_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 71114
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.33306071162223816,
+                0.33306071162223816
+              ],
+              "y": [
+                -0.30832305550575256,
+                0.3083230257034302
+              ],
+              "z": [
+                0.0,
+                1.800438642501831
+              ]
+            },
+            "headInFrame": [
+              0.4940093755722046,
+              0.7803431749343872,
+              5.957275390625
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.0772368669509889
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:14:08+00:00"
+    },
+    "noble": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:14:08+00:00",
+      "signature": "87229c5dfd8fc743b9c03f492c57a4eaf05d304913494f4c21c2193dc15373be",
+      "file": "public/art/portraits/noble.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1144094,
+      "sha256": "fc685b04f092943a06eca6cc50034acc0cfaf06f5f1aaf7fc56f6bcc21b60b4b",
+      "audit": {
+        "actors": [
+          {
+            "actor": "troop_ally",
+            "action": "Idle",
+            "sampledFrame": 52.0,
+            "heightMeters": 1.8003169348229369,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_troop_ally_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 73978
+              },
+              {
+                "name": "T_troop_ally_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 63480
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.3490161895751953,
+                0.3490161895751953
+              ],
+              "y": [
+                -0.28047725558280945,
+                0.28047725558280945
+              ],
+              "z": [
+                0.0,
+                1.8003169298171997
+              ]
+            },
+            "headInFrame": [
+              0.5132601261138916,
+              0.8007104992866516,
+              5.958494663238525
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.077171142101288
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:14:11+00:00"
+    },
+    "enemy": {
+      "status": "complete",
+      "startedAt": "2026-12-26T19:14:11+00:00",
+      "signature": "8ddaf24c488602573559913fdf131f2926efd1310df8bdd2d9b0098fd9eec8a3",
+      "file": "public/art/portraits/enemy.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bytes": 1155095,
+      "sha256": "245204798e31822d8aa59c22a0fa6cb21373e2317cf4b412914c4d7ca6c43a33",
+      "audit": {
+        "actors": [
+          {
+            "actor": "hero_enemy",
+            "action": "Idle",
+            "sampledFrame": 49.0,
+            "heightMeters": 1.8026199613195786,
+            "meshCount": 2,
+            "uvPreserved": true,
+            "textures": [
+              {
+                "name": "T_hero_enemy_BodyHair",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 32002
+              },
+              {
+                "name": "T_hero_enemy_Face",
+                "resolution": [
+                  1024,
+                  1024
+                ],
+                "channels": 4,
+                "decodedValues": 4194304,
+                "packedBytes": 12436
+              }
+            ],
+            "bounds": {
+              "x": [
+                -0.3782256543636322,
+                0.3782256245613098
+              ],
+              "y": [
+                -0.31503063440322876,
+                0.31503063440322876
+              ],
+              "z": [
+                0.0,
+                1.8026199340820312
+              ]
+            },
+            "headInFrame": [
+              0.5347223281860352,
+              0.7559162974357605,
+              5.970335483551025
+            ],
+            "backdropClearanceMeters": 1
+          }
+        ],
+        "cameraScale": 1.0784147644042967
+      },
+      "blender": "5.3.1",
+      "completedAt": "2026-12-26T19:14:14+00:00"
+    }
+  }
+}

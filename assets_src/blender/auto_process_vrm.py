@@ -46,6 +46,14 @@ for avatar in AVATAR_AUDIT["models"]:
         "meta": metadata,
     })
 SOURCE_BY_FILE = {Path(entry["file"]).name: entry for entry in SOURCES}
+for sample in ("A", "C"):
+    extra = json.loads((RAW / "avatars" / f"AvatarSample_{sample}.meta.json").read_text(encoding="utf-8"))
+    SOURCE_BY_FILE[f"AvatarSample_{sample}.vrm"] = {
+        **extra, "id": f"AvatarSample_{sample}", "authors": ["VRoid Project / pixiv Inc."],
+        "license": "VRoid sample model terms (AvatarSample A/B/C)",
+        "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+        "copyright": "pixiv Inc.", "attributionRequired": False,
+    }
 TARGET_HEIGHT = 1.8
 MAX_HIGH_TRIS = 10_000
 LOD_TARGET_TRIS = 2_300
@@ -54,13 +62,17 @@ SCENE_NAME = "COL_V51_ExportStudio"
 
 VARIANTS = (
     {"id": "hero_ally", "source": "VRM1_Constraint_Twist_Sample.vrm",
-     "hair": "#FFD166", "cloth": "#B7465E", "metal": "#E9D7A2", "cape": True},
-    {"id": "troop_ally", "source": "AvatarSample_B.vrm",
-     "hair": "#8F5A3C", "cloth": "#C76F78", "metal": "#E8D8C0", "cape": False},
+     "hair": "#FFD166", "cloth": "#2658B8", "metal": "#F0DFC0", "cape": True, "role": "lord"},
+    {"id": "troop_ally", "source": "AvatarSample_C.vrm",
+     "hair": "#8F5A3C", "cloth": "#3567BF", "metal": "#E8D8C0", "cape": False, "role": "knight"},
+    {"id": "ranger_ally", "source": "AvatarSample_A.vrm",
+     "hair": "#BD705A", "cloth": "#419174", "metal": "#E8D8C0", "cape": False, "role": "ranger"},
     {"id": "hero_enemy", "source": "VRM1_Constraint_Twist_Sample.vrm",
-     "hair": "#4EA8DE", "cloth": "#4778B6", "metal": "#D4E3F3", "cape": True},
-    {"id": "troop_enemy", "source": "AvatarSample_B.vrm",
-     "hair": "#665A98", "cloth": "#667EB2", "metal": "#CAD7EC", "cape": False},
+     "hair": "#4EA8DE", "cloth": "#B73552", "metal": "#D4E3F3", "cape": True, "role": "lord"},
+    {"id": "troop_enemy", "source": "AvatarSample_C.vrm",
+     "hair": "#665A98", "cloth": "#A92F4B", "metal": "#A9B5D7", "cape": False, "role": "knight"},
+    {"id": "ranger_enemy", "source": "AvatarSample_A.vrm",
+     "hair": "#9C86D6", "cloth": "#713B75", "metal": "#CAD7EC", "cape": False, "role": "ranger"},
 )
 
 
@@ -393,6 +405,17 @@ def normalized_point(point, scale: float, floor_z: float) -> tuple[float, float,
 def apply_actor_scale(rig: bpy.types.Object, meshes: list[bpy.types.Object],
                       scale: float, floor_z: float) -> None:
     """Bake the normalization into rest bones and vertices; leave every object at unit scale."""
+    # VRM 0.x looks toward +Y after native import, while VRM 1.0 looks toward
+    # -Y. Normalize the rest skeleton and all mesh data together, before any
+    # weights, armor or animations are authored, so all glTFs face engine +Z.
+    left_arm = next((bone for bone in rig.data.bones
+                     if bone.name in ("J_Bip_L_UpperArm", "mixamorigLeftArm", "LeftUpperArm")), None)
+    reverse_facing = left_arm is not None and left_arm.head_local.x < 0
+
+    def normalize(point):
+        x, y, z = normalized_point(point, scale, floor_z)
+        return (-x, -y, z) if reverse_facing else (x, y, z)
+
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
     bpy.ops.object.select_all(action="DESELECT")
@@ -400,12 +423,12 @@ def apply_actor_scale(rig: bpy.types.Object, meshes: list[bpy.types.Object],
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
     for bone in rig.data.edit_bones:
-        bone.head = normalized_point(bone.head, scale, floor_z)
-        bone.tail = normalized_point(bone.tail, scale, floor_z)
+        bone.head = normalize(bone.head)
+        bone.tail = normalize(bone.tail)
     bpy.ops.object.mode_set(mode="OBJECT")
     for obj in meshes:
         for vertex in obj.data.vertices:
-            vertex.co = normalized_point(vertex.co, scale, floor_z)
+            vertex.co = normalize(vertex.co)
         obj.data.update()
     rig.location = (0.0, 0.0, 0.0)
     rig.rotation_euler = (0.0, 0.0, 0.0)
@@ -639,6 +662,10 @@ def make_hero_accessories(rig: bpy.types.Object, materials: list[bpy.types.Mater
     if head_name:
         ensure_armature_weight(crown, rig, head_name)
     created.append(crown)
+    # Armor is modelled over the authored body, with joints following the source
+    # humanoid skeleton. Face topology and original hand-painted eye UVs remain.
+    from v6_character_armor import make_armor
+    created.extend(make_armor(rig, variant, metal_source, cloth_source))
     return created
 
 
@@ -725,6 +752,27 @@ def create_armature_animations(rig: bpy.types.Object) -> dict[str, tuple[int, in
             set_rot(head, (-0.075, 0.0, 0.0))
             for index, bone in enumerate(secondary[:12]):
                 set_rot(bone, (0.08 * math.sin(phase * math.pi * 2.0 - index * .3), 0.0, 0.0))
+        elif state in ("RideIdle", "RideRun"):
+            # World-space bone deltas are converted through each VRM rest basis.
+            # The thighs spread around the saddle; knees fold under the hip.
+            stride = .035 * swing if state == "RideRun" else .01 * swing
+            # The imported VRM rest basis mirrors the lateral roll axis.  Use
+            # opposite roll signs here so the left thigh opens toward +X and
+            # the right thigh toward -X in engine/world space; the previous
+            # signs crossed both knees over the saddle and caused the rider to
+            # intersect the horse body.
+            set_rot(upper_leg_l, (-.95 + stride, -.08, 1.0))
+            set_rot(upper_leg_r, (-.95 - stride, .08, -1.0))
+            set_rot(lower_leg_l, (.78, 0, -.18))
+            set_rot(lower_leg_r, (.78, 0, .18))
+            set_rot(upper_arm_l, (-.45, 1.02, -.1))
+            set_rot(upper_arm_r, (-.40, -1.02, .1))
+            set_rot(forearm_l, (-.75, .05, -.1))
+            set_rot(forearm_r, (-.78, -.05, .1))
+            set_rot(spine, (.10 + stride, 0, .008 * swing))
+            set_rot(head, (-.07, 0, .01 * swing))
+            for index, bone in enumerate(secondary[:12]):
+                set_rot(bone, (.07 * math.sin(phase * math.tau - index * .4), 0, 0))
         elif state == "Attack":
             if phase < .25:
                 set_rot(upper_arm_r, (-0.8, -0.62, -0.35))
@@ -777,6 +825,8 @@ def create_armature_animations(rig: bpy.types.Object) -> dict[str, tuple[int, in
         "Attack": (25, (1, 5, 10, 14, 17, 20, 25)),
         "Block": (31, (1, 8, 16, 23, 31)),
         "Death": (30, (1, 12, 22, 30)),
+        "RideIdle": (61, tuple(range(1, 62, 5))),
+        "RideRun": (25, tuple(range(1, 26, 3))),
     }
     ranges = {}
     for state, (end, frames) in specs.items():
@@ -908,7 +958,8 @@ def actor_mesh_and_atlas(high: list[bpy.types.Object], variant: dict, target: in
 
 def write_glb(path: Path, selected: list[bpy.types.Object], animation_mode: str,
               high_resolution_images: bool = True) -> None:
-    bpy.ops.object.select_all(action="DESELECT")
+    for obj in bpy.data.objects:
+        obj.select_set(False)
     for obj in selected:
         obj.hide_set(False)
         obj.hide_render = False
@@ -974,8 +1025,12 @@ def execute_variant(variant: dict, audit: dict) -> None:
     source_file = Path(source_meta["file"])
     source_path = ROOT / source_file if source_file.parts[:1] == ("assets_src",) else RAW / source_file
     document = read_vrm_document(source_path)
-    humanoid = {role: document["nodes"][description["node"]]["name"] for role, description in
-                document["extensions"]["VRMC_vrm"]["humanoid"]["humanBones"].items()}
+    extensions = document["extensions"]
+    human_bones = (extensions["VRMC_vrm"]["humanoid"]["humanBones"]
+                   if "VRMC_vrm" in extensions else
+                   {bone["bone"]: bone for bone in extensions["VRM"]["humanoid"]["humanBones"]})
+    humanoid = {role: document["nodes"][description["node"]]["name"]
+                for role, description in human_bones.items()}
     collection_name = f"COL_Actor_{variant['id']}"
     collection = bpy.data.collections.get(collection_name)
     if collection:
@@ -986,7 +1041,9 @@ def execute_variant(variant: dict, audit: dict) -> None:
         bpy.context.scene.collection.children.link(collection)
     before = set(bpy.data.objects)
     # Native importer supports the two VRMC_vrm 1.0 containers used by this project.
-    bpy.ops.import_scene.gltf(filepath=str(source_path))
+    with bpy.context.temp_override(window=bpy.context.window, scene=bpy.context.scene,
+                                  view_layer=bpy.context.view_layer):
+        bpy.ops.import_scene.gltf(filepath=str(source_path))
     imported = clean_new_objects(before)
     mesh_objects = [obj for obj in imported if obj.type == "MESH"]
     armatures = [obj for obj in imported if obj.type == "ARMATURE"]
@@ -1038,7 +1095,9 @@ def execute_variant(variant: dict, audit: dict) -> None:
 
     # Obtain face/hair/body classifications from the original authors' descriptive node names.
     def pick(*tokens: str):
-        return next((obj for obj in mesh_objects if any(token in obj.name.lower() for token in tokens)), None)
+        lowered = [(obj, re.sub(r"[^a-z0-9]+", "", obj.name.lower())) for obj in mesh_objects]
+        return next((obj for token in tokens for obj, name in lowered
+                     if re.sub(r"[^a-z0-9]+", "", token.lower()) in name), None)
 
     if variant["source"] == "VRM1_Constraint_Twist_Sample.vrm":
         body = pick("_body")
@@ -1069,12 +1128,26 @@ def execute_variant(variant: dict, audit: dict) -> None:
     for obj, budget in body_targets.items():
         if obj:
             set_object_tri_budget(obj, budget)
-    tailor_source_wardrobe(body, rig, variant)
+    plate_material, cloth_material = tailor_source_wardrobe(body, rig, variant)
+    # Layer articulated heraldic armor over the authored clothing silhouette.
+    # The source face, hair, UV islands, and skin weights remain intact; the
+    # armor is weighted to the existing VRM humanoid and packed into the body
+    # atlas below with the cape/quiver.
+    from v6_character_armor import make_armor
+    armor_parts = make_armor(rig, variant, plate_material, cloth_material)
     source_mats = [material for obj in mesh_objects for material in obj.data.materials]
     accessories = make_hero_accessories(rig, source_mats, variant, mesh_objects, scale, min_z)
+    if not variant["cape"]:
+        # The thin full-ring circlet reads like a floating halo at game distance.
+        # Keep soldier and ranger silhouettes clear; only leaders receive the
+        # feathered, fitted diadem alongside their long heraldic cape.
+        for accessory in list(accessories):
+            if accessory.name.endswith("_WingedDiadem"):
+                bpy.data.objects.remove(accessory, do_unlink=True)
+                accessories.remove(accessory)
 
     body_group = [obj for obj in [body, hair, *[item for item in body_targets if item not in (body, hair)],
-                                  *accessories] if obj and obj.name in bpy.data.objects]
+                                  *armor_parts, *accessories] if obj and obj.name in bpy.data.objects]
     face.name = f"SM_{variant['id']}_FaceSkin"
     body.name = f"SM_{variant['id']}_BodyHair"
     # Joining preserves source material IDs and UVs, ready for one packed atlas.
@@ -1085,6 +1158,8 @@ def execute_variant(variant: dict, audit: dict) -> None:
     if len(body_group) > 1:
         bpy.ops.object.join()
     body.name = f"SM_{variant['id']}_BodyHair"
+    face_triangles = sum(len(p.vertices) - 2 for p in face.data.polygons)
+    set_object_tri_budget(body, MAX_HIGH_TRIS - face_triangles - 4)
     # Clean, one-material atlas for body and hair after the join.
     body_atlas = bpy.data.images.new(f"T_{variant['id']}_BodyHair", width=1024, height=1024, alpha=True)
     body_cells = map_uv_into_atlas(body, body_atlas, variant)
@@ -1129,7 +1204,7 @@ def execute_variant(variant: dict, audit: dict) -> None:
                           "in-place Idle/Run/Attack/Block/Death skeletal animations",
                           "heraldic tabard on source garment topology, riding greaves",
                           "skinned long cape and winged diadem" if variant["cape"] else
-                          "skinned ranger mantle and circlet"],
+                          "skinned short ranger mantle; no floating head ring"],
     }
     for selected_obj in (rig, face, body):
         selected_obj["sourceModel"] = source_meta["id"]
@@ -1173,6 +1248,10 @@ def execute_variant(variant: dict, audit: dict) -> None:
             baked_parts, variant, LOD_TARGET_TRIS,
             f"Actor_LOD_{state}", LOD_ATLAS_SIZE,
         )
+        if lod_meshes:
+            # Both poses retain identical atlas UVs. Share the material/image
+            # so the GLB contains one crowd atlas rather than one per pose.
+            low.data.materials[0] = lod_meshes[0].data.materials[0]
         for temp_mesh in baked_parts:
             if temp_mesh.name in bpy.data.objects:
                 bpy.data.objects.remove(temp_mesh, do_unlink=True)
@@ -1270,9 +1349,12 @@ def main() -> None:
         ):
             bpy.data.objects.remove(obj, do_unlink=True)
     for datablocks, names in (
-        (bpy.data.materials, ("MAT_hero_ally_", "MAT_hero_enemy_", "MAT_troop_ally_", "MAT_troop_enemy_")),
-        (bpy.data.images, ("T_hero_ally_", "T_hero_enemy_", "T_troop_ally_", "T_troop_enemy_")),
-        (bpy.data.meshes, ("SM_hero_ally_", "SM_hero_enemy_", "SM_troop_ally_", "SM_troop_enemy_")),
+        (bpy.data.materials, ("MAT_hero_ally_", "MAT_hero_enemy_", "MAT_troop_ally_", "MAT_troop_enemy_",
+                             "MAT_ranger_ally_", "MAT_ranger_enemy_")),
+        (bpy.data.images, ("T_hero_ally_", "T_hero_enemy_", "T_troop_ally_", "T_troop_enemy_",
+                          "T_ranger_ally_", "T_ranger_enemy_")),
+        (bpy.data.meshes, ("SM_hero_ally_", "SM_hero_enemy_", "SM_troop_ally_", "SM_troop_enemy_",
+                          "SM_ranger_ally_", "SM_ranger_enemy_")),
     ):
         for datablock in list(datablocks):
             if datablock.name.startswith(names):

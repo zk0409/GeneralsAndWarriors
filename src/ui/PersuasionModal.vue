@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import CharacterPortrait from './CharacterPortrait.vue'
 
 type PersuasionStage = 'persuade' | 'barter' | 'success' | 'failed'
 type PersuasionOption = { id: string; label: string; traitLabel: string; chancePct: number; critPct: number; description?: string }
@@ -58,10 +59,10 @@ function confirmBarter(): void {
 
 <template>
   <div v-if="modelValue" class="persuasion-veil" @click.self="closeModal">
-    <section class="persuasion-scroll" role="dialog" aria-modal="true" aria-labelledby="persuasion-title">
+    <section class="persuasion-scroll gilt-panel" role="dialog" aria-modal="true" aria-labelledby="persuasion-title">
       <!-- 顶栏同时呈现领主来历、谈判加成与四轮圆点进度。 -->
       <header class="persuasion-header">
-        <span class="persuasion-portrait" aria-hidden="true">✦</span>
+        <CharacterPortrait :portrait-id="lordName" :alt="`${lordName}立绘`" class="persuasion-portrait" compact />
         <div class="persuasion-identity">
           <span class="persuasion-kicker">王廷密谈 · 领主归附</span>
           <h2 id="persuasion-title">{{ lordName }}</h2>
@@ -134,8 +135,8 @@ function confirmBarter(): void {
         <span class="persuasion-footer-note" v-if="stage === 'persuade'">择一论点，展开本轮交锋</span>
         <span class="persuasion-footer-note" v-else-if="stage === 'barter'">{{ canAfford ? '礼金备妥，可缔结盟约' : `尚缺 ${barterGoldRequired - playerGold} 第纳尔` }}</span>
         <span class="persuasion-footer-note" v-else>{{ resultWon ? '盟约已载入家族史册' : '保全王国颜面，择日再议' }}</span>
-        <button v-if="stage === 'barter'" class="persuasion-primary" :disabled="!canAfford" @click="confirmBarter">支付彩礼 · 欢迎倒戈</button>
-        <button v-else-if="stage === 'success' || stage === 'failed'" class="persuasion-primary" @click="closeModal">关闭并返回</button>
+        <button v-if="stage === 'barter'" class="persuasion-primary primary" :disabled="!canAfford" @click="confirmBarter">支付彩礼 · 欢迎倒戈</button>
+        <button v-else-if="stage === 'success' || stage === 'failed'" class="persuasion-primary primary" @click="closeModal">关闭并返回</button>
         <button v-else class="persuasion-secondary" @click="closeModal">暂离密谈</button>
       </footer>
     </section>
@@ -171,7 +172,7 @@ function confirmBarter(): void {
 .persuasion-progress { display: flex; flex: 0 0 auto; gap: 5px; }
 .persuasion-pip { display: grid; width: 31px; height: 31px; place-items: center; border: 1px solid #cbdbe0; border-radius: 50%; background: #f6fafb; color: #74849a; font-size: 9px; }
 .persuasion-pip--lit { border-color: #e0b25a; background: radial-gradient(circle at 40% 30%, #fff5c4, #f5c162); color: #8d5e17; box-shadow: 0 0 10px #eac36759, inset 0 1px #fff; }
-.persuasion-close { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #b8d5df; background: linear-gradient(#fff, #e8f5fa); color: #3f718c; font-size: 25px; }
+.persuasion-close { width: 44px; height: 44px; flex: 0 0 44px; font-size: 25px; }
 .persuasion-body { box-sizing: border-box; min-width: 0; padding: 10px 15px; overscroll-behavior: contain; scrollbar-color: #96703e #ad8a512c; scrollbar-width: thin; }
 .persuasion-roundline { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .persuasion-roundline > div { display: flex; align-items: baseline; gap: 9px; }
@@ -218,9 +219,7 @@ function confirmBarter(): void {
 .persuasion-result--lost .persuasion-result-seal { border-color: #895447; color: #88463b; }
 .persuasion-footer { display: flex; min-height: 57px; flex: 0 0 57px; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px; border-top: 1px solid #e3c27a; background: #f3f7f4d9; }
 .persuasion-footer-note { overflow: hidden; color: #76634a; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.persuasion-primary, .persuasion-secondary { min-width: 124px; min-height: 44px; padding: 0 14px; border: 1px solid #df9e3c; border-radius: 999px; background: linear-gradient(#ffcf70, #e88b28); color: #684417; font-size: 12px; font-weight: 800; }
-.persuasion-secondary { border-color: #a6c9db; background: linear-gradient(#fff, #d8f1fc); color: #386d8c; }
-.persuasion-primary:disabled { border-color: #d3dee4; background: #eaf0f3; color: #80909d; opacity: .76; cursor: not-allowed; }
+.persuasion-primary, .persuasion-secondary { min-width: 124px; min-height: 44px; padding: 0 14px; font-size: 12px; font-weight: 800; }
 @media (max-width: 590px) {
   .persuasion-header { flex-basis: 91px; gap: 7px; padding-inline: 8px; }
   .persuasion-portrait { width: 39px; height: 39px; flex-basis: 39px; }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import GameIcon from './GameIcon.vue'
 
 type VictoryStats = { days: number; clanTier: number; battlesWon: number; enemiesDefeated: number; fiefsConquered: number; vassalClans: number; renown: number; totalGold: number }
 type VictoryBanner = { bgColor: string; sigilColor: string; iconId: string }
@@ -52,10 +53,10 @@ function returnMenu(): void {
 
 <template>
   <div v-if="modelValue" class="victory-veil">
-    <section class="victory-scroll" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <section class="victory-scroll gilt-panel" role="dialog" aria-modal="true" aria-labelledby="victory-title">
       <!-- 王旗纹章直接使用安全的内联 SVG 路径与传入配色。 -->
       <header class="victory-header">
-        <div class="victory-wreath" aria-hidden="true"><span>♛</span></div>
+        <div class="victory-wreath" aria-hidden="true"><GameIcon name="crown" :size="35" /></div>
         <div class="victory-banner" :style="{ backgroundColor: banner.bgColor }">
           <svg viewBox="0 0 32 36" role="img" :aria-label="`${kingdomName} 王旗纹章`">
             <path d="M2 2h28v25L16 34 2 27Z" fill="none" stroke="#e4c680" stroke-width="1.5" />
@@ -68,12 +69,12 @@ function returnMenu(): void {
 
       <!-- 八项战绩铭牌组成固定两行，数据较长时正文自行滚动。 -->
       <div class="victory-body min-h-0 flex-1 overflow-y-auto">
-        <div class="victory-proclamation"><span>✦</span><p>烽火已熄，王旗遍及四方；自此山河一统，诸侯皆奉冠冕。</p><span>✦</span></div>
+        <div class="victory-proclamation"><GameIcon name="crystal" :size="13" /><p>烽火已熄，王旗遍及四方；自此山河一统，诸侯皆奉冠冕。</p><GameIcon name="crystal" :size="13" /></div>
         <div class="victory-records">
           <article v-for="record in records" :key="record.title" class="victory-record">
             <span class="victory-record-mark" aria-hidden="true">{{ record.mark }}</span>
             <span class="victory-record-copy"><span>{{ record.title }}</span><strong>{{ record.value }}<small>{{ record.unit }}</small></strong></span>
-            <span class="victory-corner" aria-hidden="true">✦</span>
+            <GameIcon class="victory-corner" name="crystal" :size="10" />
           </article>
         </div>
       </div>
@@ -81,7 +82,7 @@ function returnMenu(): void {
       <!-- 沙盒续游与返回主菜单始终留在卷轴底部。 -->
       <footer class="victory-footer">
         <span class="victory-footnote">天下初定 · 功业永存</span>
-        <button class="victory-sandbox" @click="continueSandbox">继续无限沙盒游玩</button>
+        <button class="victory-sandbox primary" @click="continueSandbox">继续无限沙盒游玩</button>
         <button class="victory-menu" @click="returnMenu">载入史册 · 返回主菜单</button>
       </footer>
     </section>
@@ -101,8 +102,6 @@ function returnMenu(): void {
   background: radial-gradient(ellipse at 40% 30%, #fffefaf5, #fcf8f0eb 60%, #edf6faf0); backdrop-filter: blur(10px);
   box-shadow: inset 0 0 0 3px #ffffff9c, 0 18px 48px #29364840;
 }
-.victory-scroll::before, .victory-scroll::after { position: absolute; z-index: 1; left: 0; width: 100%; height: 3px; background: linear-gradient(90deg, #fff7d9, #e7c877 22%, #fff6d5 49%, #eacb7f 77%, #fff8e0); content: ""; pointer-events: none; }
-.victory-scroll::before { top: 0; }.victory-scroll::after { bottom: 0; }
 .victory-header {
   display: flex; min-width: 0; flex: 0 0 94px; align-items: center; gap: 13px; padding: 8px 17px;
   border-bottom: 1px solid #e3c27a; background: linear-gradient(105deg, #f1f9ff, #fff8e8); color: #344b65;
@@ -135,8 +134,7 @@ function returnMenu(): void {
 .victory-corner { position: absolute; right: 7px; bottom: 4px; color: #ac8b53; font-size: 8px; }
 .victory-footer { display: flex; min-height: 60px; flex: 0 0 60px; align-items: center; justify-content: flex-end; gap: 10px; padding: 6px 17px; border-top: 1px solid #e3c27a; background: #f3f7f4d9; }
 .victory-footnote { flex: 1; overflow: hidden; color: #806b4d; font-size: 10px; letter-spacing: .08em; text-overflow: ellipsis; white-space: nowrap; }
-.victory-sandbox, .victory-menu { min-width: 188px; min-height: 46px; padding: 0 15px; border: 1px solid #df9e3c; border-radius: 999px; background: linear-gradient(#ffcf70, #e88b28); color: #684417; font-size: 12px; font-weight: 800; letter-spacing: .03em; }
-.victory-menu { border-color: #a6c9db; background: linear-gradient(#fff, #d8f1fc); color: #386d8c; }
+.victory-sandbox, .victory-menu { min-width: 188px; min-height: 46px; padding: 0 15px; font-size: 12px; font-weight: 800; letter-spacing: .03em; }
 @media (max-width: 620px) {
   .victory-header { flex-basis: 80px; gap: 7px; padding-inline: 8px; }
   .victory-wreath { width: 39px; height: 39px; flex-basis: 39px; }.victory-wreath span { font-size: 24px; }

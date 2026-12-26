@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import culturesJson from '../config/cultures.json'
 import items from '../config/items.json'
 import towns from '../config/towns.json'
 import troops from '../config/troops.json'
 import quests from '../config/quests.json'
-import { assetRegistry, createFallbackPortraitUrl } from '../engine/AssetRegistry'
 import type { CharacterCreationPayload, ClanBanner, CultureId } from '../types/game'
 import type { CultureConfig, LifeBackgroundOption } from '../types/overworld'
+import CharacterPortrait from './CharacterPortrait.vue'
 
 defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{ confirm: [payload: CharacterCreationPayload]; cancel: [] }>()
@@ -17,7 +17,6 @@ const steps = ['文化', '经历', '姓名', '战旗']
 const step = ref(0)
 const stageIndex = ref(0)
 const culture = ref(cultures[0]!)
-const culturePortraitUrl = ref(createFallbackPortraitUrl(culture.value.id))
 const backgrounds = ref<LifeBackgroundOption[]>(stages.map(stage => stage.options[0]!))
 const heroName = ref('')
 const clanName = ref('')
@@ -55,13 +54,6 @@ function chooseCulture(next: CultureConfig): void {
   culture.value = next
   banner.value = { bgColor: next.primaryColor, sigilColor: next.secondaryColor, iconId: next.bannerIconId }
 }
-let portraitRequest = 0
-watch(() => culture.value.id, async (cultureId) => {
-  const request = ++portraitRequest
-  culturePortraitUrl.value = createFallbackPortraitUrl(cultureId)
-  const portraitUrl = await assetRegistry.getPortraitUrl(cultureId)
-  if (request === portraitRequest) culturePortraitUrl.value = portraitUrl
-}, { immediate: true })
 // 按实际穿戴顺序覆盖同槽装备，并计入达到初次募兵目标后自动发放的赏金。
 const preview = computed(() => {
   const base = culture.value
@@ -121,7 +113,7 @@ function nextStep(): void {
               </button>
             </div>
             <article class="ledger culture-preview leading-relaxed">
-              <img class="origin-portrait" :src="culturePortraitUrl" :alt="`${culture.name}将领立绘`" />
+              <CharacterPortrait class="origin-portrait" :portrait-id="culture.id" :alt="`${culture.name}将领立绘`" />
               <div class="min-w-0 space-y-2">
                 <h3 class="text-lg font-bold" :style="{ color: culture.primaryColor }">{{ culture.name }} · {{ home }}</h3>
                 <p>{{ culture.description }}</p>

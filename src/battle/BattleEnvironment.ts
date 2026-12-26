@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getModularNode } from '../engine/ModularAssetRegistry'
-import { getToonMaterial } from '../engine/ToonMaterialFactory'
+import { getPaintedWoodTexture, getProceduralGroundTexture, getProceduralStoneWallTexture, getToonMaterial } from '../engine/ToonMaterialFactory'
 
 type SurfaceKind = 'grass' | 'stone' | 'wood'
 type WindMaterial = THREE.MeshToonMaterial
@@ -27,122 +27,11 @@ function seededRandom(initial: number): () => number {
   }
 }
 
-// Every surface is a repeatable 512² painting. Warm seams, grain and iron nails
-// live in the texture rather than becoming extra draw calls or geometry.
+// Battle surfaces share the authored 1024px disk textures.
 export function createBattleSurfaceTexture(kind: SurfaceKind): THREE.Texture {
-  const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas')
-  if (!canvas) {
-    const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
-    fallback.needsUpdate = true
-    return fallback
-  }
-  canvas.width = canvas.height = 512
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
-    fallback.needsUpdate = true
-    return fallback
-  }
-  const random = seededRandom(kind === 'grass' ? 4103 : kind === 'stone' ? 4199 : 4211)
-  ctx.fillStyle = kind === 'grass' ? '#A5CA7A' : kind === 'stone' ? '#A8A082' : '#B9905D'
-  ctx.fillRect(0, 0, 512, 512)
-  if (kind === 'grass') {
-    const washes = ['126,173,95', '204,214,137', '96,153,92', '169,192,110', '226,220,158']
-    for (let i = 0; i < 1150; i++) {
-      const x = random() * 512, y = random() * 512
-      const radius = 9 + random() * 54
-      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
-      gradient.addColorStop(0, `rgba(${washes[i % washes.length]},0.14)`)
-      gradient.addColorStop(1, `rgba(${washes[i % washes.length]},0)`)
-      ctx.fillStyle = gradient
-      // Paint wrapped copies so the watercolor has no dark tile border.
-      for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) {
-        ctx.save()
-        ctx.translate(dx, dy)
-        ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
-        ctx.restore()
-      }
-    }
-    for (let i = 0; i < 4400; i++) {
-      const x = random() * 512, y = random() * 512
-      ctx.strokeStyle = i % 3 ? 'rgba(255,250,193,0.13)' : 'rgba(74,126,74,0.12)'
-      ctx.lineWidth = 0.45 + random() * 0.75
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.lineTo(x + random() * 2.6 - 1.3, y - 1.2 - random() * 3.6)
-      ctx.stroke()
-    }
-  } else if (kind === 'stone') {
-    for (let row = 0; row < 8; row++) for (let column = -1; column < 4; column++) {
-      const x = column * 128 + (row % 2) * 64, y = row * 64
-      ctx.fillStyle = ['#EDE1C8', '#E4D8BD', '#F2E8D0', '#DCD1B8'][Math.floor(random() * 4)]!
-      ctx.beginPath()
-      ctx.roundRect(x + 2.5, y + 2.5, 123, 59, 4)
-      ctx.fill()
-      ctx.strokeStyle = 'rgba(255,250,226,0.78)'
-      ctx.lineWidth = 2.5
-      ctx.beginPath()
-      ctx.moveTo(x + 7, y + 5)
-      ctx.lineTo(x + 119, y + 5)
-      ctx.stroke()
-      ctx.strokeStyle = 'rgba(128,116,87,0.24)'
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(x + 7, y + 59)
-      ctx.lineTo(x + 121, y + 59)
-      ctx.stroke()
-      for (let chip = 0; chip < 17; chip++) {
-        ctx.fillStyle = chip % 3 ? 'rgba(255,252,226,0.18)' : 'rgba(144,132,100,0.17)'
-        ctx.fillRect(x + 5 + random() * 116, y + 7 + random() * 48, 1 + random() * 6, 0.5 + random() * 2)
-      }
-      // Moss follows selected mortar joints instead of covering the ivory.
-      if ((row + column) % 3 === 0) for (let moss = 0; moss < 11; moss++) {
-        ctx.fillStyle = moss % 2 ? 'rgba(112,139,77,0.51)' : 'rgba(146,158,89,0.45)'
-        ctx.beginPath()
-        ctx.ellipse(x + 8 + random() * 114, y + 61 + random() * 3, 2 + random() * 7, 1 + random() * 3.2, 0, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  } else {
-    for (let plank = 0; plank < 8; plank++) {
-      const x = plank * 64
-      ctx.fillStyle = ['#C5A16A', '#B98E58', '#D1AC76', '#BE975F'][plank % 4]!
-      ctx.fillRect(x + 2, 0, 60, 512)
-      ctx.fillStyle = '#846544'
-      ctx.fillRect(x, 0, 2, 512)
-      ctx.fillStyle = 'rgba(247,218,165,0.57)'
-      ctx.fillRect(x + 3, 0, 2, 512)
-      for (let grain = 0; grain < 22; grain++) {
-        const gx = x + 6 + random() * 51
-        ctx.strokeStyle = grain % 3 ? 'rgba(100,68,38,0.20)' : 'rgba(246,215,159,0.30)'
-        ctx.lineWidth = 0.5 + random()
-        ctx.beginPath()
-        ctx.moveTo(gx, 0)
-        ctx.bezierCurveTo(gx + 10, 150, gx - 9, 350, gx, 512)
-        ctx.stroke()
-      }
-      for (const y of [20, 234, 490]) for (const dx of [11, 51]) {
-        ctx.fillStyle = '#655C50'
-        ctx.beginPath()
-        ctx.arc(x + dx, y, 3.2, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = '#E0C79A'
-        ctx.fillRect(x + dx - 1.4, y - 1.6, 1.5, 1.2)
-      }
-      const knotY = 60 + random() * 360
-      ctx.strokeStyle = 'rgba(105,70,39,0.32)'
-      ctx.lineWidth = 1.5
-      ctx.beginPath()
-      ctx.ellipse(x + 30, knotY, 5, 15, 0.1, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.name = `Battle v4.1 ${kind} watercolor 512`
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.anisotropy = 4
-  return texture
+  if (kind === 'grass') return getProceduralGroundTexture()
+  if (kind === 'stone') return getProceduralStoneWallTexture()
+  return getPaintedWoodTexture()
 }
 
 // GLBs carry their authored vertex palette but do not require generated UVs.
@@ -276,9 +165,22 @@ export class BattleEnvironment {
   private readonly textures: THREE.Texture[] = []
   private readonly objects: THREE.Object3D[] = []
   private readonly skies: THREE.Mesh[] = []
+  private readonly cloudAtlas = new THREE.TextureLoader().load(
+    `${import.meta.env.BASE_URL}textures/sky/T_Cumulus_Atlas.png`,
+    texture => {
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.wrapS = THREE.ClampToEdgeWrapping
+      texture.wrapT = THREE.ClampToEdgeWrapping
+      texture.minFilter = THREE.LinearFilter
+      texture.magFilter = THREE.LinearFilter
+      texture.generateMipmaps = false
+      texture.needsUpdate = true
+    },
+  )
   private elapsed = 0
 
   constructor(private readonly world: THREE.Group, daySky: THREE.Group) {
+    this.textures.push(this.cloudAtlas)
     this.addBackdrop(daySky, false)
     this.addGround()
     this.addPlants(false, 2000)
@@ -309,6 +211,7 @@ export class BattleEnvironment {
         uZenith: { value: new THREE.Color(night ? '#172950' : '#3688E6') },
         uMiddle: { value: new THREE.Color(night ? '#29466D' : '#8AD4FF') },
         uHorizon: { value: new THREE.Color(night ? '#687A9A' : '#FFF2D4') },
+        uCloudAtlas: { value: this.cloudAtlas },
       },
       vertexShader: `varying vec3 vSkyDirection;
         void main() {
@@ -318,6 +221,7 @@ export class BattleEnvironment {
         }`,
       fragmentShader: `uniform float uTime; uniform float uNight;
         uniform vec3 uZenith; uniform vec3 uMiddle; uniform vec3 uHorizon;
+        uniform sampler2D uCloudAtlas;
         varying vec3 vSkyDirection;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -342,7 +246,30 @@ export class BattleEnvironment {
           float cumulus = smoothstep(0.53,0.73,cloudNoise);
           cumulus *= smoothstep(0.015,0.13,height)*(1.0-smoothstep(0.64,0.88,height));
           vec3 cloud = mix(vec3(0.69,0.80,0.88),vec3(1.0,0.98,0.91),smoothstep(0.53,0.82,cloudNoise));
-          sky = mix(sky,cloud,cumulus*0.90*(1.0-uNight));
+          // The authored atlas supplies the cloud silhouette and soft cel shading.
+          // Four horizontal banks are sampled around the horizon; alpha keeps the
+          // painted sky visible between clusters, while a restrained noise fallback
+          // avoids a blank frame before the image is decoded.
+          float azimuth = atan(dir.z, dir.x) / 6.2831853 + 0.5;
+          float atlasV = clamp((height - 0.02) / 0.62, 0.0, 1.0);
+          float atlasX0 = fract(azimuth * 0.72 + uTime * 0.0022);
+          float atlasX1 = fract(azimuth * 0.43 - uTime * 0.0014 + 0.37);
+          float atlasX2 = fract(azimuth * 0.57 + uTime * 0.0011 + 0.63);
+          float atlasX3 = fract(azimuth * 0.31 - uTime * 0.0018 + 0.19);
+          vec4 atlas0 = texture2D(uCloudAtlas, vec2(atlasX0, 0.01 + atlasV * 0.23));
+          vec4 atlas1 = texture2D(uCloudAtlas, vec2(atlasX1, 0.26 + atlasV * 0.23));
+          vec4 atlas2 = texture2D(uCloudAtlas, vec2(atlasX2, 0.51 + atlasV * 0.23));
+          vec4 atlas3 = texture2D(uCloudAtlas, vec2(atlasX3, 0.76 + atlasV * 0.23));
+          float atlasAlpha = max(max(atlas0.a, atlas1.a * 0.76), max(atlas2.a * 0.58, atlas3.a * 0.42));
+          vec3 atlasColor = atlas0.rgb * atlas0.a
+            + atlas1.rgb * atlas1.a * 0.76
+            + atlas2.rgb * atlas2.a * 0.58
+            + atlas3.rgb * atlas3.a * 0.42;
+          atlasColor /= max(atlasAlpha, 0.001);
+          float belt = smoothstep(0.015,0.075,height) * (1.0-smoothstep(0.42,0.64,height));
+          float authoredCloud = atlasAlpha * belt * (1.0-uNight);
+          sky = mix(sky, atlasColor, authoredCloud * 0.82);
+          sky = mix(sky,cloud,cumulus*0.16*(1.0-uNight));
           gl_FragColor = vec4(sky,1.0);
           #include <colorspace_fragment>
         }`,
@@ -365,15 +292,15 @@ export class BattleEnvironment {
       const snow = new THREE.Color(night ? '#A9B9CA' : '#EFF1E3')
       for (let i = 0; i <= segments; i++) {
         const angle = i / segments * Math.PI * 2
-        const crest = 23 + Math.sin(angle * 5 + layer * 1.4) * 8
-          + Math.abs(Math.sin(angle * 11 + layer * 0.7)) * 15
-          + Math.sin(angle * 19 + 0.7) * 3.2
-        const snowLine = crest - (crest > 32 ? 5 + Math.sin(angle * 37) * 2.4 : 0.2)
+        const crest = 13 + Math.sin(angle * 5 + layer * 1.4) * 4.5
+          + Math.abs(Math.sin(angle * 11 + layer * 0.7)) * 8
+          + Math.sin(angle * 19 + 0.7) * 1.8
+        const snowLine = crest - (crest > 19 ? 3.5 + Math.sin(angle * 37) * 1.3 : 0.2)
         for (let row = 0; row < 4; row++) {
           const y = row === 0 ? crest : row === 1 ? snowLine : row === 2 ? snowLine - 0.5 : -9
           const inset = row < 2 ? 0 : row === 2 ? -0.3 : -14
           positions.push(Math.cos(angle) * (radius + inset), y, Math.sin(angle) * (radius + inset))
-          const color = row < 2 && crest > 32 ? snow : row === 3 ? foot : rock
+          const color = row < 2 && crest > 19 ? snow : row === 3 ? foot : rock
           tempColor.copy(color).multiplyScalar(0.96 + Math.sin(angle * 13 + layer) * 0.04)
           colors.push(tempColor.r, tempColor.g, tempColor.b)
         }
@@ -400,6 +327,8 @@ export class BattleEnvironment {
     const texture = createBattleSurfaceTexture('grass')
     texture.repeat.set(42, 42)
     this.textures.push(texture)
+    const stoneTexture = createBattleSurfaceTexture('stone')
+    this.textures.push(stoneTexture)
     const material = ownToonMaterial(false)
     material.side = THREE.FrontSide
     material.map = texture
@@ -407,42 +336,28 @@ export class BattleEnvironment {
     material.onBeforeCompile = (shader, renderer) => {
       baseCompile(shader, renderer)
       shader.uniforms.uTime = this.uTime
+      shader.uniforms.uStoneMap = { value: stoneTexture }
       shader.vertexShader = `varying vec3 vBattleGround;\n${shader.vertexShader}`.replace(
         '#include <begin_vertex>', `#include <begin_vertex>
           vBattleGround = (modelMatrix * vec4(transformed,1.0)).xyz;`,
       )
-      shader.fragmentShader = `uniform float uTime; varying vec3 vBattleGround;
-        float battleGroundHash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-        float battleGroundNoise(vec2 p) {
-          vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-          return mix(mix(battleGroundHash(i),battleGroundHash(i+vec2(1,0)),f.x),
-            mix(battleGroundHash(i+vec2(0,1)),battleGroundHash(i+vec2(1,1)),f.x),f.y);
-        }\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+      shader.fragmentShader = `uniform float uTime; uniform sampler2D uStoneMap; varying vec3 vBattleGround;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
           vec2 p = vBattleGround.xz;
-          float patches = battleGroundNoise(p*0.075)*0.65 + battleGroundNoise(p*0.24)*0.35;
-          diffuseColor.rgb *= mix(vec3(0.72,0.84,0.60),vec3(1.06,1.04,0.87),smoothstep(0.2,0.8,patches));
           float windLight = sin(p.x*0.13+p.y*0.19-uTime*1.25)*sin(p.y*0.04-uTime*0.42);
           diffuseColor.rgb *= 1.0 + windLight*0.025;
           float center = 3.2*sin(p.y*0.032)+1.6*sin(p.y*0.075+0.8);
           float pathDistance = abs(p.x-center);
-          float path = 1.0-smoothstep(3.0,5.2+patches*0.7,pathDistance);
-          vec2 stoneUv = vec2((p.x-center)*0.88,p.y*0.65);
-          float stoneRow = floor(stoneUv.y);
-          vec2 stoneCell = fract(stoneUv+vec2(mod(stoneRow,2.0)*0.5,0.0));
-          vec2 stoneEdge = abs(stoneCell-0.5);
-          float stone = 1.0-smoothstep(0.37,0.47,max(stoneEdge.x,stoneEdge.y));
-          float variation = battleGroundHash(floor(stoneUv+vec2(mod(stoneRow,2.0)*0.5,0.0)));
-          vec3 pathColor = mix(vec3(0.40,0.35,0.25),vec3(0.69,0.63,0.47),stone);
-          pathColor *= 0.93+variation*0.13;
-          float wornCenter = 0.78+0.22*battleGroundNoise(p*0.48);
-          diffuseColor.rgb = mix(diffuseColor.rgb,pathColor,path*wornCenter);
+          float path = 1.0-smoothstep(3.0,5.2,pathDistance);
+          vec2 stoneUv = vec2((p.x-center)*0.14,p.y*0.14);
+          vec3 stonePaint = texture2D(uStoneMap, stoneUv).rgb * vec3(1.00,0.91,0.77);
+          diffuseColor.rgb = mix(diffuseColor.rgb,stonePaint,path*0.94);
         `)
     }
-    material.customProgramCacheKey = () => 'battle-v41-watercolor-ground-road'
+    material.customProgramCacheKey = () => 'battle-v42-painted-ground-stone-road'
     material.needsUpdate = true
     const geometry = new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2)
     const ground = this.keep(new THREE.Mesh(geometry, material), this.world)
-    ground.name = '512 watercolor meadow and softly winding stone track'
+    ground.name = '1024 hand-painted meadow and tiled stone track'
     ground.position.y = -0.065
     ground.receiveShadow = true
     this.geometries.push(geometry)

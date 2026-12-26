@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import townsJson from '../config/towns.json'
 import troopsJson from '../config/troops.json'
 import type { TroopConfig } from '../types/battle'
 import type { TownConfig } from '../types/overworld'
 import type { UrgentDefenseAlert } from '../types/game'
 import type { OverworldOverlaySnapshot, OverworldScene } from '../overworld/OverworldScene'
+import { audioSynth } from '../engine/AudioSynth'
 import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
+import GameIcon from './GameIcon.vue'
 import OverworldPoliticsBanner from './OverworldPoliticsBanner.vue'
 
 const props = defineProps<{
@@ -40,6 +42,7 @@ const stance = { aggressive: '攻', defensive: '守', balanced: '衡' }
 const night = computed(() => game.timeOfDay >= 20 || game.timeOfDay < 5)
 const waitingCamp = ref('')
 let snapshotTimer = 0
+let hoofbeatTimer = 0
 const activeArmyBanner = computed(() => game.activeArmy?.status === 'active' ? {
   lordCount: game.activeArmy.joinedLords.length,
   totalTroops: game.activeArmy.joinedLords.reduce((sum, lord) => sum + lord.troops.reduce((total, stack) => total + stack.count, 0), 0),
@@ -123,6 +126,12 @@ const hasPromotableTroop = computed(() => {
 })
 const showPartyHint = computed(() => game.attributePoints > 0 || game.focusPoints > 0 || hasPromotableTroop.value
   || game.skillDefinitions.some(s => s.perks.some(p => game.skills[s.id].level >= p.level && !game.skills[s.id].selectedPerks[p.level])))
+watch(moving, (isMoving) => {
+  window.clearInterval(hoofbeatTimer)
+  if (!isMoving) return
+  audioSynth.playHoofbeat()
+  hoofbeatTimer = window.setInterval(() => audioSynth.playHoofbeat(), 620)
+})
 
 // 据点颜色始终取当前领主；建国后玩家领地换用王旗。
 function townColor(id: string): string {
@@ -131,14 +140,20 @@ function townColor(id: string): string {
   return palette.get(state?.ownerFactionId ?? townIndex.get(id)?.ownerFactionId ?? '') ?? '#48574b'
 }
 
+function iconForTown(id: string): string {
+  const settlement = townIndex.get(id)?.settlementType
+  return settlement === 'village' ? 'village' : settlement === 'castle' ? 'fortress' : 'crown'
+}
+
 // 优先安排可点击的城门与领主，密集点位沿竖向错开，避开四角常驻操作区。
 const labels = computed(() => {
   const data = snapshot.value
   const area = labelArea.value?.getBoundingClientRect()
   if (!data || !area) return []
-  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager' | 'caravan' | 'hideout' | 'escort'; text: string; flag: string; hostile: boolean; left: number; top: number; width: number }> = []
+  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager' | 'caravan' | 'hideout' | 'escort'; text: string; flag: string; hostile: boolean; left: number; top: number; width: number; height: number }> = []
   const cameraDistance = Math.max(18, props.scene.camera.distance)
   const townFootprints = data.towns.flatMap((town) => {
+    if (town.footprint) return [town.footprint]
     const settlementType = townIndex.get(town.id)?.settlementType
     const footprintScale = settlementType === 'village' ? 0.56 : settlementType === 'castle' ? 1.08 : 1
     const width = Math.min(360, Math.max(96, 6000 / cameraDistance * footprintScale))
@@ -147,6 +162,17 @@ const labels = computed(() => {
       || town.x < -width || town.x > window.innerWidth + width
       || town.y < -height || town.y > window.innerHeight + height) return []
     return [{ left: town.x - width / 2, right: town.x + width / 2, top: town.y - 4, bottom: town.y + height }]
+  })
+  // 按实际屏幕尺寸收集所有常驻HUD占用区；政治横幅里的摘要、军团和每条民变提醒分别计算。
+  const hudObstacles = [
+    ...document.querySelectorAll<HTMLElement>(
+      '.world-hud > header, .politics-banner > *, .siege-alert, .missions, .world-map > button, .world-map > canvas, .clan-entry, .map-tools > *, .world-hud > aside.gilt-bar, [aria-label="暂停游戏"], .world-hud ~ button, .debug-strip',
+    ),
+  ].flatMap((element) => {
+    const rect = element.getBoundingClientRect()
+    return rect.width > 0 && rect.height > 0
+      ? [{ left: rect.left - 6, right: rect.right + 6, top: rect.top - 6, bottom: rect.bottom + 6 }]
+      : []
   })
   // 任务实体优先排位，防止匪巢或护送商队被同处城门的普通铭牌挤掉。
   const entriesByKind = {
@@ -159,47 +185,44 @@ const labels = computed(() => {
     const entries = entriesByKind[kind]
     for (const entry of entries) {
       if (!entry.visible || entry.x < 0 || entry.x > window.innerWidth || (kind === 'lord' && 'troopCount' in entry && !entry.troopCount)) continue
+      if (cameraDistance > 100 && ['villager', 'caravan', 'enemy'].includes(kind)) continue
       const group = kind === 'lord' ? game.clanParties.find(g => g.id === entry.id) : undefined
       const state = world.townStates[entry.id]
-      const town = townIndex.get(entry.id)
-      const icon = town?.settlementType === 'village' ? '⌂' : town?.settlementType === 'castle' ? '♜' : '♛'
       const raided = state?.raidedUntilDay > game.day
       const hostile = state?.ownerId === 'enemy' || kind === 'enemy' || ('hostile' in entry && !!entry.hostile)
-      const text = kind === 'town' ? `${icon} ${entry.name}${raided ? ' · 遭劫' : ''}`
-        : kind === 'hideout' ? `🔥 ${entry.name}`
+      const text = kind === 'town' ? `${entry.name}${raided ? ' · 遭劫' : ''}`
+        : kind === 'hideout' ? `匪巢 · ${entry.name}`
         : kind === 'escort' ? `护送 · ${entry.name}`
-        : group ? `⚑ ${stance[group.stance]} · ${entry.name}`
-        : kind === 'caravan' ? `◆ ${'troopCount' in entry ? entry.troopCount : 0} 护卫 · ${entry.name}`
+        : group ? `${stance[group.stance]} · ${entry.name}`
+        : kind === 'caravan' ? `${'troopCount' in entry ? entry.troopCount : 0} 护卫 · ${entry.name}`
         : kind === 'villager' ? `商队 · ${entry.name}` : `${entry.name} · ${'troopCount' in entry ? entry.troopCount : 0}人`
       const flag = kind === 'town' ? townColor(entry.id) : 'bannerColor' in entry && entry.bannerColor ? entry.bannerColor : hostile ? '#cc4736' : '#e4c58a'
-      const width = Math.min(kind === 'town' ? 168 : 144, 34 + Array.from(text).length * (kind === 'town' ? 10 : 9))
+      const width = Math.min(kind === 'town' ? 168 : 144, Math.max(76,
+        42 + Array.from(text).length * (kind === 'town' ? 11 : 10) + (kind === 'town' && state?.hasTournament ? 18 : 0)))
+      const height = kind === 'hideout' ? 40 : 24
       const baseLeft = Math.max(area.left, Math.min(area.right - width, entry.x - width / 2))
       const leftCandidates = [baseLeft]
-      if (kind !== 'town') {
-        for (const footprint of townFootprints) {
-          if (baseLeft + width <= footprint.left || baseLeft >= footprint.right) continue
-          leftCandidates.push(footprint.left - width - 8, footprint.right + 8)
-        }
+      for (const footprint of townFootprints) {
+        if (baseLeft + width <= footprint.left || baseLeft >= footprint.right) continue
+        leftCandidates.push(footprint.left - width - 8, footprint.right + 8)
       }
       const uniqueLeftCandidates = [...new Set(leftCandidates)]
         .map((left) => Math.max(area.left, Math.min(area.right - width, left)))
-      const verticalShifts = [0, -28, 28, -56, 56]
+      const step = height + 4
+      const verticalShifts = [0, -step, step, -2 * step, 2 * step, 3 * step, 4 * step, 5 * step, -3 * step, -4 * step]
       let labelPlaced = false
       for (const left of uniqueLeftCandidates) {
         for (const shift of verticalShifts) {
-          const top = entry.y - 28 + shift
-          if (top < area.top || top + 28 > area.bottom) continue
-          if (left < area.left + 214 && top < area.top + (objectivesCollapsed.value ? 50 : area.height - 54)) continue
-          if (left + width > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
-          if (left + width > area.right - 174 && top + 44 > area.bottom - 100) continue
-          if (left < area.left + 228 && top + 44 > area.bottom - 58) continue
-          if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + width > area.left + 228 && top + 28 > area.bottom - 54) continue
-          if (kind !== 'town' && townFootprints.some(footprint =>
+          const top = entry.y - height + shift
+          if (top < area.top || top + height > area.bottom) continue
+          if (hudObstacles.some(rect => left < rect.right && left + width > rect.left
+            && top < rect.bottom && top + height > rect.top)) continue
+          if (townFootprints.some(footprint =>
             left < footprint.right && left + width > footprint.left
-            && top < footprint.bottom && top + 28 > footprint.top)) continue
-          if (placed.some(other => Math.abs((left + width / 2) - (other.left + other.width / 2)) < (width + other.width) / 2 + 8
-            && Math.abs(top - other.top) < 30)) continue
-          placed.push({ id: entry.id, kind, text, flag, hostile, left, top, width })
+            && top < footprint.bottom && top + height > footprint.top)) continue
+          if (placed.some(other => left < other.left + other.width + 8 && left + width + 8 > other.left
+            && top < other.top + other.height + 4 && top + height + 4 > other.top)) continue
+          placed.push({ id: entry.id, kind, text, flag, hostile, left, top, width, height })
           labelPlaced = true
           break
         }
@@ -389,15 +412,18 @@ function refreshSnapshot(): void {
 }
 
 onMounted(refreshSnapshot)
-onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
+onBeforeUnmount(() => {
+  window.clearTimeout(snapshotTimer)
+  window.clearInterval(hoofbeatTimer)
+})
 </script>
 <template>
   <div class="world-hud pointer-events-none absolute inset-0 z-10 overflow-hidden text-xs text-[#42536a]">
     <!-- 资源分两行，时间与等待按钮不随数值长度换行。 -->
     <header class="gilt-bar pointer-events-auto absolute flex items-center gap-1 px-1">
       <div class="grid min-w-0 flex-1 grid-cols-2 gap-x-1 pl-1 leading-5 tabular-nums">
-        <b class="truncate text-[#946319]">{{ game.gold }} 第纳尔</b><span class="truncate" :class="{ 'text-red-700': foodDays < 1 }">粮草 {{ game.food }} · {{ foodDays.toFixed(1) }} 日</span>
-        <span class="truncate">士气 {{ game.commandMorale }}</span><span class="truncate">兵力 {{ game.totalHealthyTroops }}/{{ game.partyCapacity }} <small v-if="game.totalWoundedTroops">伤 {{ game.totalWoundedTroops }}</small></span>
+        <b class="flex items-center gap-0.5 truncate text-[#946319]"><GameIcon name="coin" :size="13" />{{ game.gold }} 第纳尔</b><span class="flex items-center gap-0.5 truncate" :class="{ 'text-red-700': foodDays < 1 }"><GameIcon name="food" :size="13" />粮草 {{ game.food }} · {{ foodDays.toFixed(1) }} 日</span>
+        <span class="flex items-center gap-0.5 truncate"><GameIcon name="morale" :size="13" />士气 {{ game.commandMorale }}</span><span class="flex items-center gap-0.5 truncate"><GameIcon name="troops" :size="13" />兵力 {{ game.totalHealthyTroops }}/{{ game.partyCapacity }} <small v-if="game.totalWoundedTroops">伤 {{ game.totalWoundedTroops }}</small></span>
       </div>
       <div class="mr-1 text-center leading-5">
         <p>第 {{ game.day }} 日 · {{ timePeriod }} {{ Math.floor(game.timeOfDay) }} 时</p>
@@ -445,15 +471,15 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
       <button class="flex w-full items-center justify-between px-2 text-[#795a22]" :aria-expanded="!mapCollapsed" @click="mapCollapsed = !mapCollapsed">大陆舆图 <span>{{ mapCollapsed ? '展开' : '收起' }}</span></button>
       <canvas v-show="!mapCollapsed" ref="mapCanvas" width="288" height="176" class="block h-[88px] w-full cursor-crosshair" aria-label="点击定位战略地图" @click="centerFromMap" />
     </aside>
-    <div ref="labelArea" class="label-area absolute" :style="{ top: game.urgentDefenseAlerts.length ? `calc(var(--t) + ${politicsBannerAlertOffset}px)` : undefined }" aria-hidden="true" />
+    <div ref="labelArea" class="label-area absolute" aria-hidden="true" />
     <template v-for="label in labels" :key="label.id">
-      <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="world-label pointer-events-auto absolute min-h-6 w-auto min-w-0 max-w-[168px] px-2 py-0.5 text-[11px] leading-4 whitespace-nowrap" :class="{ primary: label.hostile || label.kind === 'hideout', secondary: label.kind !== 'town' }" :style="{ left: `${label.left}px`, top: `${label.top}px`, '--label-accent': label.flag }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
-        <i class="faction-shield mr-1 inline-flex size-3.5 items-center justify-center rounded-[4px] border border-[#fff4ce] text-[8px] leading-none" :style="{ backgroundColor: label.flag }" aria-hidden="true">⬟</i>{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
-        <b v-if="label.kind === 'town' && world.townStates[label.id]?.hasTournament" class="block text-[#795118]">🏆 比武</b>
-        <b v-if="label.kind === 'hideout'" class="block text-[#795118]">{{ night ? '夜袭' : '入夜突袭 · 20 时' }}</b>
+      <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="world-label pointer-events-auto absolute min-h-6 min-w-0 max-w-[168px] px-2 py-0.5 text-[11px] leading-4" :class="{ primary: label.hostile || label.kind === 'hideout', secondary: label.kind !== 'town' }" :style="{ left: `${label.left}px`, top: `${label.top}px`, width: `${label.width}px`, height: `${label.height}px`, '--label-accent': label.flag }" :title="label.text" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
+        <span class="label-title"><i class="faction-shield mr-1 inline-flex size-3.5 items-center justify-center rounded-[4px] border border-[#fff4ce] text-[8px] leading-none" :style="{ backgroundColor: label.flag }" aria-hidden="true"><GameIcon :name="label.kind === 'town' ? iconForTown(label.id) : label.kind === 'hideout' ? 'camp' : label.kind === 'lord' ? 'banner' : 'troops'" :size="11" /></i><span class="truncate">{{ label.text }}</span></span>
+        <b v-if="label.kind === 'town' && world.townStates[label.id]?.hasTournament" class="tournament-mark text-[#795118]" title="正在举办比武"><GameIcon name="trophy" :size="11" /></b>
+        <b v-if="label.kind === 'hideout'" class="label-detail text-[#795118]">{{ night ? '夜袭' : '入夜突袭 · 20 时' }}</b>
       </button>
-      <span v-else-if="label.kind === 'caravan'" class="world-label secondary absolute w-auto max-w-[132px] truncate px-2 py-0.5 text-center text-[10px] text-[#946319]" :style="{ left: `${label.left}px`, top: `${label.top + 2}px`, '--label-accent': label.flag }">{{ label.text }}</span>
-      <span v-else class="world-label secondary absolute w-auto max-w-[132px] truncate px-2 py-0.5 text-center text-[10px]" :class="{ 'text-[#a64c40]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 2}px`, '--label-accent': label.flag }">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span>
+      <span v-else-if="label.kind === 'caravan'" class="world-label secondary absolute max-w-[144px] px-2 py-0.5 text-center text-[10px] text-[#946319]" :style="{ left: `${label.left}px`, top: `${label.top + 2}px`, width: `${label.width}px`, height: `${label.height}px`, '--label-accent': label.flag }"><span class="max-w-full truncate">{{ label.text }}</span></span>
+      <span v-else class="world-label secondary absolute max-w-[144px] px-2 py-0.5 text-center text-[10px]" :class="{ 'text-[#a64c40]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 2}px`, width: `${label.width}px`, height: `${label.height}px`, '--label-accent': label.flag }"><span class="max-w-full truncate">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span></span>
     </template>
     <button class="clan-entry pointer-events-auto absolute min-h-12 px-2 font-bold" @click="emit('openClan')">家族 · T{{ game.clanTier }}</button>
     <aside v-if="game.playerCaravans.length || latestReport" class="gilt-bar absolute bottom-[var(--b)] left-[calc(var(--l)+228px)] right-[calc(var(--r)+174px)] px-2 py-1 text-center text-[11px]" role="status">
@@ -487,6 +513,7 @@ header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 5
   position: absolute;
   z-index: 2;
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: 1px;
@@ -518,6 +545,9 @@ header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 5
   transform: scale(.88);
   transform-origin: center bottom;
 }
+.label-title { display:flex; min-width:0; max-width:100%; align-items:center; }
+.label-detail { display:flex; align-items:center; gap:3px; max-width:100%; font-size:9px; line-height:12px; font-weight:500; }
+.tournament-mark { display:inline-flex; flex:0 0 auto; margin-left:4px; }
 .faction-shield {
   flex: 0 0 auto;
   color: #fffdf2;

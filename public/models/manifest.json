@@ -32,46 +32,51 @@
     {
       "id": "fantasy-horse-v51",
       "file": "horses/fantasy-horse.glb",
-      "bytes": 69432
+      "bytes": 461100
+    },
+    {
+      "id": "equipment-v6",
+      "file": "equipment/equipment_v6.glb",
+      "bytes": 389692
     }
   ],
   "assets": [
     {
       "id": "sword",
-      "pack": "equipment",
+      "pack": "equipment-v6",
       "root": "ASSET_sword",
       "pivot": "attachment",
-      "triangles": 298,
+      "triangles": 1034,
       "nodes": [
         "SM_sword"
       ]
     },
     {
       "id": "greatsword",
-      "pack": "equipment",
+      "pack": "equipment-v6",
       "root": "ASSET_greatsword",
       "pivot": "attachment",
-      "triangles": 338,
+      "triangles": 1122,
       "nodes": [
         "SM_greatsword"
       ]
     },
     {
       "id": "spear",
-      "pack": "equipment",
+      "pack": "equipment-v6",
       "root": "ASSET_spear",
       "pivot": "attachment",
-      "triangles": 168,
+      "triangles": 908,
       "nodes": [
         "SM_spear"
       ]
     },
     {
       "id": "lance",
-      "pack": "equipment",
+      "pack": "equipment-v6",
       "root": "ASSET_lance",
       "pivot": "attachment",
-      "triangles": 204,
+      "triangles": 1120,
       "nodes": [
         "SM_lance"
       ]
@@ -88,30 +93,30 @@
     },
     {
       "id": "composite-bow",
-      "pack": "equipment",
+      "pack": "equipment-v6",
       "root": "ASSET_composite-bow",
       "pivot": "attachment",
-      "triangles": 296,
+      "triangles": 936,
       "nodes": [
         "SM_composite_bow"
       ]
     },
     {
       "id": "crossbow",
-      "pack": "equipment",
+      "pack": "equipment-v6",
       "root": "ASSET_crossbow",
       "pivot": "attachment",
-      "triangles": 164,
+      "triangles": 964,
       "nodes": [
         "SM_crossbow"
       ]
     },
     {
       "id": "kite-shield",
-      "pack": "sculta-equipment-v51",
+      "pack": "equipment-v6",
       "root": "ASSET_sculta-kite-shield-v51",
       "pivot": "attachment",
-      "triangles": 724,
+      "triangles": 1632,
       "nodes": [
         "SM_sculta_kite_shield-v51"
       ]
@@ -352,20 +357,23 @@
     {
       "id": "fantasy-horse",
       "pack": "fantasy-horse-v51",
-      "root": "ASSET_fantasy-horse-v51",
+      "root": "ASSET_fantasy-horse",
       "pivot": "ground",
-      "triangles": 1928,
-      "sourceForward": "-Z",
-      "engineRotationYDegrees": 180,
+      "triangles": 7230,
+      "sourceForward": "+Z",
+      "engineRotationYDegrees": 0,
       "nodes": [
-        "Horse_Body_V51",
-        "Horse_Head_V51",
-        "Horse_Leg_0_0_V51",
-        "Horse_Leg_0_1_V51",
-        "Horse_Leg_1_0_V51",
-        "Horse_Leg_1_1_V51",
-        "Horse_Tail_V51"
-      ]
+        "SM_RoyalHorse_Tack",
+        "SaddleSeat",
+        "Stirrup_R",
+        "Stirrup_L"
+      ],
+      "animations": [
+        "Idle",
+        "Gallop"
+      ],
+      "seatHeight": 1.85,
+      "authoredRootScale": 0.49337201878465897
     },
     {
       "id": "storybook-city",
@@ -455,20 +463,22 @@
       "id": "hero_ally",
       "file": "actors/hero_ally.glb",
       "lodFile": "actors/hero_ally_lod.glb",
-      "triangles": 9631,
-      "bytes": 1203592,
+      "triangles": 9995,
+      "bytes": 1376592,
       "materials": 2,
       "lodTrianglesPerPose": [
-        2299,
-        2299
+        2294,
+        2295
       ],
-      "lodBytes": 758104,
+      "lodBytes": 725580,
       "animations": [
         "Idle",
         "Run",
         "Attack",
         "Block",
-        "Death"
+        "Death",
+        "RideIdle",
+        "RideRun"
       ],
       "source": "VRM1_Constraint_Twist_Sample",
       "license": "VRM Public License 1.0"
@@ -477,42 +487,70 @@
       "id": "troop_ally",
       "file": "actors/troop_ally.glb",
       "lodFile": "actors/troop_ally_lod.glb",
-      "triangles": 9744,
-      "bytes": 1236028,
+      "triangles": 9995,
+      "bytes": 1243684,
       "materials": 2,
       "lodTrianglesPerPose": [
-        2300,
-        2300
+        2298,
+        2299
       ],
-      "lodBytes": 987088,
+      "lodBytes": 787156,
       "animations": [
         "Idle",
         "Run",
         "Attack",
         "Block",
-        "Death"
+        "Death",
+        "RideIdle",
+        "RideRun"
       ],
-      "source": "AvatarSample_B",
-      "license": "VRM Public License 1.0"
+      "source": "AvatarSample_C",
+      "license": "VRoid sample model terms (AvatarSample A/B/C)"
+    },
+    {
+      "id": "ranger_ally",
+      "file": "actors/ranger_ally.glb",
+      "lodFile": "actors/ranger_ally_lod.glb",
+      "triangles": 9550,
+      "bytes": 1215504,
+      "materials": 2,
+      "lodTrianglesPerPose": [
+        2289,
+        2289
+      ],
+      "lodBytes": 785612,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death",
+        "RideIdle",
+        "RideRun"
+      ],
+      "source": "AvatarSample_A",
+      "license": "VRoid sample model terms (AvatarSample A/B/C)"
     },
     {
       "id": "hero_enemy",
       "file": "actors/hero_enemy.glb",
       "lodFile": "actors/hero_enemy_lod.glb",
-      "triangles": 9631,
-      "bytes": 1203508,
+      "triangles": 9995,
+      "bytes": 1374216,
       "materials": 2,
       "lodTrianglesPerPose": [
-        2299,
-        2299
+        2294,
+        2295
       ],
-      "lodBytes": 757796,
+      "lodBytes": 723868,
       "animations": [
         "Idle",
         "Run",
         "Attack",
         "Block",
-        "Death"
+        "Death",
+        "RideIdle",
+        "RideRun"
       ],
       "source": "VRM1_Constraint_Twist_Sample",
       "license": "VRM Public License 1.0"
@@ -521,23 +559,49 @@
       "id": "troop_enemy",
       "file": "actors/troop_enemy.glb",
       "lodFile": "actors/troop_enemy_lod.glb",
-      "triangles": 9744,
-      "bytes": 1234396,
+      "triangles": 9995,
+      "bytes": 1242808,
       "materials": 2,
       "lodTrianglesPerPose": [
-        2300,
-        2300
+        2298,
+        2299
       ],
-      "lodBytes": 985608,
+      "lodBytes": 786556,
       "animations": [
         "Idle",
         "Run",
         "Attack",
         "Block",
-        "Death"
+        "Death",
+        "RideIdle",
+        "RideRun"
       ],
-      "source": "AvatarSample_B",
-      "license": "VRM Public License 1.0"
+      "source": "AvatarSample_C",
+      "license": "VRoid sample model terms (AvatarSample A/B/C)"
+    },
+    {
+      "id": "ranger_enemy",
+      "file": "actors/ranger_enemy.glb",
+      "lodFile": "actors/ranger_enemy_lod.glb",
+      "triangles": 9550,
+      "bytes": 1215200,
+      "materials": 2,
+      "lodTrianglesPerPose": [
+        2289,
+        2289
+      ],
+      "lodBytes": 785604,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death",
+        "RideIdle",
+        "RideRun"
+      ],
+      "source": "AvatarSample_A",
+      "license": "VRoid sample model terms (AvatarSample A/B/C)"
     }
   ]
 }

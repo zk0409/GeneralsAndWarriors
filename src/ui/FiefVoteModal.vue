@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import GameIcon from './GameIcon.vue'
 
 type InfluenceSpend = 0 | 20 | 50 | 100
 type Candidate = { clanId: string; clanName: string; leaderName: string; isPlayer: boolean; fiefCount: number; supportPct: number; supporters: string[] }
@@ -50,7 +51,7 @@ function castVote(): void {
 
 <template>
   <div v-if="modelValue" class="fief-veil" @click.self="closeModal">
-    <section class="fief-scroll" role="dialog" aria-modal="true" aria-labelledby="fief-title">
+    <section class="fief-scroll gilt-panel" role="dialog" aria-modal="true" aria-labelledby="fief-title">
       <!-- 题首交代城池背景并展示玩家可投入的政治影响力。 -->
       <header class="fief-header">
         <span class="fief-seal" aria-hidden="true">印</span>
@@ -71,7 +72,7 @@ function castVote(): void {
             :disabled="isResolved"
             @click="selectedClanId = candidate.clanId"
           >
-            <span class="fief-candidate-top"><span class="fief-rank">候选 · 0{{ index + 1 }}</span><span v-if="candidate.isPlayer" class="fief-player">王室家族</span><span v-if="isResolved && resolvedWinnerName === candidate.clanName" class="fief-winner-mark">✦ 已获分封</span></span>
+            <span class="fief-candidate-top"><span class="fief-rank">候选 · 0{{ index + 1 }}</span><span v-if="candidate.isPlayer" class="fief-player">王室家族</span><span v-if="isResolved && resolvedWinnerName === candidate.clanName" class="fief-winner-mark"><GameIcon name="crown" :size="12" /> 已获分封</span></span>
             <strong class="fief-clan">{{ candidate.clanName }}</strong>
             <span class="fief-leader">推举领主 · {{ candidate.leaderName }}</span>
             <span class="fief-support-label"><span>当前支持率</span><b>{{ Math.max(0, Math.min(100, candidate.supportPct)) }}%</b></span>
@@ -101,8 +102,8 @@ function castVote(): void {
           </template>
           <span v-else class="fief-final-winner">{{ resolvedWinnerName || '表决未决' }}</span>
         </div>
-        <button v-if="!isResolved" class="fief-primary" :disabled="!selectedCandidate || influenceSpend > playerInfluence" @click="castVote">投出选票</button>
-        <button v-else class="fief-primary" @click="closeModal">确认分封 · 返回议事厅</button>
+        <button v-if="!isResolved" class="fief-primary primary" :disabled="!selectedCandidate || influenceSpend > playerInfluence" @click="castVote">投出选票</button>
+        <button v-else class="fief-primary primary" @click="closeModal">确认分封 · 返回议事厅</button>
       </footer>
     </section>
   </div>
@@ -129,7 +130,7 @@ function castVote(): void {
 .fief-influence { display: grid; min-width: 83px; grid-template-columns: auto auto; align-items: baseline; gap: 0 5px; padding: 5px 9px; border: 1px solid #e4cc91; border-radius: 12px; background: #fffdf4d9; }
 .fief-influence span { color: #7e6a44; font-size: 9px; }.fief-influence b { color: #9a681f; font-size: 18px; font-variant-numeric: tabular-nums; }
 .fief-influence small { grid-column: 1 / -1; color: #788599; font-size: 8px; }
-.fief-close { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #b8d5df; background: linear-gradient(#fff, #e8f5fa); color: #3f718c; font-size: 25px; }
+.fief-close { width: 44px; height: 44px; flex: 0 0 44px; font-size: 25px; }
 .fief-body { box-sizing: border-box; min-width: 0; overflow-x: auto; padding: 10px 14px; overscroll-behavior: contain; scrollbar-color: #96703e #ad8a512c; scrollbar-width: thin; }
 .fief-candidates { display: grid; min-width: 590px; height: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .fief-candidate { display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: 5px; padding: 8px 10px; border: 1px solid #e0d9c7; border-top: 2px solid #e3c27a; border-radius: 14px; background: linear-gradient(154deg, #fffefa, #f2f6f5); color: #3d4e64; text-align: left; transition: border-color .12s, box-shadow .12s, transform .12s; }
@@ -150,8 +151,7 @@ function castVote(): void {
 .fief-spend { display: flex; min-width: 56px; min-height: 44px; flex-direction: column; align-items: center; justify-content: center; padding: 2px 7px; border: 1px solid #c2d8df; background: linear-gradient(#fff, #eaf4f7); color: #48647a; font-size: 9px; line-height: 1.15; }
 .fief-spend b { color: #90621b; font-size: 12px; font-variant-numeric: tabular-nums; }.fief-spend--active { border-color: #dca13e; background: linear-gradient(#ffe8ac, #f3bb57); color: #684817; box-shadow: inset 0 1px #fff9df, 0 3px 8px #ba8c352b; text-shadow: none; }
 .fief-spend:disabled { border-color: #d3dee4; background: #eaf0f3; color: #80909d; opacity: .76; cursor: not-allowed; }.fief-spend:disabled b { color: inherit; }.fief-final-winner { overflow: hidden; color: #426241; font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.fief-primary { min-width: 137px; min-height: 46px; padding: 0 14px; border: 1px solid #df9e3c; border-radius: 999px; background: linear-gradient(#ffcf70, #e88b28); color: #684417; font-size: 12px; font-weight: 800; }
-.fief-primary:disabled { border-color: #d3dee4; background: #eaf0f3; color: #80909d; opacity: .76; cursor: not-allowed; }
+.fief-primary { min-width: 137px; min-height: 46px; padding: 0 14px; font-size: 12px; font-weight: 800; }
 @media (max-width: 620px) {
   .fief-header { flex-basis: 70px; gap: 7px; padding-inline: 8px; }.fief-seal { width: 38px; height: 38px; flex-basis: 38px; }
   .fief-influence { min-width: 68px; padding-inline: 5px; }.fief-body { padding-inline: 8px; }.fief-candidates { min-width: 550px; gap: 7px; }

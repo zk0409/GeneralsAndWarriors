@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-26T20:00:00+00:00",
+  "generator": "assets_src/blender/v6_render_art.py",
+  "generatorSha256": "52c9c3728ab51035da5bca6181affa250e71f27543d4397f46d9b3f397307c26",
+  "attribution": "/models/actors/ATTRIBUTION.md",
+  "permissionSettings": "/models/actors/SOURCE_LICENSE_SETTINGS.json",
+  "sources": [
+    {
+      "id": "hero_ally",
+      "file": "public/models/actors/hero_ally.glb",
+      "sha256": "b2437c55a15fa0e310b3153e0d3a88b46f086ea3fd5e084c4e70419b77a32ed7",
+      "bytes": 1376592,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death",
+        "RideIdle",
+        "RideRun"
+      ],
+      "sourceModel": "VRM1_Constraint_Twist_Sample",
+      "sourceAuthor": "pixiv Inc.",
+      "licenseName": "VRM Public License 1.0",
+      "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
+      "sourcePermission": {
+        "allowAntisocialOrHateUsage": false,
+        "allowExcessivelySexualUsage": true,
+        "allowExcessivelyViolentUsage": true,
+        "allowPoliticalOrReligiousUsage": true,
+        "allowRedistribution": true,
+        "authors": [
+          "pixiv Inc."
+        ],
+        "avatarPermission": "everyone",
+        "commercialUsage": "corporation",
+        "copyrightInformation": "(c) 2022 pixiv Inc.",
+        "creditNotation": "unnecessary",
+        "licenseUrl": "https://vrm.dev/licenses/1.0/",
+        "modification": "allowModificationRedistribution",
+        "name": "VRM1_Constraint_Twist_Sample",
+        "thumbnailImage": 18,
+        "version": "v1.0.1"
+      }
+    },
+    {
+      "id": "troop_ally",
+      "file": "public/models/actors/troop_ally.glb",
+      "sha256": "fb4d4adeeb296a462f2042c44a06979d7b2a5ee9c0e01433064667c4343f18ed",
+      "bytes": 1243684,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death",
+        "RideIdle",
+        "RideRun"
+      ],
+      "sourceModel": "AvatarSample_C",
+      "sourceAuthor": "VRoid Project / pixiv Inc.",
+      "licenseName": "VRoid sample model terms (AvatarSample A/B/C)",
+      "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+      "sourcePermission": {
+        "version": "",
+        "author": "VRoid",
+        "contactInformation": "",
+        "reference": "",
+        "title": "AvatarSample_C",
+        "texture": 24,
+        "allowedUserName": "Everyone",
+        "violentUssageName": "Allow",
+        "sexualUssageName": "Allow",
+        "commercialUssageName": "Allow",
+        "otherPermissionUrl": "",
+        "licenseName": "Other",
+        "otherLicenseUrl": ""
+      }
+    },
+    {
+      "id": "ranger_ally",
+      "file": "public/models/actors/ranger_ally.glb",
+      "sha256": "1d83dcc8ad8064787101e58db9a62269f573fbd3187b55f4944b742f89fb82a8",
+      "bytes": 1215504,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death",
+        "RideIdle",
+        "RideRun"
+      ],
+      "sourceModel": "AvatarSample_A",
+      "sourceAuthor": "VRoid Project / pixiv Inc.",
+      "licenseName": "VRoid sample model terms (AvatarSample A/B/C)",
+      "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+      "sourcePermission": {
+        "version": "",
+        "author": "VRoid",
+        "contactInformation": "",
+        "reference": "",
+        "title": "AvatarSample_A",
+        "texture": 27,
+        "allowedUserName": "Everyone",
+        "violentUssageName": "Allow",
+        "sexualUssageName": "Allow",
+        "commercialUssageName": "Allow",
+        "otherPermissionUrl": "",
+        "licenseName": "Other",
+        "otherLicenseUrl": ""
+      }
+    },
+    {
+      "id": "hero_enemy",
+      "file": "public/models/actors/hero_enemy.glb",
+      "sha256": "ba505f15370353c76501181b67c4ee33833866908839cf2a8ec9c12b82c8d7c6",
+      "bytes": 1374216,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death",
+        "RideIdle",
+        "RideRun"
+      ],
+      "sourceModel": "VRM1_Constraint_Twist_Sample",
+      "sourceAuthor": "pixiv Inc.",
+      "licenseName": "VRM Public License 1.0",
+      "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
+      "sourcePermission": {
+        "allowAntisocialOrHateUsage": false,
+        "allowExcessivelySexualUsage": true,
+        "allowExcessivelyViolentUsage": true,
+        "allowPoliticalOrReligiousUsage": true,
+        "allowRedistribution": true,
+        "authors": [
+          "pixiv Inc."
+        ],
+        "avatarPermission": "everyone",
+        "commercialUsage": "corporation",
+        "copyrightInformation": "(c) 2022 pixiv Inc.",
+        "creditNotation": "unnecessary",
+        "licenseUrl": "https://vrm.dev/licenses/1.0/",
+        "modification": "allowModificationRedistribution",
+        "name": "VRM1_Constraint_Twist_Sample",
+        "thumbnailImage": 18,
+        "version": "v1.0.1"
+      }
+    },
+    {
+      "id": "troop_enemy",
+      "file": "public/models/actors/troop_enemy.glb",
+      "sha256": "3dc0cc1f03038def7be25cfaf3d78a785ac8b6443758daf84bb2ccb73ffeada4",
+      "bytes": 1242808,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death",
+        "RideIdle",
+        "RideRun"
+      ],
+      "sourceModel": "AvatarSample_C",
+      "sourceAuthor": "VRoid Project / pixiv Inc.",
+      "licenseName": "VRoid sample model terms (AvatarSample A/B/C)",
+      "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+      "sourcePermission": {
+        "version": "",
+        "author": "VRoid",
+        "contactInformation": "",
+        "reference": "",
+        "title": "AvatarSample_C",
+        "texture": 24,
+        "allowedUserName": "Everyone",
+        "violentUssageName": "Allow",
+        "sexualUssageName": "Allow",
+        "commercialUssageName": "Allow",
+        "otherPermissionUrl": "",
+        "licenseName": "Other",
+        "otherLicenseUrl": ""
+      }
+    },
+    {
+      "id": "ranger_enemy",
+      "file": "public/models/actors/ranger_enemy.glb",
+      "sha256": "90faa6e729415e92cd3fe09cfdeb2e6d915fcb09bdf752ed997736a675162453",
+      "bytes": 1215200,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death",
+        "RideIdle",
+        "RideRun"
+      ],
+      "sourceModel": "AvatarSample_A",
+      "sourceAuthor": "VRoid Project / pixiv Inc.",
+      "licenseName": "VRoid sample model terms (AvatarSample A/B/C)",
+      "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+      "sourcePermission": {
+        "version": "",
+        "author": "VRoid",
+        "contactInformation": "",
+        "reference": "",
+        "title": "AvatarSample_A",
+        "texture": 27,
+        "allowedUserName": "Everyone",
+        "violentUssageName": "Allow",
+        "sexualUssageName": "Allow",
+        "commercialUssageName": "Allow",
+        "otherPermissionUrl": "",
+        "licenseName": "Other",
+        "otherLicenseUrl": ""
+      }
+    },
+    {
+      "id": "overworld-kit",
+      "file": "public/models/overworld/overworld.glb",
+      "sha256": "a75c896cc45637ccde572d04290912720616a57ac7241975a0cf213fb19b7879",
+      "bytes": 269508,
+      "sourceAuthor": "Project authors",
+      "sourceType": "locally authored project geometry",
+      "sourceScript": "assets_src/blender/build_assets.py",
+      "sourceScriptSha256": "9d6df16d061c5828fd904cf064d1cfa2daf7038b86e6ca96c71a6dc5b8b572fa",
+      "renderedAssetIds": [
+        "ivory-fortress",
+        "storybook-city",
+        "windmill-village",
+        "tree-round",
+        "tree-pine",
+        "tree-cherry"
+      ],
+      "licenseName": "No separate asset license declared by the project"
+    },
+    {
+      "id": "equipment-sword",
+      "file": "public/models/equipment/equipment_v6.glb",
+      "sha256": "7b3196317eb53dfc4c8bb18b85e6f4dd1fb75b6a75f8bfc7c4db7c13afa2d5f8",
+      "bytes": 389692,
+      "sourceAuthor": "Project authors",
+      "sourceType": "locally authored project geometry",
+      "sourceScript": "assets_src/blender/v6_build_equipment.py",
+      "sourceScriptSha256": "cf93483ea9bd19098f2f0aa0a360248259a28cc600f220049e4b41332104c793",
+      "renderedAssetIds": [
+        "sword"
+      ],
+      "licenseName": "No separate asset license declared by the project"
+    },
+    {
+      "id": "menu-illustration",
+      "file": "assets_src/art/menu-keyart.svg",
+      "sha256": "6c5964871a3886ee2125965be0392f3956ef09a07848428c41d4bb16546201ff",
+      "bytes": 40585,
+      "sourceAuthor": "Project authors",
+      "sourceType": "Original editable vector illustration",
+      "licenseName": "No separate asset license declared by the project"
+    }
+  ],
+  "images": [
+    {
+      "id": "empire",
+      "file": "public/art/portraits/empire.png",
+      "sha256": "a661ea2d82e32ffb7c612420ec01ec7d86a55f7718863da1cb1415a0ddaafb18",
+      "actors": [
+        "hero_ally"
+      ]
+    },
+    {
+      "id": "vlandia",
+      "file": "public/art/portraits/vlandia.png",
+      "sha256": "5d19fb4f695164209f898867961bbe8e68d4d998271db9cf1bdb261fd942740a",
+      "actors": [
+        "troop_ally"
+      ]
+    },
+    {
+      "id": "sturgia",
+      "file": "public/art/portraits/sturgia.png",
+      "sha256": "a8ccd34e4429a1cd4b554d5b65672febe07718a7c3f1484f551c58c9677db17a",
+      "actors": [
+        "hero_enemy"
+      ]
+    },
+    {
+      "id": "khuzait",
+      "file": "public/art/portraits/khuzait.png",
+      "sha256": "75be599f520b3fddfd36b75c431de32766d8d33f3793cfeee7c02ba50de4eb8c",
+      "actors": [
+        "ranger_enemy"
+      ]
+    },
+    {
+      "id": "aserai",
+      "file": "public/art/portraits/aserai.png",
+      "sha256": "dc02312783bd73c7a09c4bb11a6962d9ea5a41d65067bbc2ced417ef6ba40d38",
+      "actors": [
+        "troop_enemy"
+      ]
+    },
+    {
+      "id": "battania",
+      "file": "public/art/portraits/battania.png",
+      "sha256": "c7efe0bd4bcb0e0f4786da57e91aa2d59070682cea0f576ded6c9f231198c4ad",
+      "actors": [
+        "ranger_ally"
+      ]
+    },
+    {
+      "id": "commander",
+      "file": "public/art/portraits/commander.png",
+      "sha256": "71d31403c00744cfcbaa623cfb5c6b9da1b3fb58d88b5d4e64b2bb0cee31c122",
+      "actors": [
+        "hero_ally"
+      ]
+    },
+    {
+      "id": "ranger",
+      "file": "public/art/portraits/ranger.png",
+      "sha256": "e1a2533ca10ca4a1d48b7038170a2a73e9eb29a88e78e0573b37b32b22578c34",
+      "actors": [
+        "ranger_ally"
+      ]
+    },
+    {
+      "id": "noble",
+      "file": "public/art/portraits/noble.png",
+      "sha256": "fc685b04f092943a06eca6cc50034acc0cfaf06f5f1aaf7fc56f6bcc21b60b4b",
+      "actors": [
+        "troop_ally"
+      ]
+    },
+    {
+      "id": "enemy",
+      "file": "public/art/portraits/enemy.png",
+      "sha256": "245204798e31822d8aa59c22a0fa6cb21373e2317cf4b412914c4d7ca6c43a33",
+      "actors": [
+        "hero_enemy"
+      ]
+    },
+    {
+      "id": "menu-keyart",
+      "file": "public/art/keyart/menu-keyart.png",
+      "sha256": "17ca4a7132d3659a3c749042a7340112d28723804e22f0a6b16ae225dbf86e0e",
+      "source": "menu-illustration",
+      "generator": "scripts/build-menu-illustration.py",
+      "generatorSha256": "8e4de3443f25fa8cdf59196edcfafc1ca64ba63a58018ce249de95fc9d278fd7",
+      "rasterizer": "resvg-py 0.6.0, Pillow 13.0.0"
+    }
+  ],
+  "menuGenerator": "scripts/build-menu-illustration.py",
+  "menuGeneratorSha256": "8e4de3443f25fa8cdf59196edcfafc1ca64ba63a58018ce249de95fc9d278fd7",
+  "menuRasterizer": "resvg-py 0.6.0, Pillow 13.0.0"
+}

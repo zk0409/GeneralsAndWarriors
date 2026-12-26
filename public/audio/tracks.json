@@ -1,3 +1,18 @@
 {
-  "tracks": []
+  "version": 1,
+  "format": "WAV PCM 16-bit stereo, 22050 Hz",
+  "tracks": ["main_menu", "overworld", "battle"],
+  "files": {
+    "main_menu": "/audio/bgm_main_menu.wav",
+    "overworld": "/audio/bgm_overworld.wav",
+    "battle": "/audio/bgm_battle.wav"
+  },
+  "effects": {
+    "sword": "/audio/sfx_sword.wav",
+    "hoofbeat": "/audio/sfx_hoofbeat.wav",
+    "arrow": "/audio/sfx_arrow.wav",
+    "warcry": "/audio/sfx_warcry.wav",
+    "crystal": "/audio/sfx_crystal.wav",
+    "click": "/audio/sfx_click.wav"
+  }
 }

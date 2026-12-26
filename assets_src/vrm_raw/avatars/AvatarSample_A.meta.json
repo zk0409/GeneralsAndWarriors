@@ -1,0 +1,322 @@
+{
+  "name": "AvatarSample_A",
+  "file": "assets_src/vrm_raw/avatars/AvatarSample_A.vrm",
+  "sourceRepo": "madjin/vrm-samples",
+  "sourceCommit": "e16eb187100149a315ad92c3c9968f1d5baa6c7d",
+  "sourcePath": "vroid/stable/AvatarSample_A.vrm",
+  "sourceUrl": "https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_A.vrm",
+  "downloadUrl": "https://raw.githubusercontent.com/madjin/vrm-samples/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_A.vrm",
+  "bytes": 15096320,
+  "sha256": "b86b0b8a66d48911431d6f920a5211a974226f83aa672eca3f3dfade58ac346e",
+  "glbVersion": 2,
+  "triangleCount": 24854,
+  "meshCount": 3,
+  "materialsCount": 17,
+  "skinCount": 3,
+  "bounds": {
+    "min": [
+      -0.683464765548706,
+      -0.05489712953567505,
+      -0.13628864288330078
+    ],
+    "max": [
+      0.6834984421730042,
+      1.5582036972045898,
+      0.3079202473163605
+    ],
+    "size": [
+      1.3669632077217102,
+      1.613100826740265,
+      0.44420889019966125
+    ],
+    "vertexCount": 664061
+  },
+  "humanoid": [
+    {
+      "bone": "hips",
+      "node": 3,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftUpperLeg",
+      "node": 95,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightUpperLeg",
+      "node": 100,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftLowerLeg",
+      "node": 96,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightLowerLeg",
+      "node": 101,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftFoot",
+      "node": 97,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightFoot",
+      "node": 102,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "spine",
+      "node": 4,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "chest",
+      "node": 5,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "neck",
+      "node": 19,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "head",
+      "node": 20,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftShoulder",
+      "node": 47,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightShoulder",
+      "node": 71,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftUpperArm",
+      "node": 48,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightUpperArm",
+      "node": 72,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftLowerArm",
+      "node": 49,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightLowerArm",
+      "node": 73,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftHand",
+      "node": 50,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightHand",
+      "node": 74,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftToes",
+      "node": 98,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightToes",
+      "node": 103,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftEye",
+      "node": 21,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightEye",
+      "node": 22,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftThumbProximal",
+      "node": 67,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftThumbIntermediate",
+      "node": 68,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftThumbDistal",
+      "node": 69,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftIndexProximal",
+      "node": 51,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftIndexIntermediate",
+      "node": 52,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftIndexDistal",
+      "node": 53,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftMiddleProximal",
+      "node": 59,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftMiddleIntermediate",
+      "node": 60,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftMiddleDistal",
+      "node": 61,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftRingProximal",
+      "node": 63,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftRingIntermediate",
+      "node": 64,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftRingDistal",
+      "node": 65,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftLittleProximal",
+      "node": 55,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftLittleIntermediate",
+      "node": 56,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "leftLittleDistal",
+      "node": 57,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightThumbProximal",
+      "node": 91,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightThumbIntermediate",
+      "node": 92,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightThumbDistal",
+      "node": 93,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightIndexProximal",
+      "node": 75,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightIndexIntermediate",
+      "node": 76,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightIndexDistal",
+      "node": 77,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightMiddleProximal",
+      "node": 83,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightMiddleIntermediate",
+      "node": 84,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightMiddleDistal",
+      "node": 85,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightRingProximal",
+      "node": 87,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightRingIntermediate",
+      "node": 88,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightRingDistal",
+      "node": 89,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightLittleProximal",
+      "node": 79,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightLittleIntermediate",
+      "node": 80,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "rightLittleDistal",
+      "node": 81,
+      "useDefaultValues": true
+    },
+    {
+      "bone": "upperChest",
+      "node": 6,
+      "useDefaultValues": true
+    }
+  ],
+  "humanoidBoneCount": 54,
+  "meta": {
+    "version": "",
+    "author": "VRoid",
+    "contactInformation": "",
+    "reference": "",
+    "title": "AvatarSample_A",
+    "texture": 27,
+    "allowedUserName": "Everyone",
+    "violentUssageName": "Allow",
+    "sexualUssageName": "Allow",
+    "commercialUssageName": "Allow",
+    "otherPermissionUrl": "",
+    "licenseName": "Other",
+    "otherLicenseUrl": ""
+  }
+}

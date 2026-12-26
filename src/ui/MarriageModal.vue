@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CharacterPortrait from './CharacterPortrait.vue'
 // 婚姻簿只展示父级提供的家族状态，并将提亲请求交给父级裁定。
 defineProps<{
   modelValue: boolean
@@ -55,7 +56,7 @@ function closeModal(): void {
       <div class="scroll-body min-h-0 flex-1 overflow-y-auto">
         <section v-if="currentSpouse" class="mx-auto grid max-w-3xl gap-3 md:grid-cols-[minmax(13rem,0.8fr)_minmax(0,1.2fr)]">
           <div class="ledger flex min-h-52 flex-col items-center justify-center border-[#c5a162] bg-gradient-to-br from-[#fff7e2] via-[#ead7ad] to-[#c6a36a] text-center">
-            <div class="grid h-24 w-24 place-items-center rounded-full border-4 border-[#e3c27a] bg-gradient-to-br from-[#fffdf4] to-[#f7e4b5] text-4xl text-[#a87422] shadow-[0_5px_16px_#657e8e29]" aria-hidden="true">♔</div>
+            <CharacterPortrait :portrait-id="currentSpouse.id" :alt="`${currentSpouse.name}立绘`" />
             <p class="mt-3 text-xs tracking-[0.2em] text-[#76522a]">王室配偶</p>
             <h3 class="mt-1 text-xl font-extrabold">{{ currentSpouse.name }}</h3>
             <p class="text-sm text-[#59462d]">{{ currentSpouse.clanName }} · {{ currentSpouse.cultureName }}</p>
@@ -87,7 +88,7 @@ function closeModal(): void {
           <div class="grid gap-3 md:grid-cols-2">
             <article v-for="candidate in candidates" :key="candidate.id" class="flex min-w-0 flex-col border border-[#96703e]/45 bg-gradient-to-br from-[#fff9e9] to-[#e8d6b1] p-3 shadow-[0_2px_8px_#5c3d1815]">
               <div class="flex items-start gap-3">
-                <div class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 border-[#e3c27a] bg-gradient-to-br from-[#fffdf4] to-[#f7e4b5] text-2xl text-[#a87422]" aria-hidden="true">✦</div>
+                <CharacterPortrait :portrait-id="candidate.id" :alt="`${candidate.name}立绘`" compact />
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-baseline justify-between gap-x-2">
                     <h4 class="text-base font-extrabold">{{ candidate.name }}</h4>

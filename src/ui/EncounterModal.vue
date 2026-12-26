@@ -7,6 +7,8 @@ import { useWorldStore } from '../store/useWorldStore'
 import type { EncounterAssessment } from '../types/overworld'
 import type { TroopStack, UrgentDefenseAlert } from '../types/game'
 import type { TroopConfig } from '../types/battle'
+import CharacterPortrait from './CharacterPortrait.vue'
+import GameIcon from './GameIcon.vue'
 
 const props = defineProps<{
   modelValue: boolean
@@ -42,6 +44,9 @@ const canPersuade = computed(() => props.assessment?.encounterType === 'lord'
   && (game.politicalRank === 'ruler' || game.politicalRank === 'vassal'))
 const armySupport = computed(() => game.activeArmy?.status === 'active' ? game.getArmyBattleReinforcements() : null)
 const faction = computed(() => factions.find(entry => entry.id === props.assessment?.factionId))
+const encounterPortraitId = computed(() => props.assessment?.encounterType === 'lord'
+  ? props.assessment.enemyPartyId
+  : props.assessment?.factionId ?? 'ranger')
 const maxPower = computed(() => Math.max(1, (props.assessment?.playerPower ?? 0) + (props.assessment?.estimatedPower ?? 0)))
 const playerWidth = computed(() => `${Math.min(100, ((props.assessment?.playerPower ?? 0) / maxPower.value) * 100)}%`)
 const enemyWidth = computed(() => `${Math.min(100, ((props.assessment?.estimatedPower ?? 0) / maxPower.value) * 100)}%`)
@@ -100,6 +105,16 @@ function chooseReliefBreakIn(): void {
         <button :aria-label="friendly ? '礼貌告辞' : retreatLabel" @click="retreat">×</button>
       </header>
       <div class="scroll-body min-h-0 flex-1 space-y-3 overflow-y-auto">
+        <section class="encounter-identity ledger">
+          <CharacterPortrait :portrait-id="encounterPortraitId" :alt="`${enemyName}半身立绘`" class="encounter-portrait" />
+          <div class="min-w-0">
+            <p class="mb-1 text-[9px] tracking-[.2em] text-[#927848]">{{ friendly ? 'LORD OF THE REALM' : 'THE ENCOUNTER' }}</p>
+            <h3 class="text-lg font-bold text-[#53666b]">{{ enemyName }}</h3>
+            <p class="mt-1 text-xs text-[#728388]">{{ faction?.name ?? (mode === 'hideout' ? '荒野匪巢' : '荒野势力') }} · {{ friendly ? '领主来访' : mode === 'hideout' ? '月夜突袭' : '列阵相对' }}</p>
+            <p class="mt-2 text-xs leading-5">{{ friendly ? '向你举手致意，等待你的来意。' : '斥候送来最新军情。审视对方阵容，选择你的战术。' }}</p>
+          </div>
+          <GameIcon class="encounter-seal" :name="friendly ? 'banner' : 'sword'" :size="32" />
+        </section>
         <section v-if="aiSiegeAlert" class="ledger space-y-1 text-xs">
           <h3 class="font-bold text-[#8d3026]">{{ aiSiegeAlert.townName }}正遭围攻</h3>
           <p>围城进度 {{ Math.round(aiSiegeAlert.progress * 100) }}% · 守军粮草约 {{ aiSiegeAlert.defenderFoodDays.toFixed(1) }} 天</p>
@@ -121,7 +136,7 @@ function chooseReliefBreakIn(): void {
           <h3 class="font-bold">{{ friendly ? faction?.name : mode === 'hideout' ? '匪巢守敌' : '敌军编制' }} · {{ totalEnemy }} 人</h3>
           <div class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
             <div v-for="stack in enemyTroops" :key="stack.troopId" class="flex justify-between border-b border-[#9C7639]/20 text-xs">
-              <span>{{ troopName(stack) }}</span><b>{{ stack.count + stack.wounded }} 人<span v-if="stack.wounded"> · 伤 {{ stack.wounded }}</span></b>
+              <span><GameIcon :name="troops.find(troop => troop.id === stack.troopId)?.isHorseArcher ? 'horse-archer' : troops.find(troop => troop.id === stack.troopId)?.squadType ?? 'infantry'" :size="15" /> {{ troopName(stack) }}</span><b>{{ stack.count + stack.wounded }} 人<span v-if="stack.wounded"> · 伤 {{ stack.wounded }}</span></b>
             </div>
           </div>
         </section>
@@ -147,3 +162,15 @@ function chooseReliefBreakIn(): void {
     </section>
   </div>
 </template>
+
+<style scoped>
+.encounter-identity { display:flex; align-items:center; position:relative; gap:17px; padding:10px 15px 10px 10px; background:linear-gradient(110deg,#f1f8f2d9,#fffdf5b3); }
+.encounter-portrait { width:96px; height:120px; }
+.encounter-seal { position:absolute; right:13px; top:10px; opacity:.2; }
+@media (orientation:landscape) and (max-height:430px) {
+  .encounter-identity { gap:12px; padding:7px 12px 7px 7px; }
+  .encounter-portrait { width:64px; height:80px; }
+  .encounter-identity h3 { font-size:16px; }
+  .encounter-identity p { margin-top:3px; line-height:1.5; }
+}
+</style>

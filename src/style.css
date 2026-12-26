@@ -69,49 +69,54 @@ select {
   outline-offset: 2px;
 }
 
-/* 圆润磨砂操作键；暖金主按钮和天青次按钮在所有面板中共用。 */
+/* 奶白琉璃、鎏金窄描边与轻触回弹作为全局操作基调。 */
 button {
   cursor: pointer;
   touch-action: manipulation;
-  border: 1px solid #81c4df;
-  border-radius: 14px;
-  color: #28516d;
+  border: 1px solid #d7c393;
+  border-radius: 13px;
+  color: #4c5b67;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 48%),
-    linear-gradient(135deg, #d7f3ff, #a8e1f5 58%, #8acbe8);
+    linear-gradient(165deg, rgba(255, 255, 255, .96), rgba(255, 255, 255, .26) 38%, transparent 68%),
+    linear-gradient(145deg, #fffefa, #f4efdf 68%, #eee8d7);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .95),
-    inset 0 -2px 0 rgba(46, 127, 166, .12),
-    0 3px 8px rgba(62, 124, 154, .15);
+    inset 0 1px 0 rgba(255, 255, 255, .98),
+    inset 0 0 0 2px rgba(255, 255, 255, .26),
+    inset 0 -2px 0 rgba(139, 115, 70, .09),
+    0 3px 8px rgba(78, 87, 89, .12);
   text-shadow: none;
-  transition: scale .16s cubic-bezier(.2, 1.4, .45, 1), filter .16s, box-shadow .16s;
+  transition: scale .22s cubic-bezier(.2, 1.35, .35, 1), filter .18s, box-shadow .22s;
 }
 
 button.primary,
 button[aria-pressed=true] {
-  border-color: #e1aa4d;
+  border-color: #d4a74f;
   color: #fffdf5;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, .36), rgba(255, 255, 255, 0) 43%),
-    linear-gradient(135deg, #ffc95e, #f0a63e 58%, #e98a36);
+    linear-gradient(135deg, #f5c766, #e7aa4c 58%, #da913f);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .78),
     inset 0 -2px 0 rgba(152, 81, 25, .16),
-    0 4px 10px rgba(202, 126, 44, .18);
+    0 4px 11px rgba(174, 120, 48, .2);
   text-shadow: 0 1px 1px rgba(116, 65, 25, .3);
 }
 
 button.primary { font-weight: 700; }
-button:enabled:hover { filter: brightness(1.04) saturate(1.06); }
+button:enabled:hover {
+  filter: brightness(1.035) saturate(1.035);
+  box-shadow: inset 0 1px #fff, 0 6px 14px rgb(112 104 77 / 17%);
+}
 button:enabled:active { scale: .92; filter: brightness(.97); }
+button:enabled[aria-pressed=true] { filter: saturate(1.1) brightness(1.01); }
 button:disabled {
-  border-color: #cfdae2;
-  color: #81909d;
+  border-color: #d8d2c5;
+  color: #8b918f;
   opacity: .76;
   filter: none;
   cursor: not-allowed;
-  background: linear-gradient(135deg, #e9eff3, #d9e3e9);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+  background: linear-gradient(135deg, #f3f2ec, #e6e4dc);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .82);
   text-shadow: none;
 }
 
@@ -163,19 +168,51 @@ button:disabled {
 }
 
 /* 细金菱形压住四角，作为所有卷轴弹窗共用的轻量纹样。 */
-.scroll-panel::before {
-  --gilt-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 1 11 6 6 11 1 6Z' fill='none' stroke='%23cba65d' stroke-width='.8'/%3E%3C/svg%3E");
+.gilt-panel { position: relative; }
+.scroll-panel::before,
+.gilt-panel::before,
+.veil > [role="dialog"]::before,
+.fief-veil > [role="dialog"]::before,
+.persuasion-veil > [role="dialog"]::before,
+.siege-veil > [role="dialog"]::before,
+.victory-veil > [role="dialog"]::before,
+.siege-overlay > .panel-frame::before {
   content: "";
   position: absolute;
-  inset: 5px;
+  inset: 3px;
   z-index: 3;
   pointer-events: none;
-  opacity: .8;
+  opacity: .78;
   background:
-    var(--gilt-corner) left top / 9px 9px no-repeat,
-    var(--gilt-corner) right top / 9px 9px no-repeat,
-    var(--gilt-corner) left bottom / 9px 9px no-repeat,
-    var(--gilt-corner) right bottom / 9px 9px no-repeat;
+    url("/art/icons/frame-corner-tl.svg") left top / 46px 46px no-repeat,
+    url("/art/icons/frame-corner-tr.svg") right top / 46px 46px no-repeat,
+    url("/art/icons/frame-corner-bl.svg") left bottom / 46px 46px no-repeat,
+    url("/art/icons/frame-corner-br.svg") right bottom / 46px 46px no-repeat;
+}
+
+.siege-overlay > .panel-frame { position: relative; }
+.scroll-panel::before,
+.gilt-panel::before,
+.veil > [role="dialog"]::before,
+.fief-veil > [role="dialog"]::before,
+.persuasion-veil > [role="dialog"]::before,
+.siege-veil > [role="dialog"]::before,
+.victory-veil > [role="dialog"]::before,
+.siege-overlay > .panel-frame::before { z-index: 8; }
+
+.veil > [role="dialog"] button.primary,
+.fief-veil > [role="dialog"] button.primary,
+.persuasion-veil > [role="dialog"] button.primary,
+.siege-veil > [role="dialog"] button.primary,
+.victory-veil > [role="dialog"] button.primary,
+.siege-overlay button.primary {
+  border-color: #d4a74f;
+  color: #fffdf5;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .36), rgba(255, 255, 255, 0) 43%),
+    linear-gradient(135deg, #f5c766, #e7aa4c 58%, #da913f);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .78), inset 0 -2px 0 rgba(152, 81, 25, .16), 0 4px 11px rgba(174, 120, 48, .2);
+  text-shadow: 0 1px 1px rgba(116, 65, 25, .3);
 }
 
 .scroll-panel > header,

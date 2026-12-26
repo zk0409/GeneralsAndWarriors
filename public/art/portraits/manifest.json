@@ -1,3 +1,74 @@
 {
-  "portraits": []
+  "version": 1,
+  "portraits": [
+    {
+      "id": "empire",
+      "src": "/art/portraits/empire.png",
+      "alt": "帝国将领",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "vlandia",
+      "src": "/art/portraits/vlandia.png",
+      "alt": "瓦兰迪亚骑士",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "sturgia",
+      "src": "/art/portraits/sturgia.png",
+      "alt": "斯特吉亚将领",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "khuzait",
+      "src": "/art/portraits/khuzait.png",
+      "alt": "库赛特游骑",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "aserai",
+      "src": "/art/portraits/aserai.png",
+      "alt": "阿塞莱武士",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "battania",
+      "src": "/art/portraits/battania.png",
+      "alt": "巴旦尼亚游侠",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "commander",
+      "src": "/art/portraits/commander.png",
+      "alt": "披风统帅",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "ranger",
+      "src": "/art/portraits/ranger.png",
+      "alt": "森林斥候",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "noble",
+      "src": "/art/portraits/noble.png",
+      "alt": "贵族骑士",
+      "focalPoint": "50% 22%"
+    },
+    {
+      "id": "enemy",
+      "src": "/art/portraits/enemy.png",
+      "alt": "敌军将领",
+      "focalPoint": "50% 22%"
+    }
+  ],
+  "aliases": {
+    "hero_ally": "commander",
+    "troop_ally": "noble",
+    "ranger_ally": "ranger",
+    "hero_enemy": "enemy",
+    "troop_enemy": "aserai",
+    "ranger_enemy": "khuzait"
+  },
+  "defaultPortrait": "empire"
 }

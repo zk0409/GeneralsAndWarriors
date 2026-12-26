@@ -18,23 +18,23 @@
       "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
       "attributionRequired": false,
       "heightMeters": 1.8,
-      "highTriangles": 9631,
+      "highTriangles": 9995,
       "highMaterials": 2,
-      "highBytes": 1203592,
+      "highBytes": 1376592,
       "highFile": "public/models/actors/hero_ally.glb",
       "lodPoses": [
         {
           "name": "Actor_LOD_Idle",
-          "triangles": 2299,
+          "triangles": 2294,
           "materials": 1
         },
         {
           "name": "Actor_LOD_Run",
-          "triangles": 2299,
+          "triangles": 2295,
           "materials": 1
         }
       ],
-      "lodBytes": 758104,
+      "lodBytes": 725580,
       "lodFile": "public/models/actors/hero_ally_lod.glb",
       "animations": [
         {
@@ -70,6 +70,20 @@
           "frames": [
             1,
             30
+          ]
+        },
+        {
+          "name": "RideIdle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "RideRun",
+          "frames": [
+            1,
+            25
           ]
         }
       ],
@@ -186,8 +200,8 @@
             0.7734458446502686
           ],
           "y": [
-            -0.23256230354309082,
-            0.2750000059604645
+            -0.2360825538635254,
+            0.2736133635044098
           ],
           "z": [
             -1.7509115423308685e-05,
@@ -198,31 +212,31 @@
       "neckOverlap": 0.26000547409057617
     },
     "troop_ally": {
-      "source": "AvatarSample_B",
+      "source": "AvatarSample_C",
       "authors": [
-        "VRoid Project"
+        "VRoid Project / pixiv Inc."
       ],
-      "license": "VRM Public License 1.0",
-      "licenseUrl": "https://vrm.dev/licenses/1.0/",
+      "license": "VRoid sample model terms (AvatarSample A/B/C)",
+      "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
       "attributionRequired": false,
       "heightMeters": 1.8,
-      "highTriangles": 9744,
+      "highTriangles": 9995,
       "highMaterials": 2,
-      "highBytes": 1236028,
+      "highBytes": 1243684,
       "highFile": "public/models/actors/troop_ally.glb",
       "lodPoses": [
         {
           "name": "Actor_LOD_Idle",
-          "triangles": 2300,
+          "triangles": 2298,
           "materials": 1
         },
         {
           "name": "Actor_LOD_Run",
-          "triangles": 2300,
+          "triangles": 2299,
           "materials": 1
         }
       ],
-      "lodBytes": 987088,
+      "lodBytes": 787156,
       "lodFile": "public/models/actors/troop_ally_lod.glb",
       "animations": [
         {
@@ -259,35 +273,48 @@
             1,
             30
           ]
+        },
+        {
+          "name": "RideIdle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "RideRun",
+          "frames": [
+            1,
+            25
+          ]
         }
       ],
       "humanoidBones": {
         "hips": "J_Bip_C_Hips",
+        "leftUpperLeg": "J_Bip_L_UpperLeg",
+        "rightUpperLeg": "J_Bip_R_UpperLeg",
+        "leftLowerLeg": "J_Bip_L_LowerLeg",
+        "rightLowerLeg": "J_Bip_R_LowerLeg",
+        "leftFoot": "J_Bip_L_Foot",
+        "rightFoot": "J_Bip_R_Foot",
         "spine": "J_Bip_C_Spine",
         "chest": "J_Bip_C_Chest",
-        "upperChest": "J_Bip_C_UpperChest",
         "neck": "J_Bip_C_Neck",
         "head": "J_Bip_C_Head",
+        "leftShoulder": "J_Bip_L_Shoulder",
+        "rightShoulder": "J_Bip_R_Shoulder",
+        "leftUpperArm": "J_Bip_L_UpperArm",
+        "rightUpperArm": "J_Bip_R_UpperArm",
+        "leftLowerArm": "J_Bip_L_LowerArm",
+        "rightLowerArm": "J_Bip_R_LowerArm",
+        "leftHand": "J_Bip_L_Hand",
+        "rightHand": "J_Bip_R_Hand",
+        "leftToes": "J_Bip_L_ToeBase",
+        "rightToes": "J_Bip_R_ToeBase",
         "leftEye": "J_Adj_L_FaceEye",
         "rightEye": "J_Adj_R_FaceEye",
-        "leftUpperLeg": "J_Bip_L_UpperLeg",
-        "leftLowerLeg": "J_Bip_L_LowerLeg",
-        "leftFoot": "J_Bip_L_Foot",
-        "leftToes": "J_Bip_L_ToeBase",
-        "rightUpperLeg": "J_Bip_R_UpperLeg",
-        "rightLowerLeg": "J_Bip_R_LowerLeg",
-        "rightFoot": "J_Bip_R_Foot",
-        "rightToes": "J_Bip_R_ToeBase",
-        "leftShoulder": "J_Bip_L_Shoulder",
-        "leftUpperArm": "J_Bip_L_UpperArm",
-        "leftLowerArm": "J_Bip_L_LowerArm",
-        "leftHand": "J_Bip_L_Hand",
-        "rightShoulder": "J_Bip_R_Shoulder",
-        "rightUpperArm": "J_Bip_R_UpperArm",
-        "rightLowerArm": "J_Bip_R_LowerArm",
-        "rightHand": "J_Bip_R_Hand",
-        "leftThumbMetacarpal": "J_Bip_L_Thumb1",
-        "leftThumbProximal": "J_Bip_L_Thumb2",
+        "leftThumbProximal": "J_Bip_L_Thumb1",
+        "leftThumbIntermediate": "J_Bip_L_Thumb2",
         "leftThumbDistal": "J_Bip_L_Thumb3",
         "leftIndexProximal": "J_Bip_L_Index1",
         "leftIndexIntermediate": "J_Bip_L_Index2",
@@ -301,8 +328,8 @@
         "leftLittleProximal": "J_Bip_L_Little1",
         "leftLittleIntermediate": "J_Bip_L_Little2",
         "leftLittleDistal": "J_Bip_L_Little3",
-        "rightThumbMetacarpal": "J_Bip_R_Thumb1",
-        "rightThumbProximal": "J_Bip_R_Thumb2",
+        "rightThumbProximal": "J_Bip_R_Thumb1",
+        "rightThumbIntermediate": "J_Bip_R_Thumb2",
         "rightThumbDistal": "J_Bip_R_Thumb3",
         "rightIndexProximal": "J_Bip_R_Index1",
         "rightIndexIntermediate": "J_Bip_R_Index2",
@@ -315,40 +342,208 @@
         "rightRingDistal": "J_Bip_R_Ring3",
         "rightLittleProximal": "J_Bip_R_Little1",
         "rightLittleIntermediate": "J_Bip_R_Little2",
-        "rightLittleDistal": "J_Bip_R_Little3"
+        "rightLittleDistal": "J_Bip_R_Little3",
+        "upperChest": "J_Bip_C_UpperChest"
       },
       "constraintHelperWeightRemap": {},
       "verifiedBounds": {
         "SM_troop_ally_FaceSkin": {
           "x": [
-            -0.10537657886743546,
-            0.10537649691104889
+            -0.10112942010164261,
+            0.10006942600011826
           ],
           "y": [
-            -0.11066077649593353,
-            0.052061498165130615
+            -0.12747535109519958,
+            0.015478456392884254
           ],
           "z": [
-            1.4647493362426758,
-            1.709367036819458
+            1.543074607849121,
+            1.7773288488388062
           ]
         },
         "SM_troop_ally_BodyHair": {
           "x": [
-            -0.765841543674469,
-            0.765841543674469
+            -0.8124474287033081,
+            0.8113864064216614
           ],
           "y": [
-            -0.2023489624261856,
-            0.3780270516872406
+            -0.18695186078548431,
+            0.2749999761581421
           ],
           "z": [
             0.0,
-            1.7999169826507568
+            1.8003944158554077
           ]
         }
       },
-      "neckOverlap": 0.24461770057678223
+      "neckOverlap": 0.23425424098968506
+    },
+    "ranger_ally": {
+      "source": "AvatarSample_A",
+      "authors": [
+        "VRoid Project / pixiv Inc."
+      ],
+      "license": "VRoid sample model terms (AvatarSample A/B/C)",
+      "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+      "attributionRequired": false,
+      "heightMeters": 1.8,
+      "highTriangles": 9550,
+      "highMaterials": 2,
+      "highBytes": 1215504,
+      "highFile": "public/models/actors/ranger_ally.glb",
+      "lodPoses": [
+        {
+          "name": "Actor_LOD_Idle",
+          "triangles": 2289,
+          "materials": 1
+        },
+        {
+          "name": "Actor_LOD_Run",
+          "triangles": 2289,
+          "materials": 1
+        }
+      ],
+      "lodBytes": 785612,
+      "lodFile": "public/models/actors/ranger_ally_lod.glb",
+      "animations": [
+        {
+          "name": "Idle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "Run",
+          "frames": [
+            1,
+            25
+          ]
+        },
+        {
+          "name": "Attack",
+          "frames": [
+            1,
+            25
+          ]
+        },
+        {
+          "name": "Block",
+          "frames": [
+            1,
+            31
+          ]
+        },
+        {
+          "name": "Death",
+          "frames": [
+            1,
+            30
+          ]
+        },
+        {
+          "name": "RideIdle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "RideRun",
+          "frames": [
+            1,
+            25
+          ]
+        }
+      ],
+      "humanoidBones": {
+        "hips": "J_Bip_C_Hips",
+        "leftUpperLeg": "J_Bip_L_UpperLeg",
+        "rightUpperLeg": "J_Bip_R_UpperLeg",
+        "leftLowerLeg": "J_Bip_L_LowerLeg",
+        "rightLowerLeg": "J_Bip_R_LowerLeg",
+        "leftFoot": "J_Bip_L_Foot",
+        "rightFoot": "J_Bip_R_Foot",
+        "spine": "J_Bip_C_Spine",
+        "chest": "J_Bip_C_Chest",
+        "neck": "J_Bip_C_Neck",
+        "head": "J_Bip_C_Head",
+        "leftShoulder": "J_Bip_L_Shoulder",
+        "rightShoulder": "J_Bip_R_Shoulder",
+        "leftUpperArm": "J_Bip_L_UpperArm",
+        "rightUpperArm": "J_Bip_R_UpperArm",
+        "leftLowerArm": "J_Bip_L_LowerArm",
+        "rightLowerArm": "J_Bip_R_LowerArm",
+        "leftHand": "J_Bip_L_Hand",
+        "rightHand": "J_Bip_R_Hand",
+        "leftToes": "J_Bip_L_ToeBase",
+        "rightToes": "J_Bip_R_ToeBase",
+        "leftEye": "J_Adj_L_FaceEye",
+        "rightEye": "J_Adj_R_FaceEye",
+        "leftThumbProximal": "J_Bip_L_Thumb1",
+        "leftThumbIntermediate": "J_Bip_L_Thumb2",
+        "leftThumbDistal": "J_Bip_L_Thumb3",
+        "leftIndexProximal": "J_Bip_L_Index1",
+        "leftIndexIntermediate": "J_Bip_L_Index2",
+        "leftIndexDistal": "J_Bip_L_Index3",
+        "leftMiddleProximal": "J_Bip_L_Middle1",
+        "leftMiddleIntermediate": "J_Bip_L_Middle2",
+        "leftMiddleDistal": "J_Bip_L_Middle3",
+        "leftRingProximal": "J_Bip_L_Ring1",
+        "leftRingIntermediate": "J_Bip_L_Ring2",
+        "leftRingDistal": "J_Bip_L_Ring3",
+        "leftLittleProximal": "J_Bip_L_Little1",
+        "leftLittleIntermediate": "J_Bip_L_Little2",
+        "leftLittleDistal": "J_Bip_L_Little3",
+        "rightThumbProximal": "J_Bip_R_Thumb1",
+        "rightThumbIntermediate": "J_Bip_R_Thumb2",
+        "rightThumbDistal": "J_Bip_R_Thumb3",
+        "rightIndexProximal": "J_Bip_R_Index1",
+        "rightIndexIntermediate": "J_Bip_R_Index2",
+        "rightIndexDistal": "J_Bip_R_Index3",
+        "rightMiddleProximal": "J_Bip_R_Middle1",
+        "rightMiddleIntermediate": "J_Bip_R_Middle2",
+        "rightMiddleDistal": "J_Bip_R_Middle3",
+        "rightRingProximal": "J_Bip_R_Ring1",
+        "rightRingIntermediate": "J_Bip_R_Ring2",
+        "rightRingDistal": "J_Bip_R_Ring3",
+        "rightLittleProximal": "J_Bip_R_Little1",
+        "rightLittleIntermediate": "J_Bip_R_Little2",
+        "rightLittleDistal": "J_Bip_R_Little3",
+        "upperChest": "J_Bip_C_UpperChest"
+      },
+      "constraintHelperWeightRemap": {},
+      "verifiedBounds": {
+        "SM_ranger_ally_FaceSkin": {
+          "x": [
+            -0.10648223012685776,
+            0.1064353883266449
+          ],
+          "y": [
+            -0.13045966625213623,
+            0.037542674690485
+          ],
+          "z": [
+            1.531718134880066,
+            1.7817727327346802
+          ]
+        },
+        "SM_ranger_ally_BodyHair": {
+          "x": [
+            -0.7627012729644775,
+            0.7626636624336243
+          ],
+          "y": [
+            -0.15130001306533813,
+            0.34510138630867004
+          ],
+          "z": [
+            0.0007462619105353951,
+            1.8006395101547241
+          ]
+        }
+      },
+      "neckOverlap": 0.25005459785461426
     },
     "hero_enemy": {
       "source": "VRM1_Constraint_Twist_Sample",
@@ -359,23 +554,23 @@
       "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
       "attributionRequired": false,
       "heightMeters": 1.8,
-      "highTriangles": 9631,
+      "highTriangles": 9995,
       "highMaterials": 2,
-      "highBytes": 1203508,
+      "highBytes": 1374216,
       "highFile": "public/models/actors/hero_enemy.glb",
       "lodPoses": [
         {
           "name": "Actor_LOD_Idle",
-          "triangles": 2299,
+          "triangles": 2294,
           "materials": 1
         },
         {
           "name": "Actor_LOD_Run",
-          "triangles": 2299,
+          "triangles": 2295,
           "materials": 1
         }
       ],
-      "lodBytes": 757796,
+      "lodBytes": 723868,
       "lodFile": "public/models/actors/hero_enemy_lod.glb",
       "animations": [
         {
@@ -411,6 +606,20 @@
           "frames": [
             1,
             30
+          ]
+        },
+        {
+          "name": "RideIdle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "RideRun",
+          "frames": [
+            1,
+            25
           ]
         }
       ],
@@ -527,8 +736,8 @@
             0.7734458446502686
           ],
           "y": [
-            -0.23256230354309082,
-            0.2750000059604645
+            -0.2360825538635254,
+            0.2736133635044098
           ],
           "z": [
             -1.7509115423308685e-05,
@@ -539,31 +748,31 @@
       "neckOverlap": 0.26000547409057617
     },
     "troop_enemy": {
-      "source": "AvatarSample_B",
+      "source": "AvatarSample_C",
       "authors": [
-        "VRoid Project"
+        "VRoid Project / pixiv Inc."
       ],
-      "license": "VRM Public License 1.0",
-      "licenseUrl": "https://vrm.dev/licenses/1.0/",
+      "license": "VRoid sample model terms (AvatarSample A/B/C)",
+      "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
       "attributionRequired": false,
       "heightMeters": 1.8,
-      "highTriangles": 9744,
+      "highTriangles": 9995,
       "highMaterials": 2,
-      "highBytes": 1234396,
+      "highBytes": 1242808,
       "highFile": "public/models/actors/troop_enemy.glb",
       "lodPoses": [
         {
           "name": "Actor_LOD_Idle",
-          "triangles": 2300,
+          "triangles": 2298,
           "materials": 1
         },
         {
           "name": "Actor_LOD_Run",
-          "triangles": 2300,
+          "triangles": 2299,
           "materials": 1
         }
       ],
-      "lodBytes": 985608,
+      "lodBytes": 786556,
       "lodFile": "public/models/actors/troop_enemy_lod.glb",
       "animations": [
         {
@@ -600,35 +809,48 @@
             1,
             30
           ]
+        },
+        {
+          "name": "RideIdle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "RideRun",
+          "frames": [
+            1,
+            25
+          ]
         }
       ],
       "humanoidBones": {
         "hips": "J_Bip_C_Hips",
+        "leftUpperLeg": "J_Bip_L_UpperLeg",
+        "rightUpperLeg": "J_Bip_R_UpperLeg",
+        "leftLowerLeg": "J_Bip_L_LowerLeg",
+        "rightLowerLeg": "J_Bip_R_LowerLeg",
+        "leftFoot": "J_Bip_L_Foot",
+        "rightFoot": "J_Bip_R_Foot",
         "spine": "J_Bip_C_Spine",
         "chest": "J_Bip_C_Chest",
-        "upperChest": "J_Bip_C_UpperChest",
         "neck": "J_Bip_C_Neck",
         "head": "J_Bip_C_Head",
+        "leftShoulder": "J_Bip_L_Shoulder",
+        "rightShoulder": "J_Bip_R_Shoulder",
+        "leftUpperArm": "J_Bip_L_UpperArm",
+        "rightUpperArm": "J_Bip_R_UpperArm",
+        "leftLowerArm": "J_Bip_L_LowerArm",
+        "rightLowerArm": "J_Bip_R_LowerArm",
+        "leftHand": "J_Bip_L_Hand",
+        "rightHand": "J_Bip_R_Hand",
+        "leftToes": "J_Bip_L_ToeBase",
+        "rightToes": "J_Bip_R_ToeBase",
         "leftEye": "J_Adj_L_FaceEye",
         "rightEye": "J_Adj_R_FaceEye",
-        "leftUpperLeg": "J_Bip_L_UpperLeg",
-        "leftLowerLeg": "J_Bip_L_LowerLeg",
-        "leftFoot": "J_Bip_L_Foot",
-        "leftToes": "J_Bip_L_ToeBase",
-        "rightUpperLeg": "J_Bip_R_UpperLeg",
-        "rightLowerLeg": "J_Bip_R_LowerLeg",
-        "rightFoot": "J_Bip_R_Foot",
-        "rightToes": "J_Bip_R_ToeBase",
-        "leftShoulder": "J_Bip_L_Shoulder",
-        "leftUpperArm": "J_Bip_L_UpperArm",
-        "leftLowerArm": "J_Bip_L_LowerArm",
-        "leftHand": "J_Bip_L_Hand",
-        "rightShoulder": "J_Bip_R_Shoulder",
-        "rightUpperArm": "J_Bip_R_UpperArm",
-        "rightLowerArm": "J_Bip_R_LowerArm",
-        "rightHand": "J_Bip_R_Hand",
-        "leftThumbMetacarpal": "J_Bip_L_Thumb1",
-        "leftThumbProximal": "J_Bip_L_Thumb2",
+        "leftThumbProximal": "J_Bip_L_Thumb1",
+        "leftThumbIntermediate": "J_Bip_L_Thumb2",
         "leftThumbDistal": "J_Bip_L_Thumb3",
         "leftIndexProximal": "J_Bip_L_Index1",
         "leftIndexIntermediate": "J_Bip_L_Index2",
@@ -642,8 +864,8 @@
         "leftLittleProximal": "J_Bip_L_Little1",
         "leftLittleIntermediate": "J_Bip_L_Little2",
         "leftLittleDistal": "J_Bip_L_Little3",
-        "rightThumbMetacarpal": "J_Bip_R_Thumb1",
-        "rightThumbProximal": "J_Bip_R_Thumb2",
+        "rightThumbProximal": "J_Bip_R_Thumb1",
+        "rightThumbIntermediate": "J_Bip_R_Thumb2",
         "rightThumbDistal": "J_Bip_R_Thumb3",
         "rightIndexProximal": "J_Bip_R_Index1",
         "rightIndexIntermediate": "J_Bip_R_Index2",
@@ -656,40 +878,208 @@
         "rightRingDistal": "J_Bip_R_Ring3",
         "rightLittleProximal": "J_Bip_R_Little1",
         "rightLittleIntermediate": "J_Bip_R_Little2",
-        "rightLittleDistal": "J_Bip_R_Little3"
+        "rightLittleDistal": "J_Bip_R_Little3",
+        "upperChest": "J_Bip_C_UpperChest"
       },
       "constraintHelperWeightRemap": {},
       "verifiedBounds": {
         "SM_troop_enemy_FaceSkin": {
           "x": [
-            -0.10537657886743546,
-            0.10537649691104889
+            -0.10112942010164261,
+            0.10006942600011826
           ],
           "y": [
-            -0.11066077649593353,
-            0.052061498165130615
+            -0.12747535109519958,
+            0.015478456392884254
           ],
           "z": [
-            1.4647493362426758,
-            1.709367036819458
+            1.543074607849121,
+            1.7773288488388062
           ]
         },
         "SM_troop_enemy_BodyHair": {
           "x": [
-            -0.765841543674469,
-            0.765841543674469
+            -0.8124474287033081,
+            0.8113864064216614
           ],
           "y": [
-            -0.2023489624261856,
-            0.3780270516872406
+            -0.18695186078548431,
+            0.2749999761581421
           ],
           "z": [
             0.0,
-            1.7999169826507568
+            1.8003944158554077
           ]
         }
       },
-      "neckOverlap": 0.24461770057678223
+      "neckOverlap": 0.23425424098968506
+    },
+    "ranger_enemy": {
+      "source": "AvatarSample_A",
+      "authors": [
+        "VRoid Project / pixiv Inc."
+      ],
+      "license": "VRoid sample model terms (AvatarSample A/B/C)",
+      "licenseUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+      "attributionRequired": false,
+      "heightMeters": 1.8,
+      "highTriangles": 9550,
+      "highMaterials": 2,
+      "highBytes": 1215200,
+      "highFile": "public/models/actors/ranger_enemy.glb",
+      "lodPoses": [
+        {
+          "name": "Actor_LOD_Idle",
+          "triangles": 2289,
+          "materials": 1
+        },
+        {
+          "name": "Actor_LOD_Run",
+          "triangles": 2289,
+          "materials": 1
+        }
+      ],
+      "lodBytes": 785604,
+      "lodFile": "public/models/actors/ranger_enemy_lod.glb",
+      "animations": [
+        {
+          "name": "Idle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "Run",
+          "frames": [
+            1,
+            25
+          ]
+        },
+        {
+          "name": "Attack",
+          "frames": [
+            1,
+            25
+          ]
+        },
+        {
+          "name": "Block",
+          "frames": [
+            1,
+            31
+          ]
+        },
+        {
+          "name": "Death",
+          "frames": [
+            1,
+            30
+          ]
+        },
+        {
+          "name": "RideIdle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "RideRun",
+          "frames": [
+            1,
+            25
+          ]
+        }
+      ],
+      "humanoidBones": {
+        "hips": "J_Bip_C_Hips",
+        "leftUpperLeg": "J_Bip_L_UpperLeg",
+        "rightUpperLeg": "J_Bip_R_UpperLeg",
+        "leftLowerLeg": "J_Bip_L_LowerLeg",
+        "rightLowerLeg": "J_Bip_R_LowerLeg",
+        "leftFoot": "J_Bip_L_Foot",
+        "rightFoot": "J_Bip_R_Foot",
+        "spine": "J_Bip_C_Spine",
+        "chest": "J_Bip_C_Chest",
+        "neck": "J_Bip_C_Neck",
+        "head": "J_Bip_C_Head",
+        "leftShoulder": "J_Bip_L_Shoulder",
+        "rightShoulder": "J_Bip_R_Shoulder",
+        "leftUpperArm": "J_Bip_L_UpperArm",
+        "rightUpperArm": "J_Bip_R_UpperArm",
+        "leftLowerArm": "J_Bip_L_LowerArm",
+        "rightLowerArm": "J_Bip_R_LowerArm",
+        "leftHand": "J_Bip_L_Hand",
+        "rightHand": "J_Bip_R_Hand",
+        "leftToes": "J_Bip_L_ToeBase",
+        "rightToes": "J_Bip_R_ToeBase",
+        "leftEye": "J_Adj_L_FaceEye",
+        "rightEye": "J_Adj_R_FaceEye",
+        "leftThumbProximal": "J_Bip_L_Thumb1",
+        "leftThumbIntermediate": "J_Bip_L_Thumb2",
+        "leftThumbDistal": "J_Bip_L_Thumb3",
+        "leftIndexProximal": "J_Bip_L_Index1",
+        "leftIndexIntermediate": "J_Bip_L_Index2",
+        "leftIndexDistal": "J_Bip_L_Index3",
+        "leftMiddleProximal": "J_Bip_L_Middle1",
+        "leftMiddleIntermediate": "J_Bip_L_Middle2",
+        "leftMiddleDistal": "J_Bip_L_Middle3",
+        "leftRingProximal": "J_Bip_L_Ring1",
+        "leftRingIntermediate": "J_Bip_L_Ring2",
+        "leftRingDistal": "J_Bip_L_Ring3",
+        "leftLittleProximal": "J_Bip_L_Little1",
+        "leftLittleIntermediate": "J_Bip_L_Little2",
+        "leftLittleDistal": "J_Bip_L_Little3",
+        "rightThumbProximal": "J_Bip_R_Thumb1",
+        "rightThumbIntermediate": "J_Bip_R_Thumb2",
+        "rightThumbDistal": "J_Bip_R_Thumb3",
+        "rightIndexProximal": "J_Bip_R_Index1",
+        "rightIndexIntermediate": "J_Bip_R_Index2",
+        "rightIndexDistal": "J_Bip_R_Index3",
+        "rightMiddleProximal": "J_Bip_R_Middle1",
+        "rightMiddleIntermediate": "J_Bip_R_Middle2",
+        "rightMiddleDistal": "J_Bip_R_Middle3",
+        "rightRingProximal": "J_Bip_R_Ring1",
+        "rightRingIntermediate": "J_Bip_R_Ring2",
+        "rightRingDistal": "J_Bip_R_Ring3",
+        "rightLittleProximal": "J_Bip_R_Little1",
+        "rightLittleIntermediate": "J_Bip_R_Little2",
+        "rightLittleDistal": "J_Bip_R_Little3",
+        "upperChest": "J_Bip_C_UpperChest"
+      },
+      "constraintHelperWeightRemap": {},
+      "verifiedBounds": {
+        "SM_ranger_enemy_FaceSkin": {
+          "x": [
+            -0.10648223012685776,
+            0.1064353883266449
+          ],
+          "y": [
+            -0.13045966625213623,
+            0.037542674690485
+          ],
+          "z": [
+            1.531718134880066,
+            1.7817727327346802
+          ]
+        },
+        "SM_ranger_enemy_BodyHair": {
+          "x": [
+            -0.7627012729644775,
+            0.7626636624336243
+          ],
+          "y": [
+            -0.15130001306533813,
+            0.34510138630867004
+          ],
+          "z": [
+            0.0007462619105353951,
+            1.8006395101547241
+          ]
+        }
+      },
+      "neckOverlap": 0.25005459785461426
     }
   },
   "qaScreenshots": {}

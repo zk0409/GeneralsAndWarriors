@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameIcon from './GameIcon.vue'
 import { computed, ref, watch } from 'vue'
 
 type SiegeChoice = 'mercy' | 'pillage' | 'devastate'
@@ -55,7 +56,7 @@ function confirmChoice(): void {
           <h2 id="siege-title">{{ townName }}</h2>
           <span class="siege-origin">{{ prevFactionName ? `原属 · ${prevFactionName}` : '王旗将于城头升起' }}</span>
         </div>
-        <span class="siege-seal" aria-hidden="true">⚔</span>
+          <span class="siege-seal" aria-hidden="true"><GameIcon name="sword" :size="40" /></span>
         <button class="siege-close" aria-label="关闭破城军令" @click="closeModal">×</button>
       </header>
 

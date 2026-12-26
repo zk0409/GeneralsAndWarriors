@@ -1,18 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import settlements from '../config/settlements.json'
 import workshops from '../config/workshops.json'
 import troops from '../config/troops.json'
-import { assetRegistry, createFallbackPortraitUrl } from '../engine/AssetRegistry'
 import { useGameStore } from '../store/useGameStore'
 import { useWorldStore } from '../store/useWorldStore'
+import CharacterPortrait from './CharacterPortrait.vue'
 
 const visible = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ openMarriage: [] }>()
 const game = useGameStore()
 const world = useWorldStore()
-const memberPortraits = ref<Record<string, string>>({})
-const defaultPortraitUrl = createFallbackPortraitUrl('commander')
 const tabs = ['成员与军职', '部队与商队', '领地与工坊', '每日财政明细']
 const tab = ref(0)
 const notice = ref('')
@@ -46,18 +44,6 @@ const members = computed(() => [
   }).sort((a,b) => b.level - a.level).slice(0,3).map(s => `${s.name} ${s.level}`).join(' · ')
   return { ...member, status, core, away: !!(group || member.governorTownId) }
 }))
-let portraitRequest = 0
-watch(() => members.value.map(member => `${member.id}:${member.id === 'hero' ? game.hero.originId : member.id}`).join('|'), async () => {
-  const request = ++portraitRequest
-  for (const member of members.value) {
-    const portraitId = member.id === 'hero' ? game.hero.originId : member.id
-    memberPortraits.value[member.id] = createFallbackPortraitUrl(member.id === 'hero' ? portraitId : 'commander')
-    const portrait = await assetRegistry.getPortraitUrl(portraitId)
-    if (request !== portraitRequest || !members.value.some(current => current.id === member.id)) continue
-    memberPortraits.value[member.id] = portrait
-  }
-}, { immediate: true })
-
 // 拨兵按兵种合并健康人数，商店统一检验并按比例转移经验。
 const stances = { aggressive: '进攻', defensive: '防守', balanced: '均衡' }
 const leader = ref('')
@@ -136,7 +122,7 @@ const finance = computed(() => {
             </label>
           </div>
           <article v-for="m in members" :key="m.id" class="ledger clan-member flex items-center gap-3">
-            <img class="clan-member-portrait" :src="memberPortraits[m.id] ?? defaultPortraitUrl" :alt="`${m.name}立绘`" />
+            <CharacterPortrait class="clan-member-portrait" :portrait-id="m.id === 'hero' ? game.hero.originId : m.id" :alt="`${m.name}立绘`" compact />
             <div class="min-w-0 flex-1"><b class="text-sm">{{ m.name }}</b> · {{ m.trait }}<p>{{ m.core }}</p></div>
             <span v-if="game.woundedCompanionIds.includes(m.id)" class="text-[#8d3026]">负伤 · 次日归队</span>
             <b class="text-[#305748]">{{ m.status }}</b>

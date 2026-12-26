@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import GameIcon from './GameIcon.vue'
 import type { BattleScene } from '../battle/BattleScene'
 import type { SiegeHudSnapshot } from '../battle/SiegeTypes'
 import type { DamageFloat, HitDirection } from '../battle/BattleVFX'
@@ -347,7 +348,7 @@ onBeforeUnmount(() => {
     <!-- 骑枪按钮独占小地图下方，实际命中后显示重整遮罩。 -->
     <button v-if="lanceReady && !siege.heroInteractHint && !battleState.heroDown" class="lance-control pointer-events-auto absolute z-20 overflow-hidden px-3 text-xs font-bold"
       :aria-pressed="hero.couchedLance" :disabled="hero.couchedCooldown > 0 || hero.attackTime > 0 || hero.blocking || hero.stagger > 0 || hero.dodgeTime > 0" @click="scene.couchLance()">
-      {{ hero.couchedLance ? '⚔ 已架枪' : '⚔ 架枪冲刺' }}
+      <GameIcon name="spear" :size="19" />{{ hero.couchedLance ? '已架枪' : '架枪冲刺' }}
       <span v-if="hero.couchedCooldown > 0" class="relative z-10 ml-1">{{ hero.couchedCooldown.toFixed(1) }}s 重整</span>
       <i v-if="hero.couchedCooldown > 0" class="lance-cooldown" :style="{ transform: `scaleX(${hero.couchedCooldown / 3.5})` }" />
     </button>
@@ -356,13 +357,15 @@ onBeforeUnmount(() => {
         :aria-pressed="hero.activeWeaponSlot === index" :disabled="!slot || (slot.weapon === 'shield' && hero.shieldBroken)" :title="slot?.name"
         @click="scene.selectWeaponSlot(index)">
         <span class="absolute left-1 top-0 text-[8px] text-[#895f20]">{{ index + 1 }}</span>
+        <GameIcon v-if="slot" :name="slot.weapon === 'bow' ? 'bow' : slot.weapon === 'spear' ? 'spear' : slot.weapon === 'shield' ? 'shield' : 'sword'" :size="18" />
+        <GameIcon v-else name="empty" :size="18" />
         <span class="max-w-full truncate">{{ slot?.weapon === 'shield' && hero.shieldBroken ? '破盾' : slot?.name ?? '空槽' }}</span>
         <span v-if="slot?.weapon === 'bow'" class="text-[#895f20]">{{ slot.ammo ?? 0 }}/{{ slot.maxAmmo ?? 0 }}箭</span>
       </button>
     </div>
     <!-- 三排军令不侵入下方固定摇杆，展开后原位收起。 -->
     <aside v-if="scene.combat.battleType !== 'tournament'" class="command-panel pointer-events-auto absolute z-20 text-[11px]" :class="{ expanded: commandOpen }" aria-label="兵团战术指挥">
-      <button :aria-expanded="commandOpen" @click="commandOpen = !commandOpen">⚑ 号令<br v-if="commandOpen" />{{ commandOpen ? '收起' : '' }}</button>
+      <button class="flex items-center justify-center gap-1" :aria-expanded="commandOpen" @click="commandOpen = !commandOpen"><GameIcon name="banner" :size="17" />号令<br v-if="commandOpen" />{{ commandOpen ? '收起' : '' }}</button>
       <template v-if="commandOpen">
         <button v-for="entry in groupButtons" :key="entry.id" :aria-pressed="selectedGroup === entry.id" @click="selectedGroup = entry.id">{{ entry.id }} {{ groupNames[entry.id] }}<br /><b>{{ entry.alive }}</b></button>
         <button v-for="order in moveOrders" :key="order.id" :aria-pressed="targets.every(g => g.moveOrder === order.id)" @click="issueOrder(order)">{{ order.label }}</button>
@@ -450,7 +453,7 @@ onBeforeUnmount(() => {
         :disabled="action.disabled && !input.state.held[action.id]" :aria-label="action.label"
         @pointerdown="setPressed(action.id, true, $event)" @pointerup="setPressed(action.id, false, $event)" @pointercancel="setPressed(action.id, false, $event)" @lostpointercapture="pointerUp">
         <span class="control-glass" aria-hidden="true" />
-        <span v-if="action.id === 'rage' && hero.rage >= 100" class="rage-orbit" aria-hidden="true">✦</span>
+        <span v-if="action.id === 'rage' && hero.rage >= 100" class="rage-orbit" aria-hidden="true"><GameIcon name="crystal" :size="14" /></span>
         <i v-if="action.mask > 0" class="control-cooldown" :style="{ background: `conic-gradient(rgba(36,62,83,.38) ${Math.min(1,action.mask) * 360}deg, transparent 0deg)` }" aria-hidden="true" />
         <svg class="control-icon fill-none stroke-current" viewBox="0 0 24 24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="icons[action.id]"/></svg>
         <span class="control-label">{{ action.label }}<small v-if="action.id === 'rage' && hero.rage < 100">{{ Math.floor(hero.rage) }}%</small></span>

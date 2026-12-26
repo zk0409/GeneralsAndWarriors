@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameIcon from './GameIcon.vue'
 import { computed, ref, watch } from 'vue'
 import buildingsJson from '../config/buildings.json'
 import culturesJson from '../config/cultures.json'
@@ -366,7 +367,7 @@ function grantFiefBonus(clanId: string): void {
         </section>
         <section v-else-if="activeTab === 'fiefs'" class="flex min-h-full flex-col gap-2 p-2">
           <div class="flex shrink-0 gap-1 overflow-x-auto">
-            <button v-for="town in ownedFiefs" :key="town.id" class="min-h-11 shrink-0 px-3 text-xs" :aria-pressed="selectedTown?.id === town.id" @click="selectedTownId = town.id">{{ town.name }} <span v-if="(town.state?.loyalty ?? 50) < 25" class="text-red-700">⚠</span></button>
+          <button v-for="town in ownedFiefs" :key="town.id" class="min-h-11 shrink-0 px-3 text-xs" :aria-pressed="selectedTown?.id === town.id" @click="selectedTownId = town.id">{{ town.name }} <GameIcon v-if="(town.state?.loyalty ?? 50) < 25" name="warning" :size="14" /></button>
           </div>
           <FiefManagePanel v-if="fiefView" v-bind="fiefView" @assign-governor="assignGovernor" @queue-building="queueBuilding" @select-daily-project="setDailyProject" />
           <p v-else class="ledger text-center text-xs">暂无可治理封地。</p>

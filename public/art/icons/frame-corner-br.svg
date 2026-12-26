@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs>
+<linearGradient id="gold" x1="0" y1="0" x2=".75" y2="1"><stop stop-color="#fff0b7"/><stop offset=".38" stop-color="#dabb72"/><stop offset=".55" stop-color="#fff1bd"/><stop offset="1" stop-color="#b38b47"/></linearGradient>
+<linearGradient id="steel" x1=".2" y1="0" x2=".9" y2="1"><stop stop-color="#fffef8"/><stop offset=".44" stop-color="#e3f3f7"/><stop offset=".48" stop-color="#b6cedc"/><stop offset="1" stop-color="#d6e6ec"/></linearGradient>
+<linearGradient id="gem" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#ecffff"/><stop offset=".4" stop-color="#9de1e3"/><stop offset=".53" stop-color="#58a6bb"/><stop offset="1" stop-color="#aeeced"/></linearGradient>
+</defs><g transform="translate(54 54) scale(-1 -1)">
+<g fill="none" stroke="url(#gold)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 48V19Q5 5 19 5h29" stroke-width="1.1"/>
+<path d="M9 38V21Q9 9 21 9h17" stroke-width=".55" opacity=".7"/>
+<path d="M6 30q8-3 11-13 3-10 12-10 7 0 8 5-6 3-10-1M30 6q-3 8-13 11-10 3-10 12 0 7 5 8 3-6-1-10" stroke-width=".9"/>
+<path d="M15 16q-3-8 2-10 5 4-2 10Zm1-1q8-3 10 2-4 5-10-2ZM9 27q6-4 9-1-1 6-9 1Zm18-18q-4 6-1 9 6-1 1-9Z" fill="#f3ddb0" stroke-width=".55"/>
+<path d="m9 9 3-4 3 4-3 4Zm33-4 3-2 3 2-3 2ZM5 42l2 3-2 3-2-3Z" fill="#fff4d3" stroke-width=".65"/>
+<path d="M19 5h4M5 19v4" stroke="#fffdf4" stroke-width=".65"/>
+</g></g></svg>

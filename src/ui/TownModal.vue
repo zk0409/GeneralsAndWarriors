@@ -8,6 +8,8 @@ import workshops from '../config/workshops.json'
 import smithing from '../config/smithingParts.json'
 import type { ForgeParams, SmithingTemplate } from '../types/game'
 import { audioSynth } from '../engine/AudioSynth'
+import CharacterPortrait from './CharacterPortrait.vue'
+import GameIcon from './GameIcon.vue'
 import type { ActiveQuest, BountyTemplate, ItemConfig, QuestOffer, TownConfig } from '../types/overworld'
 import { useGameStore } from '../store/useGameStore'
 import { useSaveStore } from '../store/useSaveStore'
@@ -54,6 +56,9 @@ const ownerName = computed(() => isPlayerOwned.value ? game.kingdom?.name ?? gam
 const lordName = computed(() => isPlayerOwned.value
   ? game.companions.find(c => c.governorTownId === props.townId)?.name ?? game.kingdom?.generals.find(g => g.appointment === 'governor' && g.townId === props.townId)?.name ?? game.hero.name
   : faction.value?.lords.find(lord => lord.initialSettlementId === props.townId)?.name ?? faction.value?.lords.find(lord => lord.isKing)?.name)
+const lordPortraitId = computed(() => isPlayerOwned.value
+  ? game.companions.find(companion => companion.governorTownId === props.townId)?.id ?? game.hero.originId
+  : faction.value?.lords.find(lord => lord.initialSettlementId === props.townId)?.id ?? faction.value?.id ?? 'noble')
 const visitingLords = computed(() => world.worldLords.filter(lord => lord.factionId === townState.value?.ownerFactionId && town.value
   && Math.hypot(lord.x - town.value.x, lord.z - town.value.z) < 7.5))
 const caravan = computed(() => world.villagerParties.find(party => party.villageId === props.townId))
@@ -399,6 +404,7 @@ function raid(): void {
         <template v-else-if="activeTab === '要人与募兵'">
           <article v-for="person in notables" :key="person.id" class="ledger space-y-1.5 text-xs">
             <div class="flex items-center gap-2">
+              <CharacterPortrait :portrait-id="person.id" :alt="`${person.name}立绘`" compact />
               <h3 class="text-sm font-bold">{{ person.name }}</h3>{{ person.occupation }}
               <span class="rounded-full border border-[#a9d2bc] bg-[#e6f5eb] px-2 py-0.5 text-[#35654f]">好感 {{ person.relation }}</span>
               <span v-if="!person.quest" class="ml-auto text-[#73562e]">{{ game.questCooldowns[person.id] > game.day ? `第 ${game.questCooldowns[person.id]} 日可再访` : '暂无委托' }}</span>
@@ -407,8 +413,8 @@ function raid(): void {
               <button v-for="(slot,i) in person.slots" :key="i" class="recruit-slot px-1 py-1" :class="{ locked: slot.locked }"
                 :disabled="slot.locked || !slot.stock || game.totalPartySize >= game.partyCapacity || game.gold < slot.troop.price"
                 @click="recruit(slot.troopId,slot.troop.recruitCost,person.id,i)">
-                <b class="block">{{ slot.troop.name }}{{ slot.troop.isNoble ? ' · 贵族' : '' }}</b>
-                <span v-if="slot.locked">🔒 好感 ≥ {{ slot.requiredRelation }} 解锁</span>
+                <b class="flex items-center justify-center gap-1"><GameIcon :name="slot.troop.isHorseArcher ? 'horse-archer' : slot.troop.squadType" :size="17" />{{ slot.troop.name }}{{ slot.troop.isNoble ? ' · 贵族' : '' }}</b>
+                <span v-if="slot.locked"><GameIcon name="lock" :size="13" /> 好感 ≥ {{ slot.requiredRelation }} 解锁</span>
                 <template v-else>
                   <span class="block">{{ slot.troop.tier }} 阶 · {{ slot.troop.isHorseArcher ? '骑射' : groups[slot.troop.squadType] }} · 日饷 {{ slot.troop.dailyWage }}</span>
                   <span class="text-[#8d621d]">{{ slot.stock ? `招募 ${slot.troop.price} 第纳尔 · 余 ${slot.stock}` : '兵源已尽' }}</span>
@@ -581,6 +587,7 @@ function raid(): void {
           <!-- 客人按商店的五日轮换表驻留，招募后立即从本地名单消失。 -->
           <h3 class="font-bold">酒馆流浪同伴 · {{ game.companions.length }}/{{ game.maxCompanions }} <small>每五日轮换驻地</small></h3>
           <article v-for="c in guests" :key="c.id" class="ledger flex items-center gap-3 text-xs">
+            <CharacterPortrait :portrait-id="c.id" :alt="`${c.name}立绘`" compact />
             <div class="min-w-0 flex-1 leading-5">
               <b class="text-sm text-[#8d3026]">{{ c.name }}「{{ c.nickname }}」</b> · {{ c.personality }}　{{ c.core }}
               <p>{{ c.biography }}</p>
@@ -621,7 +628,7 @@ function raid(): void {
           <div class="grid items-start gap-2 text-xs sm:grid-cols-[minmax(0,1fr)_13rem]">
             <div class="space-y-2">
               <article v-if="tournament && round" class="ledger space-y-2">
-                <h3 class="font-bold text-[#8d3026]">🏆 比武大会正在举行 · 冠军奖品 {{ game.getItem(tournament.prizeItemId)?.name }} + {{ tournament.prizeGold }} 第纳尔</h3>
+                <h3 class="font-bold text-[#8d3026]"><GameIcon name="trophy" :size="18" /> 比武大会正在举行 · 冠军奖品 {{ game.getItem(tournament.prizeItemId)?.name }} + {{ tournament.prizeGold }} 第纳尔</h3>
                 <ol class="grid grid-cols-3 gap-1">
                   <li v-for="(match,i) in tournament.rounds" :key="match.format" class="rounded-xl border border-[#d5cfba] p-1.5" :class="i+1 === tournament.round ? 'bg-[#e6f5eb] text-[#35654f]' : 'bg-[#fffdf5]'">
                     <b>{{ i < tournament.round-1 ? '✓' : `第 ${i+1} 轮` }} · {{ formats[match.format] }}</b>
@@ -650,7 +657,11 @@ function raid(): void {
           </div>
         </template>
         <template v-else-if="activeTab === '领主大厅'">
-          <h3 class="font-bold">城主 · {{ lordName }}　<span class="text-xs">{{ ownerName }} · 繁荣度 {{ townState.prosperity }}</span></h3>
+          <div class="ledger flex items-center gap-3">
+            <CharacterPortrait :portrait-id="lordPortraitId" :alt="`${lordName ?? ownerName}立绘`" compact />
+            <div class="min-w-0"><p class="mb-1 text-[9px] tracking-[.18em] text-[#a58b59]">LORD'S HALL</p><h3 class="font-bold">城主 · {{ lordName }}　<span class="text-xs">{{ ownerName }} · 繁荣度 {{ townState.prosperity }}</span></h3></div>
+            <GameIcon class="ml-auto opacity-45" name="crown" :size="29" />
+          </div>
           <!-- 领主大厅集中提供联姻与当前封地治理入口。 -->
           <div v-if="kind === 'town' || kind === 'castle'" class="flex flex-wrap gap-2">
             <button class="min-h-11 px-3" @click="emit('openMarriage')">贵族联姻提亲</button>
@@ -664,6 +675,7 @@ function raid(): void {
             <button class="primary shrink-0 px-3" :disabled="q.disabled" @click="handleQuest(q.id,q.active)">{{ q.action }}</button>
           </article>
           <article v-for="lord in visitingLords" :key="lord.id" class="ledger flex items-center justify-between gap-2">
+            <CharacterPortrait :portrait-id="lord.id" :alt="`${lord.name}立绘`" compact />
             <div><b>{{ lord.name }} · {{ lord.clanName }}</b><p class="text-xs">{{ lord.action === 'resting' ? '战后重整' : '城中驻留' }} · 随军 {{ lord.troops.reduce((n,s) => n+s.count,0) }} 人</p></div>
             <button class="px-3" :disabled="lord.action === 'resting' || !lord.troops.some(s => s.count > 0)" @click="close(); emit('visitLord',lord.id)">拜访领主</button>
           </article>

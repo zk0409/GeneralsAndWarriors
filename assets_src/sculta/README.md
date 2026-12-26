@@ -8,7 +8,7 @@ npm 包为 [sculta-3d@0.5.1](https://registry.npmjs.org/sculta-3d/0.5.1)。
 
 本管线分为两个阶段：
 **`assets:sculta` 生成源 GLB；Blender MCP 后处理才生成游戏使用的最终 GLB。**
-Sculta 不负责本项目 VRM 角色或原创战马的生成。
+Sculta 不负责本项目 VRM 角色或当前战马的生成。当前战马基于 Quaternius 的马体、骨架与动作，在 Blender 管线中改编；本项目新增马具和图集，不将整个战马称为从零原创。
 
 ## 第一阶段：生成源 GLB
 
@@ -101,8 +101,12 @@ GPL 第 2 条依输出内容判断输出是否属于受许可作品，
 
 盾牌源造型由本项目制作；本说明不另行授予其 CC0、MIT
 或其他未由项目权利人设定的许可证。
-原始 VRM 角色的模型及贴图仍适用各自 VRM Public License 1.0 设置，
-AvatarSample_B 还适用其 VRoid 附加条件。
+当前角色中的 `VRM1_Constraint_Twist_Sample` 适用 VRM Public License 1.0 及其内嵌设置；
+`AvatarSample_A`、`AvatarSample_C` 适用 VRoid 官方样例条款，不标为 VRM Public License 1.0。
+`AvatarSample_B` 只属于历史审计记录，没有用于当前六套角色。
+随发布资源附带的[角色许可设置](../../public/models/actors/SOURCE_LICENSE_SETTINGS.json)、
+[完整 VRoid 条款快照](../../public/models/actors/licenses/AvatarSample_A_B_C.official_terms.en-US.json)
+与[角色归因](../../public/models/actors/ATTRIBUTION.md) 应与衍生模型和渲染图一起保留。
 完整来源与文件提交范围见 [ASSET_SOURCES.md](../ASSET_SOURCES.md)。
 
 应保留参数化源、构建入口、Blender 后处理脚本、两阶段审计及最终 GLB。

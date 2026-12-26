@@ -14,6 +14,7 @@ export interface RebellionAlertItem {
 </script>
 
 <script setup lang="ts">
+import GameIcon from './GameIcon.vue'
 const props = defineProps<{
   politicalRank: 'independent' | 'mercenary' | 'vassal' | 'ruler'
   kingdomName: string | null
@@ -93,7 +94,7 @@ const rankLabel = {
         :key="alert.townId"
         class="rebellion-row flex min-h-11 items-center gap-1.5 border-b border-[#e6a344]/30 px-2 last:border-b-0"
       >
-        <span class="min-w-0 flex-1 truncate font-bold">⚠ {{ alert.townName }} 爆发民变叛乱！</span>
+        <span class="min-w-0 flex-1 truncate font-bold"><GameIcon name="warning" :size="14" /> {{ alert.townName }} 爆发民变叛乱！</span>
         <button class="min-h-11 shrink-0 px-2" @click="emit('focusTown', alert.townId)">查看据点</button>
         <button class="min-h-11 shrink-0 px-2" @click="emit('dismissRebellionAlert', alert.townId)">知道了</button>
       </div>

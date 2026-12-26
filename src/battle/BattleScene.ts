@@ -26,11 +26,13 @@ export class BattleScene {
   private readonly hideout = new THREE.Group()
   private readonly daySky = new THREE.Group()
   private readonly environment: BattleEnvironment
-  private readonly ambient = new THREE.HemisphereLight('#9ED8FF', '#7EC87A', 2.35)
+  private readonly ambient = new THREE.HemisphereLight('#C4DEFA', '#A8AD8D', 0.82)
   private readonly fireLights: THREE.PointLight[] = []
   private flagCloth?: THREE.PlaneGeometry
   private readonly siegeGroup = new THREE.Group()
-  private readonly keyLight = new THREE.DirectionalLight('#FFF6E0', 3.1)
+  private readonly keyLight = new THREE.DirectionalLight('#FFF1D6', 1.8)
+  private readonly fillLight = new THREE.DirectionalLight('#B7D7F4', 0.3)
+  private readonly rimLight = new THREE.DirectionalLight('#FFE4AC', 0.44)
   private readonly sceneGeometries: THREE.BufferGeometry[] = []
   private readonly sceneMaterials: THREE.Material[] = []
   private outlineEnabled: boolean
@@ -54,13 +56,17 @@ export class BattleScene {
     this.camera = new BattleCamera(width / Math.max(1, height))
     this.environment = new BattleEnvironment(this.world, this.daySky)
     this.scene.add(this.world, this.arena, this.hideout, this.daySky, this.ambient)
-    // 单个主光源仅投射近景刚体阴影，静态地面只接收阴影。
+    // 三点布光仅由主光投影，补光与轮廓光不会增加阴影绘制。
     this.keyLight.position.set(-34, 65, 26)
-    this.keyLight.shadow.mapSize.set(1024, 1024)
+    this.keyLight.shadow.mapSize.set(2048, 2048)
     Object.assign(this.keyLight.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 150 })
     this.keyLight.shadow.camera.updateProjectionMatrix()
     this.keyLight.shadow.normalBias = 0.025
-    this.scene.add(this.keyLight, this.keyLight.target)
+    this.keyLight.shadow.bias = -0.00015
+    this.keyLight.shadow.radius = 1.8
+    this.fillLight.position.set(42, 28, 32)
+    this.rimLight.position.set(22, 38, -46)
+    this.scene.add(this.keyLight, this.keyLight.target, this.fillLight, this.fillLight.target, this.rimLight, this.rimLight.target)
     this.world.add(this.siegeGroup)
     this.vfx = new BattleVFX(particleDensity)
     this.scene.add(this.vfx.root)
@@ -254,14 +260,17 @@ export class BattleScene {
     this.arena.visible = tournament
     if (hideout && !this.hideout.children.length) this.buildHideout()
     // 每次切场恢复日夜光照，月夜使用无阴影冷光，为篝火与多武器预留批次。
-    const fogColor = hideout ? '#243956' : '#D7E8D4'
+    const fogColor = hideout ? '#243956' : '#CCDDE1'
     this.scene.background = new THREE.Color(fogColor)
-    this.scene.fog = new THREE.FogExp2(fogColor, hideout ? 0.024 : 0.0030)
-    this.ambient.color.set(hideout ? '#97B8EB' : '#9ED8FF')
-    this.ambient.groundColor.set(hideout ? '#30354D' : '#7EC87A')
-    this.ambient.intensity = hideout ? 1.3 : 2.25
-    this.keyLight.color.set(hideout ? '#A1C9FF' : '#FFF6E0')
-    this.keyLight.intensity = hideout ? 1.55 : 3
+    this.scene.fog = new THREE.FogExp2(fogColor, hideout ? 0.024 : 0.0042)
+    this.ambient.color.set(hideout ? '#97B8EB' : '#C4DEFA')
+    this.ambient.groundColor.set(hideout ? '#30354D' : '#A8AD8D')
+    this.ambient.intensity = hideout ? 1.15 : 0.82
+    this.keyLight.color.set(hideout ? '#A1C9FF' : '#FFF1D6')
+    this.keyLight.intensity = hideout ? 1.55 : 1.8
+    this.fillLight.intensity = hideout ? 0.28 : 0.3
+    this.rimLight.intensity = hideout ? 0.46 : 0.44
+    this.rimLight.color.set(hideout ? '#8CBFE5' : '#FFE4AC')
     this.keyLight.castShadow = !hideout && this.quality !== 'low'
     if (tournament && !this.flagCloth) this.buildArena()
     this.syncSiegeFortifications(config.battleType)
@@ -490,7 +499,10 @@ export class BattleScene {
 
   update(dt: number, input: Parameters<CombatEngine['update']>[1], width: number, height: number): void {
     if (this.camera.isOverview) this.camera.panOverview(-input.lookX * 0.14, input.lookY * 0.14)
+    const wasInHitstop = this.combat.hitstop > 0
     this.combat.update(dt, input, width, height)
+    // 命中顿帧同步冻结骑手、战马与远景动作；镜头震动和火花仍按实时时间播放。
+    const animationDt = wasInHitstop || this.combat.hitstop > 0 ? 0 : dt * this.combat.timeScale
     if (this.combat.heroDown && !this.heroDownObserved) this.camera.setOverview(true)
     this.heroDownObserved = this.combat.heroDown
     this.camera.update(dt, this.heroPosition, this.mounted)
@@ -519,9 +531,13 @@ export class BattleScene {
     // 阴影相机随英雄移动，近景保持固定阴影分辨率。
     this.keyLight.target.position.copy(this.heroPosition)
     this.keyLight.position.set(this.heroPosition.x - 34, 65, this.heroPosition.z + 26)
+    this.fillLight.target.position.copy(this.heroPosition)
+    this.fillLight.position.set(this.heroPosition.x + 42, 28, this.heroPosition.z + 32)
+    this.rimLight.target.position.copy(this.heroPosition)
+    this.rimLight.position.set(this.heroPosition.x + 22, 38, this.heroPosition.z - 46)
     this.frameTime += dt
     this.environment.update(dt, this.camera.camera)
-    this.lod.update(this.camera.camera, this.camera.isOverview ? this.camera.getLookTarget() : this.heroPosition, dt)
+    this.lod.update(this.camera.camera, this.camera.isOverview ? this.camera.getLookTarget() : this.heroPosition, animationDt)
     const lodStats = this.lod.getStats()
     this.manager.stats.lod0 = lodStats.lod0
     this.manager.stats.lod1 = lodStats.lod1

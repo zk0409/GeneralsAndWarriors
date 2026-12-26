@@ -84,6 +84,7 @@ export class BattleVFX {
   private readonly arrowsMesh: THREE.InstancedMesh
   private readonly particles = new CombatParticles(256)
   private readonly hoofTracking = new WeakMap<VFXUnit, { x: number; z: number; elapsed: number }>()
+  private readonly arrowTrailTimers = new WeakMap<PooledArrow, number>()
   private readonly arcMaterial = new THREE.ShaderMaterial({
     name: 'MAT_Crescent_WhiteCore',
     side: THREE.DoubleSide,
@@ -185,9 +186,9 @@ export class BattleVFX {
     const indices: number[] = []
     for (let column = 0; column <= segments; column++) {
       const t = column / segments
-      const angle = -Math.PI * 0.62 + t * Math.PI * 1.24
+      const angle = -Math.PI * 0.33 + t * Math.PI * 0.66
       const taper = Math.pow(Math.sin(Math.PI * t), 0.65)
-      const width = 0.035 + taper * 0.3
+      const width = 0.008 + taper * 0.43
       for (let row = 0; row < widths.length; row++) {
         const radius = 1 - width + widths[row]! * width
         positions.push(Math.cos(angle) * radius, Math.sin(angle) * radius, 0)
@@ -249,13 +250,13 @@ export class BattleVFX {
       if (arc.life > 0) continue
       arc.life = arc.duration = kind === 'rage' ? 0.52 : kind === 'heavy' ? 0.36 : 0.25
       arc.scale = kind === 'rage' ? 3.8 : kind === 'heavy' ? 2.25 : kind === 'parry' ? 1.25 : 1.65
-      arc.x = position.x
+      arc.x = position.x + Math.sin(facing) * 0.55
       arc.y = position.y + 1.05 + emitted * 0.12
-      arc.z = position.z
+      arc.z = position.z + Math.cos(facing) * 0.55
       arc.rotationX = -Math.PI / 2 + (crossed ? emitted ? 0.52 : -0.52 : -0.08)
       arc.rotationY = crossed ? emitted ? -0.38 : 0.38 : 0.1
-      arc.rotationZ = -facing - Math.PI / 2 + (emitted ? 0.55 : -0.35)
-      arc.spin = emitted ? -3.2 : 3.2
+      arc.rotationZ = -facing - Math.PI / 2 + (emitted ? 0.18 : -0.16)
+      arc.spin = emitted ? -2.1 : 2.1
       arc.color = kind === 'parry' ? 0x72d9ff : kind === 'heavy' ? 0xf06e59 : kind === 'rage' && emitted ? 0xff9475 : 0xffcf75
       emitted++
     }
@@ -323,6 +324,7 @@ export class BattleVFX {
       if (arrow.active) continue
       arrow.active = true
       arrow.life = 3
+      this.arrowTrailTimers.set(arrow, 0)
       arrow.owner = owner
       arrow.damage = damage
       arrow.vx = vx
@@ -467,6 +469,11 @@ export class BattleVFX {
     let arrowCount = 0
     for (const arrow of this.arrows) {
       if (!arrow.active) continue
+      const trailTimer = (this.arrowTrailTimers.get(arrow) ?? 0) - dt
+      if (trailTimer <= 0) {
+        this.particles.arrowTrail(arrow.mesh.position.x, arrow.mesh.position.y, arrow.mesh.position.z, arrow.vx, arrow.vy, arrow.vz, camera)
+        this.arrowTrailTimers.set(arrow, 0.09)
+      } else this.arrowTrailTimers.set(arrow, trailTimer)
       arrow.mesh.updateMatrix()
       this.arrowsMesh.setMatrixAt(arrowCount++, arrow.mesh.matrix)
     }

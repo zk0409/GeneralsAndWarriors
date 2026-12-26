@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinnedModel } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { getOutlineMaterial, getToonMaterial } from '../engine/ToonMaterialFactory'
+import { MountedLegIK, type StirrupTargets } from './MountedLegIK'
 
-export type ModelAnimationState = 'Idle' | 'Run' | 'Attack' | 'Block' | 'Death'
-export const ACTOR_MODEL_IDS = ['hero_ally', 'troop_ally', 'hero_enemy', 'troop_enemy'] as const
+export type ModelAnimationState = 'Idle' | 'Run' | 'RideIdle' | 'RideRun' | 'Attack' | 'Block' | 'Death'
+export const ACTOR_MODEL_IDS = ['hero_ally', 'troop_ally', 'ranger_ally', 'hero_enemy', 'troop_enemy', 'ranger_enemy'] as const
 export type ActorModelId = typeof ACTOR_MODEL_IDS[number]
 
 export interface AnimatedModelInstance {
@@ -14,11 +15,15 @@ export interface AnimatedModelInstance {
   readonly drawPasses: number
   readonly weaponBoneAnchor: THREE.Object3D | null
   readonly shieldBoneAnchor: THREE.Object3D | null
+  readonly renderMeshes: readonly THREE.Mesh[]
+  readonly outlineMeshes: readonly THREE.Mesh[]
   hasAnimation(state: ModelAnimationState): boolean
   setState(state: ModelAnimationState, fadeSeconds?: number, restart?: boolean, durationSeconds?: number): void
   setEquipment(weapon: 'dao' | 'spear' | 'bow', mounted: boolean): void
   setHitFlash(intensity: number): void
   setOutlineEnabled(enabled: boolean): void
+  setBatchedRendering(enabled: boolean): void
+  alignRiderToSeat(worldSeat: THREE.Vector3, stirrups?: StirrupTargets): void
   update(deltaSeconds: number): void
   dispose(): void
 }
@@ -38,7 +43,7 @@ const MODEL_IDS = new Set<string>([
   ...ACTOR_MODEL_IDS, ...ACTOR_MODEL_IDS.map(id => `${id}_lod`),
 ])
 const MODEL_HEIGHTS: Record<string, number> = { hero: 1.8, infantry: 1.8, archer: 1.8, cavalry: 1.8, horse: 1.55, castle: 8 }
-const AUTHORED_ACTOR_IDS = new Set<string>([...ACTOR_MODEL_IDS, ...ACTOR_MODEL_IDS.map(id => `${id}_lod`)])
+const AUTHORED_ACTOR_IDS = new Set<string>(['horse', ...ACTOR_MODEL_IDS, ...ACTOR_MODEL_IDS.map(id => `${id}_lod`)])
 export const MAX_ANIMATED_MODEL_PASSES = 6
 const FACE_PART = /face|skin|eye|brow|mouth/i
 
@@ -63,6 +68,7 @@ interface ModelLease {
 interface ModelManifest {
   files: Map<string, string>
   battleVisuals: Map<string, ExternalBattleProfile>
+  rotations: Map<string, number>
 }
 
 function boneByName(root: THREE.Object3D, names: RegExp): THREE.Bone | null {
@@ -94,6 +100,7 @@ export class ModelRegistry {
     if (!lease) return null
     try {
       const { root } = this.cloneNormalized(lease.source.gltf.scene, unitId)
+      root.animations = lease.source.gltf.animations
       this.modelReleases.set(root, () => {
         this.disposeCloneSkeletons(root)
         root.removeFromParent()
@@ -122,12 +129,13 @@ export class ModelRegistry {
     }
     const aliases: Record<ModelAnimationState, RegExp> = {
       Idle: /idle|stand|wait/i, Run: /run|walk|move|jog/i,
+      RideIdle: /ride.*idle|mounted.*idle/i, RideRun: /ride.*run|ride.*gallop|mounted.*run/i,
       Attack: /attack|hit|slash|strike|shoot/i, Block: /block|guard|defend/i, Death: /death|die|dead|fall/i,
     }
     const matchingClip = (state: ModelAnimationState) => source.gltf.animations.find(candidate => candidate.name === state)
       ?? source.gltf.animations.find(candidate => aliases[state].test(candidate.name))
     // 近景真骨骼角色必须完整提供战斗状态；缺项则由同源贴图 LOD 接管。
-    if ((Object.keys(aliases) as ModelAnimationState[]).some(state => !matchingClip(state))) {
+    if ((['Idle', 'Run', 'Attack', 'Block', 'Death'] as const).some(state => !matchingClip(state))) {
       lease.release()
       return null
     }
@@ -182,6 +190,7 @@ export class ModelRegistry {
         }
       }
       outlineMaterial.customProgramCacheKey = () => `melusine-outline-alpha-${alphaSource.alphaTest}-${Boolean(alphaSource.map)}-${Boolean(alphaSource.alphaMap)}`
+      outlineMaterial.userData.batchMaterialId = `${sourceMaterial.userData.batchMaterialId ?? sourceMaterial.uuid}:outline`
       ownedMaterials.add(outlineMaterial)
       const outline = mesh instanceof THREE.SkinnedMesh
         ? new THREE.SkinnedMesh(mesh.geometry, outlineMaterial)
@@ -221,6 +230,7 @@ export class ModelRegistry {
     root.updateMatrixWorld(true)
     const rightHand = boneByName(model, /^(?:J_Bip_R_Hand|mixamorig:?RightHand|RightHand|hand[._ ]?R|hand_r)$/i)
     const leftHand = boneByName(model, /^(?:J_Bip_L_Hand|mixamorig:?LeftHand|LeftHand|hand[._ ]?L|hand_l)$/i)
+    const hips = boneByName(model, /^(?:J_Bip_C_Hips|mixamorig:?Hips|Hips|pelvis|root_hips)$/i)
     const weaponAnchor = new THREE.Group()
     const shieldAnchor = new THREE.Group()
     weaponAnchor.name = 'weaponBoneAnchor'
@@ -248,7 +258,9 @@ export class ModelRegistry {
       const delta = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.x, 0, pose.z))
       // 两种 VRM 的骨骼局部轴不同，骑乘腿姿统一在角色世界轴计算后转回骨骼局部。
       const adjustment = world.clone().invert().multiply(delta).multiply(world)
-      return { ...pose, rest: pose.bone?.quaternion.clone(), adjustment }
+      const rideTrack = matchingClip('RideIdle')?.tracks.find(track => pose.bone && track.name === `${pose.bone.name}.quaternion`)
+      const ride = rideTrack && rideTrack.values.length >= 4 ? new THREE.Quaternion().fromArray(rideTrack.values) : null
+      return { ...pose, rest: pose.bone?.quaternion.clone(), mixed: pose.bone?.quaternion.clone(), adjustment, ride }
     })
     if (source.drawPasses + outlineMeshes.length > MAX_ANIMATED_MODEL_PASSES) {
       mixer.stopAllAction()
@@ -259,10 +271,26 @@ export class ModelRegistry {
       return null
     }
     let mounted = false
+    let legOverrideApplied = false
+    let batchedRendering = false
+    let outlineEnabled = true
     let released = false
     let weapon = 'dao'
     const flashColor = new THREE.Color('#FFF1D7')
+    const seatDelta = new THREE.Vector3()
+    const leftLeg = MountedLegIK.create(model, 'L')
+    const rightLeg = MountedLegIK.create(model, 'R')
+    const restoreMixedLegPose = () => {
+      leftLeg?.restore()
+      rightLeg?.restore()
+      if (!legOverrideApplied) return
+      // PropertyMixer can skip unchanged tracks; restore its last output before
+      // evaluating again so a procedural riding pose cannot survive dismounting.
+      for (const pose of legPoses) if (pose.bone && pose.mixed) pose.bone.quaternion.copy(pose.mixed)
+      legOverrideApplied = false
+    }
     root.userData.resetActorPose = () => {
+      restoreMixedLegPose()
       for (const action of actions.values()) action.stop()
       currentState = actions.has('Idle') ? 'Idle' : null
       if (currentState) actions.get(currentState)!.reset().play()
@@ -272,6 +300,8 @@ export class ModelRegistry {
       drawPasses: source.drawPasses + outlineMeshes.length,
       weaponBoneAnchor: rightHand || leftHand ? weaponAnchor : null,
       shieldBoneAnchor: leftHand ? shieldAnchor : null,
+      renderMeshes: originals,
+      outlineMeshes,
       hasAnimation: state => actions.has(state),
       setState(state, fadeSeconds = 0.12, restart = false, durationSeconds) {
         const next = actions.get(state)
@@ -306,14 +336,41 @@ export class ModelRegistry {
           material.emissiveIntensity = 1
         }
       },
-      setOutlineEnabled(enabled) { for (const outline of outlineMeshes) outline.visible = enabled },
+      setOutlineEnabled(enabled) {
+        outlineEnabled = enabled
+        for (const outline of outlineMeshes) outline.visible = enabled && !batchedRendering
+      },
+      setBatchedRendering(enabled) {
+        batchedRendering = enabled
+        for (const mesh of originals) mesh.visible = !enabled
+        for (const outline of outlineMeshes) outline.visible = outlineEnabled && !enabled
+      },
+      alignRiderToSeat(worldSeat, stirrups) {
+        if (!mounted || !hips || currentState === 'Death') return
+        hips.getWorldPosition(seatDelta)
+        seatDelta.subVectors(worldSeat, seatDelta)
+        // Hips is the pelvis centre; the saddle surface sits just below it.
+        seatDelta.y += 0.085
+        root.position.add(seatDelta)
+        root.updateMatrixWorld(true)
+        if (stirrups) {
+          leftLeg?.solve(stirrups.left, root.quaternion)
+          rightLeg?.solve(stirrups.right, root.quaternion)
+        }
+      },
       update(deltaSeconds) {
         if (released) return
+        restoreMixedLegPose()
         mixer.update(Math.max(0, deltaSeconds))
-        if (mounted && currentState !== 'Death') {
+        if (mounted && currentState !== 'Death' && currentState !== 'RideIdle' && currentState !== 'RideRun') {
           for (const pose of legPoses) {
-            if (pose.bone && pose.rest) pose.bone.quaternion.copy(pose.rest).multiply(pose.adjustment)
+            if (pose.bone && pose.rest && pose.mixed) {
+              pose.mixed.copy(pose.bone.quaternion)
+              if (pose.ride) pose.bone.quaternion.copy(pose.ride)
+              else pose.bone.quaternion.copy(pose.rest).multiply(pose.adjustment)
+            }
           }
+          legOverrideApplied = true
         }
         root.updateMatrixWorld(true)
       },
@@ -366,15 +423,24 @@ export class ModelRegistry {
           files.set(id, typeof file === 'string' ? file : `actors/${id}.glb`)
           files.set(`${id}_lod`, typeof lodFile === 'string' ? lodFile : `actors/${id}_lod.glb`)
         }
+        const horseAsset = Array.isArray(manifest.assets)
+          ? manifest.assets.find((entry: { id?: unknown }) => entry?.id === 'fantasy-horse') as { pack?: unknown; engineRotationYDegrees?: unknown } | undefined
+          : undefined
+        const horsePack = horseAsset && Array.isArray(manifest.packs)
+          ? manifest.packs.find((entry: { id?: unknown }) => entry?.id === horseAsset.pack) as { file?: unknown } | undefined
+          : undefined
+        if (!files.has('horse') && typeof horsePack?.file === 'string') files.set('horse', horsePack.file)
+        const rotations = new Map<string, number>()
+        if (typeof horseAsset?.engineRotationYDegrees === 'number') rotations.set('horse', THREE.MathUtils.degToRad(horseAsset.engineRotationYDegrees))
         const battleVisuals = new Map<string, ExternalBattleProfile>()
         if (manifest.battleVisuals && typeof manifest.battleVisuals === 'object') {
           for (const [id, value] of Object.entries(manifest.battleVisuals)) {
             if (files.has(id) && value && typeof value === 'object') battleVisuals.set(id, value as ExternalBattleProfile)
           }
         }
-        return { files, battleVisuals }
+        return { files, battleVisuals, rotations }
       })
-      .catch(() => ({ files: new Map<string, string>(), battleVisuals: new Map<string, ExternalBattleProfile>() }))
+      .catch(() => ({ files: new Map<string, string>(), battleVisuals: new Map<string, ExternalBattleProfile>(), rotations: new Map<string, number>() }))
     return this.manifestPromise
   }
 
@@ -383,6 +449,11 @@ export class ModelRegistry {
     const revision = this.cacheRevision
     const manifest = await this.getManifest()
     if (revision !== this.cacheRevision) return null
+    // Existing four-model deployments can still dress archers with the troop
+    // source until the six-model manifest is installed, without speculative 404s.
+    if (/^ranger_/.test(unitId) && !this.registered.has(unitId) && !manifest.files.has(unitId)) {
+      unitId = unitId.replace(/^ranger_/, 'troop_')
+    }
     if (!forceNetwork && !this.registered.has(unitId) && !manifest.files.has(unitId)) return null
     const profile = this.registered.get(unitId) ?? manifest.battleVisuals.get(unitId) ?? null
     if (forceNetwork) { this.retireEntry(unitId); this.cacheRevision++ }
@@ -395,7 +466,8 @@ export class ModelRegistry {
       if (file.startsWith('/') || file.includes('..') || /^[a-z]+:/i.test(file)) return null
       current.promise = this.loader.loadAsync(`${import.meta.env.BASE_URL}models/${file}`)
         .then(gltf => {
-          current.source = this.prepareSource(gltf)
+          gltf.scene.userData.engineRotationY = manifest.rotations.get(unitId) ?? 0
+          current.source = this.prepareSource(gltf, unitId)
           this.disposeRetiredSource(current)
           return current.source
         }).catch(() => null)
@@ -438,6 +510,7 @@ export class ModelRegistry {
     const model = cloneSkinnedModel(source)
     const presentation = new THREE.Group()
     presentation.add(model)
+    if (unitId === 'horse') presentation.rotation.y = typeof source.userData.engineRotationY === 'number' ? source.userData.engineRotationY : 0
     // 新角色与双姿 LOD 共用 Blender 已校准的米制根坐标，不按姿势重新居中或缩放。
     if (!AUTHORED_ACTOR_IDS.has(unitId)) {
       presentation.updateMatrixWorld(true)
@@ -454,7 +527,7 @@ export class ModelRegistry {
     root.updateMatrixWorld(true)
     return { root, model }
   }
-  private prepareSource(gltf: GLTF): ModelSource {
+  private prepareSource(gltf: GLTF, unitId: string): ModelSource {
     const geometries = new Set<THREE.BufferGeometry>()
     const materials = new Set<THREE.Material>()
     const textures = new Set<THREE.Texture>()
@@ -469,37 +542,66 @@ export class ModelRegistry {
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material)
         return
       }
-      object.castShadow = false
-      object.receiveShadow = false
+      object.castShadow = true
+      object.receiveShadow = true
       object.frustumCulled = false
       geometries.add(object.geometry)
-      const convert = (source: THREE.Material) => {
+      const convert = (source: THREE.Material, materialIndex = 0, materialCount = 1) => {
         const cached = converted.get(source)
         if (cached) return cached
         for (const value of Object.values(source)) if (value instanceof THREE.Texture) textures.add(value)
         const input = source as THREE.MeshStandardMaterial
+        const isCrowdAtlas = /_lod$/.test(unitId) && /CrowdAtlas/i.test(source.name) && Boolean(input.map)
         if (input.map) input.map.colorSpace = THREE.SRGBColorSpace
         const base = getToonMaterial(input.color?.getHex() ?? 0xffffff, {
           emissive: input.emissive?.getHex() ?? 0x000000, emissiveIntensity: input.emissiveIntensity,
           side: input.side, transparent: input.transparent, opacity: input.opacity,
-          alphaTest: input.alphaTest, depthWrite: input.depthWrite, vertexColors: input.vertexColors,
+          alphaTest: input.alphaTest, depthWrite: input.depthWrite, vertexColors: input.vertexColors, map: input.map ?? undefined,
+          surface: /hair/i.test(source.name)
+            ? 'hair'
+            : FACE_PART.test(source.name) || /_lod$/.test(unitId) && materialIndex > 0 && materialCount > 1
+              ? 'skin'
+              : 'generic',
           rimColor: '#FFF3C4', rimIntensity: 0.26, rimPower: 2.5,
         })
         const material = base.clone()
         material.name = source.name
-        material.onBeforeCompile = base.onBeforeCompile
-        material.customProgramCacheKey = base.customProgramCacheKey
+        if (isCrowdAtlas) {
+          const baseCacheKey = base.customProgramCacheKey()
+          material.onBeforeCompile = (shader, renderer) => {
+            base.onBeforeCompile(shader, renderer)
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <opaque_fragment>',
+              `#ifdef USE_MAP
+        // CrowdAtlas packs face UVs in the right tile and body/clothes in the left tile.
+        float melusineCrowdFace = step(0.5, vMapUv.x);
+        outgoingLight = mix(
+          outgoingLight,
+          max(outgoingLight, diffuseColor.rgb * vec3(0.48, 0.425, 0.435)),
+          melusineCrowdFace
+        );
+        #endif
+        #include <opaque_fragment>`,
+            )
+          }
+          material.customProgramCacheKey = () => `${baseCacheKey}:crowd-face-uv-right-half-v1`
+        } else {
+          material.onBeforeCompile = base.onBeforeCompile
+          material.customProgramCacheKey = base.customProgramCacheKey
+        }
         material.map = input.map ?? null
         material.alphaMap = input.alphaMap ?? null
         material.emissiveMap = input.emissiveMap ?? null
         material.visible = input.visible
         material.forceSinglePass = true
+        material.userData.batchMaterialId = material.uuid
+        material.userData.batchEmissive = material.emissive.clone().multiplyScalar(material.emissiveIntensity).toArray()
         materials.add(material)
         converted.set(source, material)
         return material
       }
       const sourceMaterials = Array.isArray(object.material) ? object.material : [object.material]
-      const nextMaterials = sourceMaterials.map(convert)
+      const nextMaterials = sourceMaterials.map((source, index) => convert(source, index, sourceMaterials.length))
       object.material = Array.isArray(object.material) ? nextMaterials : nextMaterials[0]!
       drawPasses += Array.isArray(object.material)
         ? (object.geometry as THREE.BufferGeometry).groups.filter(group => group.count > 0 && (object.material as THREE.Material[])[group.materialIndex ?? 0]?.visible).length
@@ -511,3 +613,238 @@ export class ModelRegistry {
 }
 
 export const modelRegistry = new ModelRegistry()
+
+export interface BoneAtlasSource {
+  readonly meshes: readonly THREE.Mesh[]
+  readonly flash?: number
+}
+
+interface BoneAtlasBatch {
+  mesh: THREE.InstancedMesh
+  geometry: THREE.BufferGeometry
+  materials: THREE.Material[]
+  depthMaterial: THREE.MeshDepthMaterial
+  distanceMaterial: THREE.MeshDistanceMaterial
+  rows: THREE.InstancedBufferAttribute
+  flashes: THREE.InstancedBufferAttribute
+  texture: THREE.DataTexture
+  pixels: Float32Array
+  bones: readonly number[]
+  count: number
+}
+
+/**
+ * Mixers still evaluate each actor's real skeleton. Only drawing is shared:
+ * every instance selects its own row of mesh-local skin matrices in the atlas.
+ * The same deformation is installed on the colour and shadow materials.
+ */
+export class BoneAtlasBatches {
+  private readonly batches = new Map<string, BoneAtlasBatch>()
+  private readonly boneMatrix = new THREE.Matrix4()
+  private readonly capacity: number
+  private disposed = false
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    capacity: number,
+    private readonly label: string,
+    private readonly castShadow = true,
+  ) { this.capacity = Math.max(1, capacity) }
+
+  update(sources: readonly BoneAtlasSource[]): void {
+    if (this.disposed) return
+    for (const batch of this.batches.values()) batch.count = 0
+    for (const source of sources) {
+      for (const part of source.meshes) {
+        const materials = Array.isArray(part.material) ? part.material : [part.material]
+        const key = `${part.geometry.uuid}:${materials.map(material => material.userData.batchMaterialId ?? material.uuid).join(':')}`
+        let batch = this.batches.get(key)
+        if (!batch) {
+          batch = this.createBatch(part)
+          this.batches.set(key, batch)
+        }
+        const row = batch.count++
+        if (row >= this.capacity) throw new Error(`${this.label}: bone atlas capacity exceeded (${this.capacity})`)
+        batch.mesh.setMatrixAt(row, part.matrixWorld)
+        batch.rows.setX(row, row)
+        batch.flashes.setX(row, source.flash ?? 0)
+        if (part instanceof THREE.SkinnedMesh) {
+          for (let paletteIndex = 0; paletteIndex < batch.bones.length; paletteIndex++) {
+            const boneIndex = batch.bones[paletteIndex]!
+            const bone = part.skeleton.bones[boneIndex]
+            const inverseBind = part.skeleton.boneInverses[boneIndex]
+            if (!bone || !inverseBind) continue
+            this.boneMatrix.multiplyMatrices(bone.matrixWorld, inverseBind)
+              .multiply(part.bindMatrix).premultiply(part.bindMatrixInverse)
+            this.boneMatrix.toArray(batch.pixels, (row * Math.max(1, batch.bones.length) + paletteIndex) * 16)
+          }
+        }
+      }
+    }
+    for (const batch of this.batches.values()) {
+      batch.mesh.count = batch.count
+      batch.mesh.visible = batch.count > 0
+      if (!batch.count) continue
+      batch.mesh.instanceMatrix.needsUpdate = true
+      batch.rows.needsUpdate = true
+      batch.flashes.needsUpdate = true
+      if (batch.bones.length) batch.texture.needsUpdate = true
+    }
+  }
+
+  get drawBatches(): number {
+    let count = 0
+    for (const batch of this.batches.values()) {
+      if (batch.count > 0) count += batch.materials.length
+    }
+    return count
+  }
+
+  clear(): void {
+    for (const batch of this.batches.values()) {
+      batch.mesh.removeFromParent()
+      batch.mesh.dispose()
+      batch.geometry.dispose()
+      batch.texture.dispose()
+      for (const material of batch.materials) material.dispose()
+      batch.depthMaterial.dispose()
+      batch.distanceMaterial.dispose()
+    }
+    this.batches.clear()
+  }
+
+  dispose(): void { this.clear(); this.disposed = true }
+
+  private createBatch(source: THREE.Mesh): BoneAtlasBatch {
+    const geometry = source.geometry.clone()
+    let palette: number[] = []
+    const skinIndex = geometry.getAttribute('skinIndex')
+    const skinWeight = geometry.getAttribute('skinWeight')
+    if (source instanceof THREE.SkinnedMesh && skinIndex && skinWeight) {
+      const importance = new Map<number, number>()
+      for (let vertex = 0; vertex < skinIndex.count; vertex++) {
+        for (let influence = 0; influence < 4; influence++) {
+          const weight = skinWeight.getComponent(vertex, influence)
+          if (weight > 0) {
+            const bone = skinIndex.getComponent(vertex, influence)
+            importance.set(bone, (importance.get(bone) ?? 0) + weight)
+          }
+        }
+      }
+      palette = [...importance.keys()]
+      const paletteLookup = new Map(palette.map((bone, index) => [bone, index]))
+      const remapped = new Uint16Array(skinIndex.count * 4)
+      for (let vertex = 0; vertex < skinIndex.count; vertex++) {
+        for (let influence = 0; influence < 4; influence++) {
+          if (skinWeight.getComponent(vertex, influence) <= 0) continue
+          remapped[vertex * 4 + influence] = paletteLookup.get(skinIndex.getComponent(vertex, influence)) ?? 0
+        }
+      }
+      geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(remapped, 4))
+    }
+    const rows = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity), 1).setUsage(THREE.DynamicDrawUsage)
+    const flashes = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity), 1).setUsage(THREE.DynamicDrawUsage)
+    geometry.setAttribute('actorBoneRow', rows)
+    geometry.setAttribute('actorInstanceFlash', flashes)
+    const pixels = new Float32Array(Math.max(1, palette.length) * 16 * this.capacity)
+    const texture = new THREE.DataTexture(pixels, Math.max(1, palette.length) * 4, this.capacity, THREE.RGBAFormat, THREE.FloatType)
+    texture.minFilter = texture.magFilter = THREE.NearestFilter
+    texture.generateMipmaps = false
+    texture.needsUpdate = true
+    const sourceMaterials = Array.isArray(source.material) ? source.material : [source.material]
+    const materials = sourceMaterials.map(sourceMaterial => {
+      const material = sourceMaterial.clone()
+      if (material instanceof THREE.MeshToonMaterial && Array.isArray(sourceMaterial.userData.batchEmissive)) {
+        material.emissive.fromArray(sourceMaterial.userData.batchEmissive)
+        material.emissiveIntensity = 1
+      }
+      this.installSkinShader(material, sourceMaterial, texture, palette.length > 0, true)
+      return material
+    })
+    const alphaSource = sourceMaterials[0] as THREE.MeshToonMaterial
+    const shadowOptions = {
+      map: alphaSource.map ?? null,
+      alphaMap: alphaSource.alphaMap ?? null,
+      alphaTest: alphaSource.alphaTest,
+      side: alphaSource.side,
+    }
+    const depthMaterial = new THREE.MeshDepthMaterial({ ...shadowOptions, depthPacking: THREE.RGBADepthPacking })
+    const distanceMaterial = new THREE.MeshDistanceMaterial(shadowOptions)
+    this.installSkinShader(depthMaterial, depthMaterial, texture, palette.length > 0, false)
+    this.installSkinShader(distanceMaterial, distanceMaterial, texture, palette.length > 0, false)
+    const mesh = new THREE.InstancedMesh(geometry, Array.isArray(source.material) ? materials : materials[0]!, this.capacity)
+    mesh.name = `${this.label} ${source.name}`
+    mesh.userData.realSkeletonBatch = true
+    mesh.userData.sourceModelId = source.userData.sourceModelId
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    mesh.count = 0
+    mesh.frustumCulled = false
+    mesh.castShadow = this.castShadow && source.userData.isOutline !== true
+    mesh.receiveShadow = source.userData.isOutline !== true
+    mesh.customDepthMaterial = depthMaterial
+    mesh.customDistanceMaterial = distanceMaterial
+    this.scene.add(mesh)
+    return { mesh, geometry, materials, depthMaterial, distanceMaterial, rows, flashes, texture, pixels, bones: palette, count: 0 }
+  }
+
+  private installSkinShader(
+    material: THREE.Material,
+    source: THREE.Material,
+    texture: THREE.DataTexture,
+    skinned: boolean,
+    flash: boolean,
+  ): void {
+    const compile = source.onBeforeCompile
+    const cacheKey = source.customProgramCacheKey()
+    material.forceSinglePass = true
+    material.onBeforeCompile = (shader, renderer) => {
+      compile.call(source, shader, renderer)
+      shader.uniforms.actorBoneTexture = { value: texture }
+      shader.uniforms.actorBoneTextureSize = { value: new THREE.Vector2(texture.image.width, texture.image.height) }
+      shader.vertexShader = `attribute float actorBoneRow;
+attribute float actorInstanceFlash;
+varying float actorBatchedFlash;
+${shader.vertexShader}`.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nactorBatchedFlash = actorInstanceFlash;',
+      )
+      if (skinned) {
+        shader.vertexShader = `#define USE_SKINNING\n${shader.vertexShader}`
+          .replace('#include <skinning_pars_vertex>', `
+attribute vec4 skinIndex;
+attribute vec4 skinWeight;
+uniform highp sampler2D actorBoneTexture;
+uniform vec2 actorBoneTextureSize;
+mat4 actorGetBoneMatrix(float bone) {
+  float x = bone * 4.0;
+  float y = (actorBoneRow + 0.5) / actorBoneTextureSize.y;
+  return mat4(
+    texture2D(actorBoneTexture, vec2((x + 0.5) / actorBoneTextureSize.x, y)),
+    texture2D(actorBoneTexture, vec2((x + 1.5) / actorBoneTextureSize.x, y)),
+    texture2D(actorBoneTexture, vec2((x + 2.5) / actorBoneTextureSize.x, y)),
+    texture2D(actorBoneTexture, vec2((x + 3.5) / actorBoneTextureSize.x, y))
+  );
+}`)
+          .replace('#include <skinbase_vertex>', `
+mat4 actorSkinMatrix =
+  skinWeight.x * actorGetBoneMatrix(skinIndex.x) +
+  skinWeight.y * actorGetBoneMatrix(skinIndex.y) +
+  skinWeight.z * actorGetBoneMatrix(skinIndex.z) +
+  skinWeight.w * actorGetBoneMatrix(skinIndex.w);`)
+          .replace('#include <skinnormal_vertex>', `
+objectNormal = mat3(actorSkinMatrix) * objectNormal;
+#ifdef USE_TANGENT
+  objectTangent = mat3(actorSkinMatrix) * objectTangent;
+#endif`)
+          .replace('#include <skinning_vertex>', 'transformed = (actorSkinMatrix * vec4(transformed, 1.0)).xyz;')
+      }
+      if (flash) {
+        shader.fragmentShader = `varying float actorBatchedFlash;\n${shader.fragmentShader}`.replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.88, 0.69) * actorBatchedFlash * 0.55;',
+        )
+      }
+    }
+    material.customProgramCacheKey = () => `${cacheKey}:bone-atlas-v1:${Number(skinned)}:${Number(flash)}`
+  }
+}

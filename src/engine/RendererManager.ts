@@ -1,5 +1,10 @@
 import * as THREE from 'three'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import type { BattleDebugStats } from '../types/battle'
+import { setTextureAnisotropy } from './ToonMaterialFactory'
 
 type FrameHook = (dt: number) => void
 type RenderHook = () => void
@@ -9,6 +14,11 @@ type ResizeHook = (width: number, height: number) => void
 // 统一拥有 WebGLRenderer、帧循环、暂停状态和浏览器资源。
 export class RendererManager {
   readonly renderer: THREE.WebGLRenderer
+  readonly composer: EffectComposer
+  readonly bloomPass: UnrealBloomPass
+  private readonly renderPass: RenderPass
+  private readonly outputPass: OutputPass
+  private quality: 'low' | 'medium' | 'high' = 'high'
   readonly stats: BattleDebugStats = {
     fps: 0,
     drawCalls: 0,
@@ -64,9 +74,18 @@ export class RendererManager {
     // Include the shadow pass in the same per-frame statistics snapshot.
     this.renderer.info.autoReset = false
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.12
+    // Neutral maintains the painted albedo gamut while bloom handles luminous accents.
+    this.renderer.toneMapping = THREE.NeutralToneMapping
+    this.renderer.toneMappingExposure = 1.0
     this.renderer.setClearColor('#CBE8FA', 1)
+    this.composer = new EffectComposer(this.renderer)
+    this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera())
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.45, 0.85)
+    this.outputPass = new OutputPass()
+    this.composer.addPass(this.renderPass)
+    this.composer.addPass(this.bloomPass)
+    this.composer.addPass(this.outputPass)
+    this.setQuality('high')
 
     window.addEventListener('resize', this.resizeListener, { passive: true })
     window.addEventListener('orientationchange', this.orientationListener, { passive: true })
@@ -91,10 +110,33 @@ export class RendererManager {
     this.resize()
   }
 
-  // 低画质完全关闭阴影，其余档位统一使用柔和边缘采样。
+  // 保留旧画质入口，所有调用方同时切换阴影与完整后处理链。
   setShadowQuality(quality: 'low' | 'medium' | 'high'): void {
+    this.setQuality(quality)
+  }
+
+  setQuality(quality: 'low' | 'medium' | 'high'): void {
+    this.quality = quality
     this.renderer.shadowMap.enabled = quality !== 'low'
+    // r183 的 PCF 使用软过滤；旧 PCFSoftShadowMap 已被移除并会触发回退警告。
     this.renderer.shadowMap.type = THREE.PCFShadowMap
+    this.bloomPass.enabled = quality !== 'low'
+    setTextureAnisotropy(Math.min(this.renderer.capabilities.getMaxAnisotropy(), quality === 'high' ? 8 : quality === 'medium' ? 4 : 2))
+  }
+
+  get postprocessingEnabled(): boolean { return this.quality !== 'low' }
+
+  // RenderPass 每帧引用当前场景，切换大地图与战斗时不会遗留旧场景。
+  // info.autoReset=false，因此场景、阴影、Bloom 和 OutputPass 都计入同一帧。
+  render(scene: THREE.Scene, camera: THREE.Camera): void {
+    if (this.disposed) return
+    this.renderPass.scene = scene
+    this.renderPass.camera = camera
+    if (this.quality === 'low') {
+      this.renderer.render(scene, camera)
+      return
+    }
+    this.composer.render()
   }
 
   start(): void {
@@ -159,6 +201,12 @@ export class RendererManager {
     document.removeEventListener('visibilitychange', this.visibilityListener)
     void this.wakeLockSentinel?.release().catch(() => undefined)
     this.wakeLockSentinel = null
+    // r183 的 UnrealBloomPass.dispose() 未释放亮区提取材质。
+    this.bloomPass.materialHighPassFilter.dispose()
+    this.bloomPass.dispose()
+    this.outputPass.dispose()
+    this.renderPass.dispose()
+    this.composer.dispose()
     this.renderer.dispose()
   }
 
@@ -166,6 +214,8 @@ export class RendererManager {
     const pixelRatio = Math.min(window.devicePixelRatio || 1, this.dprMultiplier)
     this.renderer.setPixelRatio(pixelRatio)
     this.renderer.setSize(window.innerWidth, window.innerHeight, false)
+    this.composer.setPixelRatio(pixelRatio)
+    this.composer.setSize(window.innerWidth, window.innerHeight)
     this.onResize?.(window.innerWidth, window.innerHeight)
     // 部分浏览器只发送 resize，不发送 orientationchange。
     this.checkOrientation()

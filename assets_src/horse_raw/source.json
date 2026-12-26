@@ -1,0 +1,63 @@
+{
+  "source": "https://github.com/trebeljahr/quaternius-showcase/blob/main/public/glb/animals_pack/Horse.glb",
+  "source_kind": "third_party_mirror",
+  "source_repository": "trebeljahr/quaternius-showcase",
+  "source_ref": "main",
+  "source_ref_pinned": false,
+  "source_path": "public/glb/animals_pack/Horse.glb",
+  "source_filename": "Horse.glb",
+  "official": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+  "pack_name": "Ultimate Animated Animal Pack",
+  "author": "Quaternius",
+  "license": "CC0 1.0",
+  "license_id": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "license_evidence_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+  "attribution_required": false,
+  "attribution_evidence_url": "https://quaternius.com/faq.html",
+  "local_file": "assets_src/horse_raw/Quaternius_Horse.glb",
+  "bytes": 682356,
+  "sha256": "fbddb2c97179eca896ec69c985cd9cc74540484510776c400df64e088e9f2414",
+  "verified_on": "2026-12-27",
+  "verification_notes": [
+    "The official package page names the pack and links its CC0 label to CC0 1.0 Universal; the official FAQ says attribution is not required.",
+    "The existing acquisition record points to a third-party mirror, not an official Quaternius repository. Its main branch is unpinned; retain the local source file and verify its SHA-256.",
+    "This verification checked the official web pages and local file hashes. It did not download the pack or compare the mirror file byte-for-byte with an official distribution."
+  ],
+  "derivative": {
+    "file": "public/models/horses/fantasy-horse.glb",
+    "bytes": 461100,
+    "sha256": "d99d5497b1a1b9c7ae247dc7a24e7bec8362cf9ee2800ee94fa51f0d5a2aaefc",
+    "script": "assets_src/blender/build_fantasy_horse.py",
+    "helper_script": "assets_src/blender/v6_asset_utils.py",
+    "audit": "assets_src/blender/fantasy-horse-audit.json",
+    "attribution": "public/models/horses/ATTRIBUTION.md",
+    "source_components": [
+      "Horse body mesh, rig and skin weights",
+      "AnimalArmature|Idle and AnimalArmature|Gallop animation cycles"
+    ],
+    "project_changes": [
+      "Uniform asset-root scaling, coincident-vertex welding, smooth normals and new UVs",
+      "New rigged saddle, caparison, bridle, stirrup straps and decorations, plus a SaddleSeat attachment",
+      "Project-generated painted atlas replacing the source materials",
+      "Selection of the source Idle and Gallop cycles from 13 source clips, exported as Idle and Gallop"
+    ],
+    "animations": [
+      "Idle",
+      "Gallop"
+    ],
+    "triangles": 7230,
+    "body_triangles": 2182,
+    "tack_triangles": 5048,
+    "materials": 1,
+    "texture": {
+      "file": "public/textures/horse/T_RoyalHorse_BaseColor.png",
+      "bytes": 64360,
+      "sha256": "43451f17bacf725db280f1c4ea9101387f6aa83041b0c1f1498a05711a9cfdf2",
+      "width": 1024,
+      "height": 1024,
+      "embedded_in_glb": true
+    },
+    "license_scope": "CC0 1.0 covers the Quaternius source material. This record grants no new license for the project's added tack, atlas or processing scripts."
+  }
+}

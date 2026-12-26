@@ -71,83 +71,65 @@ export interface ToonMaterialOptions {
   rimColor?: string | number
   rimPower?: number
   rimIntensity?: number
+  surface?: 'generic' | 'skin' | 'hair'
 }
 
 const toonMaterials = new Map<string, THREE.MeshToonMaterial>()
 const outlineMaterials = new Map<string, THREE.MeshBasicMaterial>()
 const trackedTextures = new Set<THREE.Texture>()
 const proceduralTextures = new Map<string, THREE.Texture>()
+let textureAnisotropy = 8
 let gradientTexture: THREE.DataTexture | null = null
 let hitFlashMaterial: THREE.MeshBasicMaterial | null = null
 let faceTexture: THREE.Texture | null = null
 
-// 统一创建可平铺的程序纹理；无 DOM 时使用白色占位，保持材质底色。
-function proceduralTexture(key: 'ground' | 'stone' | 'water'): THREE.Texture {
+const PAINTED_TEXTURE_PATHS = {
+  ground: 'textures/handpainted/T_Ground_BaseColor.png',
+  stone: 'textures/handpainted/T_StoneWall_BaseColor.png',
+  water: 'textures/handpainted/T_Water_BaseColor.png',
+  wood: 'textures/handpainted/T_Wood_BaseColor.png',
+} as const
+const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`
+
+// Renderer 创建后传入硬件上限，已有贴图和稍后载入的贴图采用相同过滤。
+export function setTextureAnisotropy(value: number): void {
+  textureAnisotropy = Math.max(1, Math.floor(value))
+  for (const texture of trackedTextures) {
+    texture.anisotropy = textureAnisotropy
+    if (texture.image) texture.needsUpdate = true
+  }
+}
+
+// 1024px 原创笔触贴图落盘于 public/textures/handpainted。
+// 兼容原有函数名，不再在运行时生成低分辨率随机颗粒。
+function proceduralTexture(key: keyof typeof PAINTED_TEXTURE_PATHS): THREE.Texture {
   const cached = proceduralTextures.get(key)
   if (cached) return cached
-  const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas')
-  if (canvas) canvas.width = canvas.height = 256
-  const ctx = canvas?.getContext('2d')
   let texture: THREE.Texture
-  if (!canvas || !ctx) {
+  if (typeof document === 'undefined') {
     texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat)
   } else {
-    // 固定种子让纹理重新加载后仍然一致。
-    let seed = 347
-    const random = () => {
-      seed = (seed * 9301 + 49297) % 233280
-      return seed / 233280
-    }
-    ctx.fillStyle = key === 'stone' ? '#77766F' : key === 'water' ? '#B5CCD4' : '#DED8C7'
-    ctx.fillRect(0, 0, 256, 256)
-    if (key === 'stone') {
-      // 错缝条石、亮边及砂砾斑点都烘入同一贴图。
-      for (let row = 0; row < 8; row++) {
-        for (let column = -1; column < 4; column++) {
-          const x = column * 64 + (row % 2) * 32
-          ctx.fillStyle = ['#DED9CF', '#CBC7BD', '#C3C1B9', '#D6D1C3'][Math.floor(random() * 4)]!
-          ctx.fillRect(x + 1, row * 32 + 1, 62, 30)
-          ctx.fillStyle = '#EAE7DF'
-          ctx.fillRect(x + 2, row * 32 + 2, 60, 2)
-        }
-      }
-    } else if (key === 'water') {
-      // 多层错位短波纹，避免平铺时出现贯穿整个河面的长线。
-      for (let index = 0; index < 150; index++) {
-        const x = random() * 256
-        const y = random() * 256
-        ctx.strokeStyle = index % 3 ? '#D5E5E9' : '#90AFBE'
-        ctx.lineWidth = 0.7 + random() * 1.1
-        ctx.beginPath()
-        ctx.moveTo(x, y)
-        ctx.quadraticCurveTo(x + 7, y - 2.4, x + 14 + random() * 18, y)
-        ctx.stroke()
-      }
-    }
-    if (key !== 'water') {
-      // 草土颗粒与泥石斑驳采用不同密度，不增加场景几何。
-      for (let index = 0; index < (key === 'ground' ? 5600 : 1700); index++) {
-        const x = random() * 256
-        const y = random() * 256
-        const size = 0.35 + random() * (index % 13 === 0 ? 3.6 : 1.1)
-        ctx.fillStyle = index % 3 === 0 ? 'rgba(85,76,50,0.18)' : 'rgba(255,255,235,0.25)'
-        ctx.fillRect(x, y, size * 1.5, size)
-      }
-    }
-    texture = new THREE.CanvasTexture(canvas)
+    texture = new THREE.TextureLoader().load(assetUrl(PAINTED_TEXTURE_PATHS[key]))
   }
+  texture.name = `T_${key}_HandPainted_1024`
   texture.colorSpace = THREE.SRGBColorSpace
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.needsUpdate = true
+  texture.repeat.set(1, 1)
+  texture.anisotropy = textureAnisotropy
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  if (texture.image) texture.needsUpdate = true
   trackedTextures.add(texture)
   proceduralTextures.set(key, texture)
   return texture
 }
 
-// 各地貌贴图按需生成并在场景卸载时统一回收。
+// 共享资源按需载入并在场景卸载时统一回收。
 export function getProceduralGroundTexture(): THREE.Texture { return proceduralTexture('ground') }
 export function getProceduralStoneWallTexture(): THREE.Texture { return proceduralTexture('stone') }
 export function getProceduralWaterTexture(): THREE.Texture { return proceduralTexture('water') }
+export function getPaintedWoodTexture(): THREE.Texture { return proceduralTexture('wood') }
 
 // 单张共享面部贴图让百人阵列保留清晰五官，而不为每个角色创建纹理。
 export function getUnitFaceTexture(): THREE.Texture {
@@ -210,27 +192,29 @@ export function getUnitFaceTexture(): THREE.Texture {
   faceTexture.colorSpace = THREE.SRGBColorSpace
   faceTexture.magFilter = THREE.LinearFilter
   faceTexture.minFilter = THREE.LinearMipmapLinearFilter
+  faceTexture.anisotropy = textureAnisotropy
   faceTexture.generateMipmaps = true
   faceTexture.needsUpdate = true
   trackedTextures.add(faceTexture)
   return faceTexture
 }
 
-// 16 阶柔和灰度渐变让角色暗面保持干净通透，最低亮度不低于 138。
+// 三段明暗保留 cel 层次，仅在交界处柔化，避免连续灰阶洗掉形体。
 function getGradientTexture(): THREE.DataTexture {
   if (gradientTexture) return gradientTexture
 
-  const data = new Uint8Array(16 * 4)
-  for (let index = 0; index < 16; index++) {
-    const t = index / 15
-    const eased = t * t * (3 - 2 * t)
-    const value = Math.round(138 + eased * 117)
+  const size = 16
+  const data = new Uint8Array(size * 4)
+  for (let index = 0; index < size; index++) {
+    const t = index / (size - 1)
+    const value = Math.round(138 + THREE.MathUtils.smoothstep(t, 0.38, 0.46) * 50
+      + THREE.MathUtils.smoothstep(t, 0.69, 0.77) * 67)
     data[index * 4] = value
     data[index * 4 + 1] = value
     data[index * 4 + 2] = value
     data[index * 4 + 3] = 255
   }
-  gradientTexture = new THREE.DataTexture(data, 16, 1, THREE.RGBAFormat)
+  gradientTexture = new THREE.DataTexture(data, size, 1, THREE.RGBAFormat)
   gradientTexture.magFilter = THREE.LinearFilter
   gradientTexture.minFilter = THREE.LinearFilter
   gradientTexture.generateMipmaps = false
@@ -256,9 +240,10 @@ export function getToonMaterial(
   const rimColor = new THREE.Color(options.rimColor ?? '#FFF3C4')
   const rimPower = options.rimPower ?? 2.5
   const rimIntensity = options.rimIntensity ?? 0.35
+  const surface = options.surface ?? 'generic'
   const key = [
     color.getHexString(), emissive.getHexString(), emissiveIntensity, side, vertexColors, map?.uuid ?? '',
-    transparent, opacity, alphaTest, depthWrite, rimColor.getHexString(), rimPower, rimIntensity,
+    transparent, opacity, alphaTest, depthWrite, rimColor.getHexString(), rimPower, rimIntensity, surface,
   ].join(':')
   const cached = toonMaterials.get(key)
   if (cached) return cached
@@ -276,16 +261,18 @@ export function getToonMaterial(
     ...(map ? { map } : {}),
     gradientMap: getGradientTexture(),
   })
+  material.name = `MAT_Toon_${surface}_${color.getHexString()}`
+  material.userData.surface = surface
   const rimHex = `vec3(${rimColor.r.toFixed(5)}, ${rimColor.g.toFixed(5)}, ${rimColor.b.toFixed(5)})`
   material.onBeforeCompile = (shader) => {
     const toonLighting = THREE.ShaderChunk.lights_toon_pars_fragment
       .replace(
         'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;',
         `float melusineLight = dot(geometryNormal, directLight.direction) * 0.5 + 0.5;
-        float melusineBoundary = smoothstep(0.28, 0.52, melusineLight) * (1.0 - smoothstep(0.62, 0.86, melusineLight));
-        vec3 melusineShadowTint = vec3(0.78, 0.82, 0.96);
-        vec3 melusinePeachGlow = vec3(1.0, 0.62, 0.42) * melusineBoundary * 0.075;
-        vec3 melusineTemperature = mix(melusineShadowTint, vec3(1.06, 1.01, 0.91), smoothstep(0.38, 0.78, melusineLight)) + melusinePeachGlow;
+        float melusineBoundary = smoothstep(0.31, 0.43, melusineLight) * (1.0 - smoothstep(0.53, 0.65, melusineLight));
+        vec3 melusineShadowTint = ${surface === 'skin' ? 'vec3(0.94, 0.86, 0.90)' : 'vec3(0.83, 0.85, 0.98)'};
+        vec3 melusinePeachGlow = vec3(1.0, 0.48, 0.25) * melusineBoundary * 0.095;
+        vec3 melusineTemperature = mix(melusineShadowTint, vec3(1.045, 1.01, 0.94), smoothstep(0.40, 0.76, melusineLight)) + melusinePeachGlow;
         vec3 irradiance = getGradientIrradiance(geometryNormal, directLight.direction) * directLight.color * melusineTemperature;`,
       )
       .replace(
@@ -295,16 +282,39 @@ export function getToonMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_toon_pars_fragment>', toonLighting)
       .replace(
-        '#include <tonemapping_fragment>',
-        `float melusineRim = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), ${rimPower.toFixed(4)});
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, ${rimHex}, clamp(melusineRim * ${rimIntensity.toFixed(4)}, 0.0, 1.0));
-        #include <tonemapping_fragment>`,
+        '#include <opaque_fragment>',
+        `vec3 melusineNormal = normalize(normal);
+        vec3 melusineView = normalize(vViewPosition);
+        vec3 melusineKey = normalize(mat3(viewMatrix) * vec3(-0.52, 0.83, 0.36));
+        float melusineFacing = max(dot(melusineNormal, melusineView), 0.0);
+        float melusineRim = pow(1.0 - melusineFacing, ${rimPower.toFixed(4)})
+          * smoothstep(-0.18, 0.72, dot(melusineNormal, melusineKey));
+        outgoingLight += ${rimHex} * melusineRim * ${(rimIntensity * (surface === 'skin' ? 0.32 : 0.56)).toFixed(4)};
+        ${surface === 'skin' ? `
+        // Face shadow floor is albedo-relative: backlighting keeps eyes and blush clean.
+        outgoingLight = max(outgoingLight, diffuseColor.rgb * vec3(0.48, 0.425, 0.435));
+        ` : ''}
+        ${surface === 'hair' ? `
+        // Cylindrical normal band follows the crown, with a narrow warm angel-ring highlight.
+        vec3 melusineUp = normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
+        float melusineHairBand = exp(-pow((dot(melusineNormal, melusineUp) - 0.53) * 10.5, 2.0));
+        melusineHairBand *= smoothstep(0.05, 0.70, melusineFacing)
+          * smoothstep(-0.25, 0.55, dot(melusineNormal, melusineKey));
+        outgoingLight += (diffuseColor.rgb * 0.38 + vec3(0.24, 0.20, 0.14)) * melusineHairBand;
+        ` : ''}
+        #include <opaque_fragment>`,
       )
   }
-  material.customProgramCacheKey = () => `melusine-toon-v2-${rimColor.getHexString()}-${rimPower}-${rimIntensity}`
+  material.customProgramCacheKey = () => `melusine-toon-v3-${surface}-${rimColor.getHexString()}-${rimPower}-${rimIntensity}`
   if (transparent && side === THREE.DoubleSide) material.forceSinglePass = true
   toonMaterials.set(key, material)
-  if (map) trackedTextures.add(map)
+  if (map) {
+    if (map.anisotropy !== textureAnisotropy) {
+      map.anisotropy = textureAnisotropy
+      map.needsUpdate = true
+    }
+    trackedTextures.add(map)
+  }
   return material
 }
 

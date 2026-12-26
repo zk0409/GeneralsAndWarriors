@@ -1,176 +1,91 @@
 {
-  "file": "public/models/horses/fantasy-horse.glb",
-  "bytes": 69432,
-  "triangles": 1928,
-  "boundsMeters": {
+  "triangles": 7230,
+  "vertices": 1093,
+  "boundaryEdges": 0,
+  "nonManifoldEdges": 0,
+  "rotation": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "scale": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "bounds": {
     "x": [
-      -0.35137784481048584,
-      0.38999998569488525
+      -0.3470715284347534,
+      0.3470715880393982
     ],
     "y": [
-      -1.647141695022583,
-      1.7200000286102295
+      -1.7035257816314697,
+      1.096907615661621
     ],
     "z": [
-      0.0,
-      2.2316133975982666
+      -1.1497292007334181e-10,
+      2.379999876022339
     ]
   },
-  "materials": [
-    "MAT_Horse_Vertex_Toon"
-  ],
-  "referenceImage": "assets_src/references/horse/horse-side-reference.png",
-  "coatProjections": [
-    "assets_src/references/horse/horse-coat-side.png",
-    "assets_src/references/horse/horse-coat-back.png"
-  ],
-  "nodes": {
-    "Horse_Body_V51": {
-      "triangles": 554,
-      "vertices": 285,
-      "location": [
-        0.0,
-        0.0,
-        0.0
+  "tack": {
+    "triangles": 5048,
+    "vertices": 2526,
+    "boundaryEdges": 0,
+    "nonManifoldEdges": 0,
+    "rotation": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "bounds": {
+      "x": [
+        -0.5789927840232849,
+        0.5789927840232849
       ],
-      "dimensions": [
-        0.7413778305053711,
-        2.279590368270874,
-        1.0827772617340088
+      "y": [
+        -1.5039387941360474,
+        1.2819688320159912
       ],
-      "watertight": true,
-      "colorAttribute": true,
-      "uvLayers": [
-        "UVBack",
-        "UVSide"
-      ]
-    },
-    "Horse_Head_V51": {
-      "triangles": 538,
-      "vertices": 295,
-      "location": [
-        0.0,
-        0.9399999976158142,
-        1.7300000190734863
-      ],
-      "dimensions": [
-        0.3370000123977661,
-        1.0504202842712402,
-        0.5981367826461792
-      ],
-      "watertight": true,
-      "colorAttribute": true,
-      "uvLayers": [
-        "UVBack",
-        "UVSide"
-      ]
-    },
-    "Horse_Leg_0_0_V51": {
-      "triangles": 182,
-      "vertices": 93,
-      "location": [
-        -0.18000000715255737,
-        0.47999998927116394,
-        1.309999942779541
-      ],
-      "dimensions": [
-        0.26613563299179077,
-        0.42899662256240845,
-        1.4908156394958496
-      ],
-      "watertight": true,
-      "colorAttribute": true,
-      "uvLayers": [
-        "UVBack",
-        "UVSide"
-      ]
-    },
-    "Horse_Leg_0_1_V51": {
-      "triangles": 182,
-      "vertices": 93,
-      "location": [
-        0.18000000715255737,
-        0.6899999976158142,
-        1.309999942779541
-      ],
-      "dimensions": [
-        0.26613563299179077,
-        0.48083728551864624,
-        1.1962777376174927
-      ],
-      "watertight": true,
-      "colorAttribute": true,
-      "uvLayers": [
-        "UVBack",
-        "UVSide"
-      ]
-    },
-    "Horse_Leg_1_0_V51": {
-      "triangles": 182,
-      "vertices": 93,
-      "location": [
-        -0.18000000715255737,
-        -0.6000000238418579,
-        1.2999999523162842
-      ],
-      "dimensions": [
-        0.3421744108200073,
-        0.41776564717292786,
-        1.482931137084961
-      ],
-      "watertight": true,
-      "colorAttribute": true,
-      "uvLayers": [
-        "UVBack",
-        "UVSide"
-      ]
-    },
-    "Horse_Leg_1_1_V51": {
-      "triangles": 182,
-      "vertices": 93,
-      "location": [
-        0.18000000715255737,
-        -0.8500000238418579,
-        1.2999999523162842
-      ],
-      "dimensions": [
-        0.3421744108200073,
-        0.8151331543922424,
-        1.4846501350402832
-      ],
-      "watertight": true,
-      "colorAttribute": true,
-      "uvLayers": [
-        "UVBack",
-        "UVSide"
-      ]
-    },
-    "Horse_Tail_V51": {
-      "triangles": 108,
-      "vertices": 60,
-      "location": [
-        0.0,
-        -0.8399999737739563,
-        1.4500000476837158
-      ],
-      "dimensions": [
-        0.15991957485675812,
-        0.8518500924110413,
-        0.5788527727127075
-      ],
-      "watertight": true,
-      "colorAttribute": true,
-      "uvLayers": [
-        "UVBack",
-        "UVSide"
+      "z": [
+        0.75613933801651,
+        2.1662919521331787
       ]
     }
   },
-  "screenshots": [
-    "output/blender/horse-side-silhouette.png",
-    "output/blender/horse-front.png",
-    "output/blender/horse-back.png",
-    "output/blender/horse-side.png",
-    "output/blender/horse-three-quarter.png"
-  ]
+  "bodyTriangles": 2182,
+  "tackTriangles": 5048,
+  "source": "Quaternius CC0 1.0",
+  "sourceFile": "assets_src/horse_raw/Quaternius_Horse.glb",
+  "materials": 1,
+  "animations": [
+    "Idle",
+    "Gallop"
+  ],
+  "seatWorld": [
+    0,
+    1.85,
+    0.055
+  ],
+  "stirrupSoles": {
+    "Stirrup_R": [
+      -0.473,
+      1.1660000391006469,
+      0.208
+    ],
+    "Stirrup_L": [
+      0.473,
+      1.1660000391006469,
+      0.208
+    ]
+  },
+  "uniformRootScale": 0.49337201878465897,
+  "forwardAxis": "+Z",
+  "rootScaleAppliedToWholeRig": true,
+  "texture": "public/textures/horse/T_RoyalHorse_BaseColor.png",
+  "bytes": 461100
 }

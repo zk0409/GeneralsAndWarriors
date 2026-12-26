@@ -2,15 +2,27 @@ export type BgmScene = 'main_menu' | 'overworld' | 'battle' | 'siege' | 'siege_b
 type Scene = Exclude<BgmScene, 'siege_boss'>
 
 const FADE_DURATION = 800
-const MANIFEST_PATH = '/audio/tracks.json'
+const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`
 const SCENES: readonly BgmScene[] = ['main_menu', 'overworld', 'battle', 'siege', 'siege_boss']
 
-// 每条本地音轨持有自己的淡入淡出增益；主增益只负责全局音量。
 interface BgmVoice {
-  audio: HTMLAudioElement
-  source?: MediaElementAudioSourceNode
-  gain?: GainNode
+  data: ArrayBuffer
+  buffer: AudioBuffer | null
+  decoding: Promise<void> | null
+  source: AudioBufferSourceNode | null
+  gain: GainNode | null
   level: number
+  offset: number
+  startedAt: number
+}
+
+interface AudioManifest {
+  tracks?: unknown
+  files?: Record<string, unknown>
+}
+
+function isLocalTrack(value: unknown): value is string {
+  return typeof value === 'string' && /^\/audio\/[\w-]+\.(?:wav|mp3)$/i.test(value)
 }
 
 export class BgmManager {
@@ -29,7 +41,9 @@ export class BgmManager {
   private fadeTick: FrameRequestCallback | null = null
   private lastFadeAt = 0
   private requestId = 0
-  private manifestPromise: Promise<Set<BgmScene>> | null = null
+  private manifestPromise: Promise<Map<BgmScene, string>> | null = null
+  private readonly trackDownloads = new Map<string, Promise<ArrayBuffer | null>>()
+  private readonly voices = new Map<string, BgmVoice>()
   private readonly unlockHandler = () => { void this.unlock() }
   private readonly visibilityHandler = () => this.handleVisibilityChange()
 
@@ -41,11 +55,9 @@ export class BgmManager {
     document.addEventListener('visibilitychange', this.visibilityHandler)
   }
 
-  // 攻城旧场景名与新场景共用播放状态，不重复启动同一音轨。
   setScene(scene: BgmScene): void {
     const canonical = scene === 'siege_boss' ? 'siege' : scene
     if (this.disposed || this.currentScene === canonical) return
-    this.release(this.pending)
     this.pending = null
     this.currentScene = canonical
     void this.loadScene(canonical, ++this.requestId)
@@ -65,15 +77,16 @@ export class BgmManager {
     if (this.disposed) return
     this.disposed = true
     this.requestId++
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('pointerdown', this.unlockHandler, true)
-      window.removeEventListener('keydown', this.unlockHandler, true)
-      if (this.fadeFrame) window.cancelAnimationFrame(this.fadeFrame)
+    window.removeEventListener('pointerdown', this.unlockHandler, true)
+    window.removeEventListener('keydown', this.unlockHandler, true)
+    document.removeEventListener('visibilitychange', this.visibilityHandler)
+    if (this.fadeFrame) window.cancelAnimationFrame(this.fadeFrame)
+    for (const voice of this.voices.values()) {
+      this.release(voice)
+      voice.gain?.disconnect()
     }
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.visibilityHandler)
-    this.release(this.current)
-    this.release(this.fading)
-    this.release(this.pending)
+    this.voices.clear()
+    this.trackDownloads.clear()
     this.current = this.fading = this.pending = null
     this.fadeTick = null
     this.fadeFrame = 0
@@ -82,70 +95,109 @@ export class BgmManager {
     this.context = this.master = null
   }
 
-  // 仅请求清单内声明的本地 MP3；兼容历史 siege_boss 文件名。
   private async loadScene(scene: Scene, requestId: number): Promise<void> {
-    if (typeof window === 'undefined' || typeof Audio === 'undefined') return
-    this.manifestPromise ??= fetch(MANIFEST_PATH)
-      .then(async (response) => {
-        if (!response.ok) return new Set<BgmScene>()
-        const manifest = await response.json() as { tracks?: unknown }
-        return new Set(Array.isArray(manifest.tracks)
-          ? manifest.tracks.filter((track): track is BgmScene => SCENES.includes(track))
-          : [])
+    if (typeof window === 'undefined') return
+    this.manifestPromise ??= fetch(assetUrl('/audio/tracks.json'))
+      .then(async response => {
+        if (!response.ok) return new Map<BgmScene, string>()
+        const manifest = await response.json() as AudioManifest
+        if (!Array.isArray(manifest.tracks)) return new Map<BgmScene, string>()
+        return new Map(manifest.tracks
+          .filter((track): track is BgmScene => SCENES.includes(track))
+          .flatMap(track => isLocalTrack(manifest.files?.[track])
+            ? [[track, manifest.files[track] as string] as const]
+            : []))
       })
-      .catch(() => new Set<BgmScene>())
+      .catch(() => new Map<BgmScene, string>())
     const tracks = await this.manifestPromise
-    if (requestId !== this.requestId) return
-    const track = tracks.has(scene) ? scene : scene === 'siege' && tracks.has('siege_boss') ? 'siege_boss' : null
-    if (!track) {
-      // 缺少目标场景时保留已在播放的本地音轨，不探测不存在的文件。
+    if (requestId !== this.requestId || this.disposed) return
+    const track = tracks.get(scene)
+      ?? (scene === 'siege' ? tracks.get('siege_boss') ?? tracks.get('battle') : undefined)
+    if (!track) return
+    const resource = assetUrl(track)
+    const data = await this.loadTrack(resource)
+    if (!data || requestId !== this.requestId || this.disposed) return
+    let voice = this.voices.get(resource)
+    if (!voice) {
+      voice = { data, buffer: null, decoding: null, source: null, gain: null, level: 0, offset: 0, startedAt: 0 }
+      this.voices.set(resource, voice)
+    }
+    if (voice === this.current) return
+    this.pending = voice
+    if (this.unlocked) await this.prepare(voice)
+    if (requestId !== this.requestId || this.disposed) {
+      if (voice !== this.current && voice !== this.fading && voice !== this.pending) this.release(voice)
       return
     }
-    const audio = new Audio(`/audio/bgm_${track}.mp3`)
-    audio.loop = true
-    audio.preload = 'auto'
-    audio.volume = 0
-    const voice: BgmVoice = { audio, level: 0 }
-    this.pending = voice
-    if (this.unlocked && !this.hidden) {
-      this.connect(voice)
-      try {
-        await audio.play()
-      } catch {
-        // 自动播放受限时保留重试入口，下一次有效手势继续解锁。
-        if (requestId === this.requestId && !this.hidden) this.unlocked = false
-      }
-    }
-    if (requestId !== this.requestId) return
     this.pending = null
-    if (this.hidden) audio.pause()
+    this.startVoice(voice)
     this.fadeTo(voice)
   }
 
-  // 已存在的 HTML 媒体接入独立 Web Audio 增益；不可用时保留元素音量控制。
-  private connect(voice: BgmVoice): void {
-    if (!this.context || !this.master || voice.source) return
-    try {
-      const source = this.context.createMediaElementSource(voice.audio)
-      const gain = this.context.createGain()
-      gain.gain.value = voice.level
-      source.connect(gain)
-      gain.connect(this.master)
-      voice.source = source
-      voice.gain = gain
-      voice.audio.volume = 1
-    } catch {
-      voice.audio.volume = voice.level * (this.muted ? 0 : this.volume)
-    }
+  // 完整读取后在内存中解码；切场景只切换音频节点，不会取消媒体流或 Blob 请求。
+  private loadTrack(source: string): Promise<ArrayBuffer | null> {
+    const cached = this.trackDownloads.get(source)
+    if (cached) return cached
+    const download = fetch(source)
+      .then(async response => {
+        if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) return null
+        const data = await response.arrayBuffer()
+        return data.byteLength && !this.disposed ? data : null
+      })
+      .catch(() => null)
+    this.trackDownloads.set(source, download)
+    return download
   }
 
-  // 快速切换时从上一次淡化的实际电平继续，后台暂停计时。
+  private async prepare(voice: BgmVoice): Promise<void> {
+    const context = this.context
+    if (!context || !this.master || this.disposed) return
+    voice.decoding ??= context.decodeAudioData(voice.data.slice(0))
+      .then(buffer => {
+        if (this.disposed) return
+        voice.buffer = buffer
+        voice.gain = context.createGain()
+        voice.gain.gain.value = voice.level
+        voice.gain.connect(this.master!)
+      })
+      .catch(() => undefined)
+    await voice.decoding
+  }
+
+  private startVoice(voice: BgmVoice): void {
+    if (!this.context || !voice.buffer || !voice.gain || voice.source
+      || this.hidden || !this.unlocked || this.disposed) return
+    const source = this.context.createBufferSource()
+    source.buffer = voice.buffer
+    source.loop = true
+    source.connect(voice.gain)
+    voice.startedAt = this.context.currentTime
+    source.start(0, voice.offset % voice.buffer.duration)
+    voice.source = source
+  }
+
+  // 淡出轨保留播放位置；每次恢复创建新的 BufferSource，解码后的音频仍复用。
+  private release(voice: BgmVoice | null): void {
+    if (!voice) return
+    if (voice.source) {
+      if (this.context && voice.buffer) {
+        voice.offset = (voice.offset + this.context.currentTime - voice.startedAt) % voice.buffer.duration
+      }
+      voice.source.stop()
+      voice.source.disconnect()
+      voice.source = null
+    }
+    voice.level = 0
+    if (voice.gain && this.context) voice.gain.gain.setValueAtTime(0, this.context.currentTime)
+  }
+
   private fadeTo(next: BgmVoice): void {
     if (this.fadeFrame) window.cancelAnimationFrame(this.fadeFrame)
     this.fadeFrame = 0
-    this.release(this.fading)
+    if (this.fading !== next) this.release(this.fading)
     const previous = this.fading = this.current
     const previousLevel = previous?.level ?? 0
+    const nextLevel = next.level
     this.current = next
     let elapsed = 0
     const tick = (now: number) => {
@@ -154,14 +206,11 @@ export class BgmManager {
       elapsed += Math.max(0, now - this.lastFadeAt)
       this.lastFadeAt = now
       const progress = Math.min(1, elapsed / FADE_DURATION)
-      next.level = progress
+      next.level = nextLevel + (1 - nextLevel) * progress
       if (previous) previous.level = previousLevel * (1 - progress)
       for (const voice of [next, previous]) {
-        if (!voice) continue
-        if (voice.gain && this.context) {
+        if (voice?.gain && this.context) {
           voice.gain.gain.setTargetAtTime(voice.level, this.context.currentTime, 0.012)
-        } else {
-          voice.audio.volume = voice.level * (this.muted ? 0 : this.volume)
         }
       }
       if (progress < 1) {
@@ -173,7 +222,6 @@ export class BgmManager {
       }
     }
     this.fadeTick = tick
-    // 未交互或后台时不启动空转的帧回调，解锁后再开始完整的 800 毫秒过渡。
     if (this.unlocked && !this.hidden) {
       this.lastFadeAt = performance.now()
       this.fadeFrame = window.requestAnimationFrame(tick)
@@ -181,35 +229,29 @@ export class BgmManager {
   }
 
   private applyVolume(): void {
-    const target = this.muted ? 0 : this.volume
-    if (this.master && this.context) this.master.gain.setTargetAtTime(target, this.context.currentTime, 0.012)
-    for (const voice of [this.current, this.fading]) {
-      if (voice && !voice.gain) voice.audio.volume = voice.level * target
+    if (this.master && this.context) {
+      this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.context.currentTime, 0.012)
     }
   }
 
   private async unlock(): Promise<void> {
     if (this.disposed || this.hidden || this.unlocked) return
     this.unlocked = true
-    if (!this.context) {
-      const Context = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      if (Context) {
-        try {
-          this.context = new Context()
-          this.master = this.context.createGain()
-          this.master.gain.value = this.muted ? 0 : this.volume
-          this.master.connect(this.context.destination)
-        } catch {
-          this.context = this.master = null
-        }
-      }
-    }
     try {
-      if (this.context?.state === 'suspended') await this.context.resume()
-      for (const voice of [this.current, this.fading]) {
-        if (!voice || this.hidden || this.disposed) continue
-        this.connect(voice)
-        await voice.audio.play()
+      if (!this.context) {
+        const Context = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        if (!Context) { this.unlocked = false; return }
+        this.context = new Context()
+        this.master = this.context.createGain()
+        this.master.gain.value = this.muted ? 0 : this.volume
+        this.master.connect(this.context.destination)
+      }
+      if (this.context.state === 'suspended') await this.context.resume()
+      const voices = new Set([this.current, this.fading, this.pending])
+      for (const voice of voices) {
+        if (!voice) continue
+        await this.prepare(voice)
+        if (voice === this.current || voice === this.fading || voice === this.pending) this.startVoice(voice)
       }
       if (this.fadeTick && !this.fadeFrame && !this.disposed && !this.hidden) {
         this.lastFadeAt = performance.now()
@@ -220,29 +262,16 @@ export class BgmManager {
     }
   }
 
-  // 切后台同时暂停淡出轨与当前轨；回到前台在原播放位置继续。
   private handleVisibilityChange(): void {
     this.hidden = document.hidden
     if (this.hidden) {
       if (this.fadeFrame) window.cancelAnimationFrame(this.fadeFrame)
       this.fadeFrame = 0
-      this.current?.audio.pause()
-      this.fading?.audio.pause()
-      this.pending?.audio.pause()
       if (this.context) void this.context.suspend().catch(() => undefined)
     } else if (this.unlocked) {
       this.unlocked = false
       void this.unlock()
     }
-  }
-
-  private release(voice: BgmVoice | null): void {
-    if (!voice) return
-    voice.audio.pause()
-    voice.source?.disconnect()
-    voice.gain?.disconnect()
-    voice.audio.removeAttribute('src')
-    voice.audio.load()
   }
 }
 

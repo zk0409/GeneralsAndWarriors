@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameIcon from './GameIcon.vue'
 // 封地面板仅消费封地数据，任命和日常决策都交由父级处理。
 const props = defineProps<{
   fiefName: string
@@ -92,7 +93,7 @@ function governorValue(): string {
         </section>
 
         <div v-if="stats.loyalty < 25 || stats.rebellionRisk" class="flex min-h-12 items-center gap-2 rounded-xl border border-[#e6b29f] bg-gradient-to-r from-[#ffeadf] to-[#fff6ed] px-3 py-2 font-extrabold text-[#a54c3f] shadow-sm" role="alert">
-          <span class="text-xl" aria-hidden="true">⚠</span>
+        <GameIcon name="warning" :size="22" />
           <span class="text-sm">民变叛乱高危：建议任命同文化总督并开启集市日</span>
         </div>
 

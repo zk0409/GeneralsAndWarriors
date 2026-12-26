@@ -678,7 +678,7 @@ function initializeRenderer(): boolean {
   if (!canvas.value) return false
   if (!manager) {
     manager = new RendererManager(canvas.value, settings.dprMultiplier)
-    manager.setShadowQuality(settings.quality)
+    manager.setQuality(settings.quality)
     audioSynth.attachRendererManager(manager)
     manager.onOrientationChange = (portrait) => {
       if (portrait) inputs?.resetTransientInputs()
@@ -716,7 +716,7 @@ function initializeRenderer(): boolean {
       }
     }
     manager.onRender = () => {
-      if (scene.value && manager) manager.renderer.render(scene.value.scene, scene.value.camera.camera)
+      if (scene.value && manager) manager.render(scene.value.scene, scene.value.camera.camera)
     }
     manager.start()
     isPortrait.value = manager.isPortrait
@@ -1172,7 +1172,7 @@ watch(() => settings.joystickMode, (value) => { if (inputs) inputs.joystickMode 
 watch(() => settings.outlineEnabled, (value) => battleScene.value?.setOutlineEnabled(value))
 watch(() => settings.particleDensity, (value) => battleScene.value?.setParticleDensity(value))
 watch(() => settings.quality, (value) => {
-  manager?.setShadowQuality(value)
+  manager?.setQuality(value)
   battleScene.value?.setQuality(value)
 })
 watch(showSettings, (visible) => { if (visible) inputs?.resetTransientInputs() })

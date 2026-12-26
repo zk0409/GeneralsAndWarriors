@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-type ParticleKind = 0 | 1 | 2 | 3
+type ParticleKind = 0 | 1 | 2 | 3 | 4
 interface CombatParticle {
   life: number
   duration: number
@@ -33,6 +33,8 @@ export class CombatParticles {
   private readonly billboard = new THREE.Quaternion()
   private readonly spinRotation = new THREE.Quaternion()
   private readonly spinAxis = new THREE.Vector3(0, 0, 1)
+  private readonly projectedA = new THREE.Vector3()
+  private readonly projectedB = new THREE.Vector3()
   private readonly color = new THREE.Color()
   private readonly material = new THREE.ShaderMaterial({
     name: 'MAT_CombatParticle_Atlas',
@@ -77,10 +79,16 @@ export class CombatParticles {
           float flame = abs(p.x + sin(p.y * 4.0) * 0.07) * (1.1 + (p.y + 1.0) * 0.32) + pow(abs(p.y), 1.7);
           alpha = 1.0 - smoothstep(0.13, 1.0, flame);
           color = mix(color, vec3(1.8, 1.4, 0.65), exp(-radius * radius * 9.0));
-        } else {
+        } else if (vParticleKind < 3.5) {
           float ring = 1.0 - smoothstep(0.025, 0.085, abs(radius - 0.77));
           float runes = step(0.55, sin(atan(p.y, p.x) * 16.0)) * (1.0 - smoothstep(0.015, 0.05, abs(radius - 0.57)));
           alpha = max(ring, runes * 0.65);
+        } else {
+          float tail = (1.0 - smoothstep(0.04, 0.96, abs(p.x))) * (1.0 - smoothstep(0.35, 1.0, p.y));
+          float taper = smoothstep(-1.0, -0.22, p.y) * (1.0 - smoothstep(0.46, 1.0, p.y));
+          float core = exp(-radius * radius * 28.0);
+          alpha = tail * taper * 0.76 + core * 0.5;
+          color = mix(color, vec3(1.5, 1.38, 1.18), core);
         }
         alpha *= vParticleTint.a;
         if (alpha < 0.008) discard;
@@ -165,6 +173,28 @@ export class CombatParticles {
       particle.vy = 0.25 + this.random() * 0.35
       particle.aspect = 1.3
     }
+    if (hero) {
+      const ring = this.spawn(3, x, y + 0.045, z, 0xf3cb72, 0.34, 1.34, 0.72)
+      ring.spin = 0.35
+      const line = this.spawn(4, x - vx * 0.035, y + 0.42, z - vz * 0.035, 0xf2dba7, 0.16, 0.95, 0.42)
+      line.aspect = 0.14
+      line.vx = vx * 0.025
+      line.vz = vz * 0.025
+      line.spin = 0
+    }
+  }
+
+  arrowTrail(x: number, y: number, z: number, vx: number, vy: number, vz: number, camera: THREE.Camera): void {
+    if (this.density <= 0.05) return
+    const particle = this.spawn(4, x - vx * 0.025, y - vy * 0.025, z - vz * 0.025, 0xd6eafa, 0.15, 1.1, 0.5 * this.density)
+    particle.vx = vx * 0.025
+    particle.vy = vy * 0.025
+    particle.vz = vz * 0.025
+    particle.aspect = 0.12
+    particle.spin = 0
+    this.projectedA.set(x - vx, y - vy, z - vz).project(camera)
+    this.projectedB.set(x + vx, y + vy, z + vz).project(camera)
+    particle.angle = Math.atan2(this.projectedB.y - this.projectedA.y, this.projectedB.x - this.projectedA.x) - Math.PI / 2
   }
 
   siegeTrail(position: THREE.Vector3, fire: boolean, dt: number): void {
@@ -216,6 +246,11 @@ export class CombatParticles {
       particle.z += particle.vz * dt
       if (particle.kind === 0) particle.vy -= dt * 4.5
       particle.angle += dt * particle.spin
+      if (particle.kind === 4) {
+        this.projectedA.set(particle.x, particle.y, particle.z).project(camera)
+        this.projectedB.set(particle.x + particle.vx, particle.y + particle.vy, particle.z + particle.vz).project(camera)
+        particle.angle = Math.atan2(this.projectedB.y - this.projectedA.y, this.projectedB.x - this.projectedA.x) - Math.PI / 2
+      }
       this.transform.position.set(particle.x, particle.y, particle.z)
       if (particle.kind === 3) this.transform.rotation.set(-Math.PI / 2, 0, particle.angle)
       else {

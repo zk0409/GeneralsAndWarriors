@@ -142,6 +142,12 @@ export function createMiniatureTreeGeometry(kind: 'round' | 'cherry' | 'pine'): 
   ])
 }
 
+// 复用同源圆冠树作为矮灌木，保持大地图植被仍来自已加载的 Blender 资产。
+// 实例矩阵会压低高度，因此不会在远景里与城镇树冠混成一层。
+export function createMiniatureShrubGeometry(): THREE.BufferGeometry {
+  return getModularGeometry('tree-round', 'SM_tree_round') ?? createMiniatureTreeGeometry('round')
+}
+
 export function createPineTreeGeometry(): THREE.BufferGeometry {
   return createMiniatureTreeGeometry('pine')
 }

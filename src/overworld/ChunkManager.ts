@@ -2,8 +2,8 @@
 import worldConfigJson from '../config/worldChunks.json'
 import townsJson from '../config/towns.json'
 import factionsJson from '../config/factions.json'
-import { BIOME_PALETTES, getProceduralWaterTexture, getToonMaterial } from '../engine/ToonMaterialFactory'
-import { animateMiniatureFlags, createMiniatureTown, createMiniatureTreeGeometry, createRockGeometry, setMiniatureTownNightIntensity } from '../engine/WorldModels'
+import { BIOME_PALETTES, getProceduralGroundTexture, getProceduralWaterTexture, getToonMaterial } from '../engine/ToonMaterialFactory'
+import { animateMiniatureFlags, createMiniatureShrubGeometry, createMiniatureTown, createMiniatureTreeGeometry, createRockGeometry, setMiniatureTownNightIntensity } from '../engine/WorldModels'
 import type { TownConfig, WorldBounds, WorldChunkConfig, WorldMapConfig, RoadNode } from '../types/overworld'
 
 const defaultWorldConfig = worldConfigJson as WorldMapConfig
@@ -13,6 +13,7 @@ interface LoadedChunk {
   root: THREE.Group
   terrain: THREE.Mesh
   trees: THREE.InstancedMesh
+  shrubs: THREE.InstancedMesh
   rocks: THREE.InstancedMesh
   townIds: string[]
   townBuildings: TownBuildingInstance[]
@@ -161,10 +162,11 @@ function disposeObject(root: THREE.Object3D): void {
 
 export class ChunkManager {
   private readonly scene: THREE.Scene
-  private terrainTexture: THREE.CanvasTexture
+  private terrainTexture: THREE.Texture
   private config: WorldMapConfig
   private readonly loadedChunks = new Map<string, LoadedChunk>()
   private readonly townAnchors = new Map<string, THREE.Vector3>()
+  private readonly townBounds = new Map<string, THREE.Box3>()
   private readonly townFactions = new Map<string, TownConfig['faction']>()
   private readonly townBanners = new Map<string, string>()
   private readonly townBuildingBatches = new Map<string, TownBuildingBatch>()
@@ -184,7 +186,8 @@ export class ChunkManager {
     this.scene = scene
     this.config = config
     this.bounds = calculateBounds(config)
-    this.terrainTexture = this.createTerrainTexture()
+    // 直接复用现有 1024px 手绘地面贴图；由 ToonMaterialFactory 统一缓存和释放。
+    this.terrainTexture = getProceduralGroundTexture()
     const auraGeometry = new THREE.RingGeometry(1, 1.075, 64).rotateX(-Math.PI / 2)
     const auraMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.24,
@@ -270,8 +273,9 @@ export class ChunkManager {
     this.dispose(false)
     this.config = config
     this.bounds = calculateBounds(config)
-    this.terrainTexture = this.createTerrainTexture()
+    this.terrainTexture = getProceduralGroundTexture()
     this.townAnchors.clear()
+    this.townBounds.clear()
   }
 
   private getChunk(cx: number, cz: number): WorldChunkConfig | undefined {
@@ -317,6 +321,7 @@ export class ChunkManager {
       return start && end ? [{ start, end, bridge: segment.bridge === true }] : []
     })
     const roadCount = Math.max(1, roads.length)
+    const palette = BIOME_PALETTES[chunk.biome]
     const roadVectors = roads.map(road => new THREE.Vector4(road.start.x, road.start.z, road.end.x, road.end.z))
     const bridgeMasks = roads.map(road => Number(road.bridge))
     if (!roads.length) { roadVectors.push(new THREE.Vector4(-10000, -10000, -10000, -10000)); bridgeMasks.push(0) }
@@ -328,12 +333,11 @@ export class ChunkManager {
     material.onBeforeCompile = (shader, renderer) => {
       compileToon.call(material, shader, renderer)
       shader.uniforms.riverMap = { value: this.waterTexture }
-      shader.uniforms.riverFlow = { value: this.waterTexture.offset }
       shader.uniforms.terrainTime = this.environmentTime
       shader.uniforms.terrainRoads = { value: roadVectors }
       shader.uniforms.terrainBridges = { value: bridgeMasks }
-      shader.vertexShader = `varying vec2 vTerrainWorld;\n${shader.vertexShader}`
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTerrainWorld = position.xz;')
+      shader.vertexShader = `varying vec2 vTerrainWorld; varying float vTerrainElevation;\n${shader.vertexShader}`
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTerrainWorld = position.xz;\nvTerrainElevation = position.y;')
       shader.fragmentShader = `
         uniform sampler2D riverMap;
         uniform vec2 riverFlow;
@@ -341,6 +345,7 @@ export class ChunkManager {
         uniform vec4 terrainRoads[${roadCount}];
         uniform float terrainBridges[${roadCount}];
         varying vec2 vTerrainWorld;
+        varying float vTerrainElevation;
         float terrainHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float terrainNoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -351,15 +356,21 @@ export class ChunkManager {
         float terrainSegmentDistance(vec2 p, vec4 segment) {
           vec2 delta = segment.zw - segment.xy;
           float t = clamp(dot(p - segment.xy, delta) / max(dot(delta, delta), 0.001), 0.0, 1.0);
-          return length(p - segment.xy - delta * t);
+          vec2 normal = normalize(vec2(-delta.y, delta.x));
+          float bend = (terrainHash(segment.xy * 0.071 + segment.zw * 0.113) - 0.5) * 3.0;
+          vec2 curvedCenter = segment.xy + delta * t + normal * sin(t * 3.14159265) * bend;
+          return length(p - curvedCenter);
         }
         ${shader.fragmentShader}`
         .replace('#include <map_fragment>', `
           vec2 terrainPoint = vTerrainWorld;
           float meadow = terrainNoise(terrainPoint * 0.035);
           float wash = terrainNoise(terrainPoint * 0.085 + vec2(19.0, 7.0));
-          vec3 meadowColor = mix(${colorLiteral('#66B96C')}, ${colorLiteral('#88D17A')}, smoothstep(0.08, 0.85, meadow));
-          meadowColor = mix(meadowColor, ${colorLiteral('#C5D991')}, smoothstep(0.42, 0.92, wash) * 0.38);
+          float broadWash = terrainNoise(terrainPoint * 0.014 + vec2(9.0, 3.0));
+          vec3 meadowColor = mix(${colorLiteral(palette.grass)}, ${colorLiteral('#B9D88B')}, smoothstep(0.08, 0.85, meadow) * 0.55);
+          meadowColor = mix(meadowColor, ${colorLiteral(palette.land)}, smoothstep(0.42, 0.92, wash) * 0.26);
+          meadowColor = mix(meadowColor, ${colorLiteral(palette.land)}, smoothstep(0.55, 0.93, broadWash) * 0.18);
+          meadowColor = mix(meadowColor, ${colorLiteral(palette.mountain)}, smoothstep(3.8, 7.6, vTerrainElevation) * 0.18);
           float channel = min(abs(terrainPoint.x - 100.0 - sin(terrainPoint.y * 0.045) * 5.0),
             abs(terrainPoint.y - 100.0 - sin(terrainPoint.x * 0.045) * 5.0));
           float channelWidth = 2.85 + (wash - 0.5) * 0.5;
@@ -368,20 +379,28 @@ export class ChunkManager {
             * (1.0 - smoothstep(5.8, 8.2, channel));
           vec3 shoreColor = mix(meadowColor, ${colorLiteral('#E9D6A7')}, shore * 0.88);
           vec3 riverColor = mix(${colorLiteral('#7CE3F5')}, ${colorLiteral('#38AEE6')}, 1.0 - smoothstep(0.45, 2.75, channel));
+          float roadWarp = (terrainNoise(terrainPoint * 0.021 + vec2(31.0, 13.0)) - 0.5) * 1.12;
+          vec2 roadPoint = terrainPoint + vec2(roadWarp, -roadWarp * 0.72);
           float roadDistance = 10000.0, bridgeDistance = 10000.0;
           for (int i = 0; i < ${roadCount}; i++) {
-            float d = terrainSegmentDistance(terrainPoint, terrainRoads[i]);
+            float d = terrainSegmentDistance(roadPoint, terrainRoads[i]);
             roadDistance = min(roadDistance, d);
             bridgeDistance = min(bridgeDistance, mix(10000.0, d, terrainBridges[i]));
           }
-          float road = 1.0 - smoothstep(0.95, 2.5, roadDistance + (wash - 0.5) * 0.25);
+          float roadShoulder = 1.0 - smoothstep(1.65, 3.65, roadDistance);
+          float road = 1.0 - smoothstep(0.78, 2.12, roadDistance + (wash - 0.5) * 0.25);
           float bridge = 1.0 - smoothstep(1.2, 2.3, bridgeDistance);
           float flowingWater = water * (1.0 - bridge);
           vec3 terrainColor = mix(shoreColor, riverColor, water);
+          float wetBank = smoothstep(channelWidth + 0.03, channelWidth + 0.34, channel)
+            * (1.0 - smoothstep(channelWidth + 0.34, channelWidth + 1.05, channel));
+          terrainColor = mix(terrainColor, mix(meadowColor, ${colorLiteral(palette.land)}, 0.58), wetBank * 0.42);
+          terrainColor = mix(terrainColor, mix(meadowColor, ${colorLiteral(palette.land)}, 0.34), roadShoulder * 0.30);
           terrainColor = mix(terrainColor, ${colorLiteral('#F4E2B5')}, road * mix(1.0, bridge, water));
-          vec3 paper = texture2D(map, vMapUv).rgb;
-          diffuseColor.rgb = terrainColor * mix(vec3(1.0), paper, 0.48);
-          vec3 waves = texture2D(riverMap, terrainPoint * 0.16 + riverFlow).rgb;
+          vec3 paperWash = texture2D(map, vMapUv * 0.36).rgb;
+          paperWash = mix(vec3(0.88, 0.93, 0.83), paperWash * 1.08, 0.72);
+          diffuseColor.rgb = mix(terrainColor, terrainColor * 0.66 + paperWash * 0.48, 0.62);
+          vec3 waves = texture2D(riverMap, terrainPoint * 0.16 + terrainTime * vec2(0.018, 0.035)).rgb;
           diffuseColor.rgb *= mix(vec3(1.0), 0.94 + waves * 0.22, flowingWater);
           float ripple = sin(terrainPoint.x * 2.8 + terrainPoint.y * 1.15 + terrainTime * 1.6)
             * sin(terrainPoint.y * 4.3 - terrainTime * 1.1);
@@ -402,70 +421,45 @@ export class ChunkManager {
     return terrain
   }
 
-  private createTerrainTexture(): THREE.CanvasTexture {
-    // A neutral watercolor sheet modulates the continuous grass/shore palette.
-    const canvas = document.createElement('canvas')
-    canvas.width = 1024
-    canvas.height = 1024
-    const context = canvas.getContext('2d')
-    if (!context) return new THREE.CanvasTexture(canvas)
-    context.fillStyle = '#ffffff'
-    context.fillRect(0, 0, canvas.width, canvas.height)
-    let seed = 9137
-    const random = (): number => {
-      seed = (seed * 48271) % 2147483647
-      return seed / 2147483647
-    }
-    for (let index = 0; index < 220; index += 1) {
-      const x = random() * canvas.width
-      const y = random() * canvas.height
-      const radius = 16 + random() * 84
-      const wash = context.createRadialGradient(x, y, 0, x, y, radius)
-      wash.addColorStop(0, 'rgba(130,148,113,0.045)')
-      wash.addColorStop(0.65, 'rgba(162,177,140,0.022)')
-      wash.addColorStop(1, 'rgba(255,255,255,0)')
-      context.fillStyle = wash
-      context.fillRect(x - radius, y - radius, radius * 2, radius * 2)
-    }
-    const pigments = ['#B5C4A8', '#CCD9BB', '#D9D3B8', '#E9E5D1']
-    for (let index = 0; index < 5600; index += 1) {
-      const x = random() * canvas.width
-      const y = random() * canvas.height
-      const length = 2 + random() * 17
-      context.globalAlpha = 0.035 + random() * 0.055
-      context.strokeStyle = pigments[Math.floor(random() * pigments.length)]!
-      context.lineWidth = 0.7 + random() * 2
-      context.lineCap = 'round'
-      context.beginPath()
-      context.moveTo(x, y)
-      context.quadraticCurveTo(x + length * 0.4, y - length * 0.2, x + length, y + length * 0.15)
-      context.stroke()
-    }
-    context.globalAlpha = 1
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.wrapS = THREE.RepeatWrapping
-    texture.wrapT = THREE.RepeatWrapping
-    texture.anisotropy = 8
-    return texture
-  }
-
-  private createProps(chunk: WorldChunkConfig, root: THREE.Group): { trees: THREE.InstancedMesh; rocks: THREE.InstancedMesh } {
-    const instanceCount = chunk.terrain === 'forest' ? 48 : chunk.terrain === 'snow_forest' ? 32
-      : chunk.terrain === 'desert' || chunk.terrain === 'steppe' ? 6 : 14
+  private createProps(chunk: WorldChunkConfig, root: THREE.Group): {
+    trees: THREE.InstancedMesh
+    shrubs: THREE.InstancedMesh
+    rocks: THREE.InstancedMesh
+  } {
+    const treeCount = chunk.terrain === 'forest' ? 96 : chunk.terrain === 'snow_forest' ? 78
+      : chunk.terrain === 'desert' ? 14 : chunk.terrain === 'steppe' ? 30 : 56
+    const shrubCount = chunk.terrain === 'forest' ? 94 : chunk.terrain === 'snow_forest' ? 72
+      : chunk.terrain === 'desert' ? 18 : chunk.terrain === 'steppe' ? 36 : 68
+    const rockCount = chunk.terrain === 'forest' || chunk.terrain === 'snow_forest' ? 24
+      : chunk.terrain === 'desert' || chunk.terrain === 'steppe' ? 16 : 20
     const treeKind = chunk.biome === 'watertown' ? 'cherry'
       : chunk.terrain === 'forest' || chunk.terrain === 'snow_forest' ? 'round' : 'pine'
     const treeGeometry = createMiniatureTreeGeometry(treeKind).clone()
+    const shrubGeometry = createMiniatureShrubGeometry().clone()
     const rockGeometry = createRockGeometry().clone()
-    const treeMaterial = getToonMaterial(BIOME_PALETTES[chunk.biome].grass)
-    const rockMaterial = getToonMaterial(BIOME_PALETTES[chunk.biome].mountain)
+    const treeMaterial = getToonMaterial(BIOME_PALETTES[chunk.biome].grass, {
+      vertexColors: treeGeometry.hasAttribute('color'),
+      rimIntensity: 0.18,
+    })
+    const shrubColor = new THREE.Color(BIOME_PALETTES[chunk.biome].grass).offsetHSL(0.0, 0.02, -0.13)
+    const shrubMaterial = getToonMaterial(shrubColor.getHex(), {
+      vertexColors: shrubGeometry.hasAttribute('color'),
+      rimIntensity: 0.12,
+    })
+    const rockMaterial = getToonMaterial(BIOME_PALETTES[chunk.biome].mountain, {
+      vertexColors: rockGeometry.hasAttribute('color'),
+      rimIntensity: 0.1,
+    })
     treeGeometry.userData.chunkOwned = true
+    shrubGeometry.userData.chunkOwned = true
     rockGeometry.userData.chunkOwned = true
-    const trees = new THREE.InstancedMesh(treeGeometry, treeMaterial, instanceCount)
-    const rocks = new THREE.InstancedMesh(rockGeometry, rockMaterial, instanceCount / 2)
+    const trees = new THREE.InstancedMesh(treeGeometry, treeMaterial, treeCount)
+    const shrubs = new THREE.InstancedMesh(shrubGeometry, shrubMaterial, shrubCount)
+    const rocks = new THREE.InstancedMesh(rockGeometry, rockMaterial, rockCount)
     // 实例矩阵采用世界坐标，禁止按原点包围球误剔除整块植被。
-    trees.frustumCulled = false
-    rocks.frustumCulled = false
+    trees.frustumCulled = shrubs.frustumCulled = rocks.frustumCulled = false
+    trees.castShadow = shrubs.castShadow = rocks.castShadow = true
+    trees.receiveShadow = shrubs.receiveShadow = rocks.receiveShadow = true
     const matrix = new THREE.Matrix4()
     const chunkTowns = defaultTowns.filter((town) => chunk.townIds.includes(town.id))
     const clearForNature = (x: number, z: number, radius: number): boolean => {
@@ -474,23 +468,45 @@ export class ChunkManager {
       return chunkTowns.every((town) => Math.hypot(x - town.x, z - town.z) > radius + 5.5)
     }
     let treeIndex = 0
-    for (let attempt = 0; attempt < instanceCount * 6 && treeIndex < instanceCount; attempt += 1) {
+    for (let attempt = 0; attempt < treeCount * 9 && treeIndex < treeCount; attempt += 1) {
       const worldX = chunk.cx * this.config.chunkSize + 5 + hash2d(chunk.cx + attempt, chunk.cz + 3) * (this.config.chunkSize - 10)
       const worldZ = chunk.cz * this.config.chunkSize + 5 + hash2d(chunk.cx + 8, chunk.cz + attempt) * (this.config.chunkSize - 10)
       if (!clearForNature(worldX, worldZ, 1.25)) continue
+      const grove = smoothNoise(worldX * 0.045 + chunk.cx * 4.2, worldZ * 0.045 + chunk.cz * 5.7)
+      if (hash2d(attempt + chunk.cx * 17, chunk.cz * 23 + 5) > 0.38 + grove * 0.62) continue
+      const scale = 0.78 + hash2d(attempt + 11, chunk.cz + 19) * 0.58
       matrix.compose(
         new THREE.Vector3(worldX, getWorldHeight(worldX, worldZ), worldZ),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hash2d(attempt, chunk.cx) * Math.PI, 0)),
-        new THREE.Vector3(0.7 + hash2d(attempt, chunk.cz) * 0.5, 0.7 + hash2d(attempt, chunk.cz) * 0.5, 0.7 + hash2d(attempt, chunk.cz) * 0.5),
+        new THREE.Vector3(scale, scale * (0.96 + grove * 0.22), scale),
       )
       trees.setMatrixAt(treeIndex++, matrix)
     }
     trees.count = treeIndex
+    let shrubIndex = 0
+    for (let attempt = 0; attempt < shrubCount * 8 && shrubIndex < shrubCount; attempt += 1) {
+      const worldX = chunk.cx * this.config.chunkSize + 4 + hash2d(chunk.cx + attempt + 41, chunk.cz + 9) * (this.config.chunkSize - 8)
+      const worldZ = chunk.cz * this.config.chunkSize + 4 + hash2d(chunk.cx + 15, chunk.cz + attempt + 37) * (this.config.chunkSize - 8)
+      if (!clearForNature(worldX, worldZ, 0.48)) continue
+      const grove = smoothNoise(worldX * 0.062 + 13, worldZ * 0.062 - 9)
+      if (hash2d(attempt + 29, chunk.cz * 7 + 43) > 0.28 + grove * 0.72) continue
+      const scale = 0.26 + grove * 0.30 + hash2d(attempt + 5, chunk.cx + 31) * 0.16
+      matrix.compose(
+        new THREE.Vector3(worldX, getWorldHeight(worldX, worldZ) + 0.02, worldZ),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hash2d(attempt + 7, chunk.cx + 2) * Math.PI, 0)),
+        new THREE.Vector3(scale, scale * (0.38 + grove * 0.24), scale),
+      )
+      shrubs.setMatrixAt(shrubIndex++, matrix)
+    }
+    shrubs.count = shrubIndex
     let rockIndex = 0
-    for (let attempt = 0; attempt < instanceCount * 6 && rockIndex < instanceCount / 2; attempt += 1) {
+    for (let attempt = 0; attempt < rockCount * 8 && rockIndex < rockCount; attempt += 1) {
       const worldX = chunk.cx * this.config.chunkSize + 5 + hash2d(chunk.cx + attempt + 17, chunk.cz + 3) * (this.config.chunkSize - 10)
       const worldZ = chunk.cz * this.config.chunkSize + 5 + hash2d(chunk.cx + 8, chunk.cz + attempt + 13) * (this.config.chunkSize - 10)
       if (!clearForNature(worldX, worldZ, 0.75)) continue
+      const nearBank = riverDistance(worldX, worldZ) > 2.8 && riverDistance(worldX, worldZ) < 9.2
+      const bankBias = nearBank ? 0.84 : 0.36
+      if (hash2d(attempt + 71, chunk.cz + 67) > bankBias) continue
       matrix.compose(
         new THREE.Vector3(worldX, getWorldHeight(worldX, worldZ), worldZ),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hash2d(attempt + 3, chunk.cz) * Math.PI, 0)),
@@ -500,9 +516,10 @@ export class ChunkManager {
     }
     rocks.count = rockIndex
     trees.instanceMatrix.needsUpdate = true
+    shrubs.instanceMatrix.needsUpdate = true
     rocks.instanceMatrix.needsUpdate = true
-    root.add(trees, rocks)
-    return { trees, rocks }
+    root.add(trees, shrubs, rocks)
+    return { trees, shrubs, rocks }
   }
 
   private createChunk(chunk: WorldChunkConfig): LoadedChunk {
@@ -510,7 +527,7 @@ export class ChunkManager {
     root.name = chunk.id
     const terrain = this.createTerrain(chunk)
     root.add(terrain)
-    const { trees, rocks } = this.createProps(chunk, root)
+    const { trees, shrubs, rocks } = this.createProps(chunk, root)
     const townBuildings: TownBuildingInstance[] = []
     const townAuras: TownAuraInstance[] = []
     for (const town of defaultTowns.filter((entry) => chunk.townIds.includes(entry.id))) {
@@ -531,12 +548,15 @@ export class ChunkManager {
       })
       const height = getWorldHeight(town.x, town.z)
       townRoot.position.set(town.x, height, town.z)
-      townRoot.updateMatrix()
+      townRoot.updateMatrixWorld(true)
       const building = townRoot.children.find((object): object is THREE.Mesh =>
         object instanceof THREE.Mesh
         && object.name.startsWith('town-')
         && typeof object.geometry.userData.modularAssetId === 'string',
       )
+      // 铭牌以城堡实体轮廓为准，旗杆与飘带不扩大建筑避让区。
+      const bounds = new THREE.Box3().setFromObject(building ?? townRoot)
+      this.townBounds.set(town.id, bounds)
       if (building && !Array.isArray(building.material)) {
         building.updateMatrix()
         townBuildings.push({
@@ -548,10 +568,7 @@ export class ChunkManager {
         building.removeFromParent()
       }
       root.add(townRoot)
-      const buildingBox = building?.geometry.boundingBox ?? null
-      if (!buildingBox && building) building.geometry.computeBoundingBox()
-      const topY = building?.geometry.boundingBox?.max.y ?? (style === 'fortress' ? 2.66 : style === 'village' ? 1.46 : 2.37)
-      this.townAnchors.set(town.id, new THREE.Vector3(town.x, height + topY * townScale + 0.12, town.z))
+      this.townAnchors.set(town.id, new THREE.Vector3(town.x, bounds.max.y + 0.12, town.z))
       townAuras.push({
         townId: town.id, x: town.x, y: height + 0.025, z: town.z,
         radius: style === 'fortress' || style === 'pass' ? 5.0 : style === 'village' || style === 'windmill-village' ? 3.35 : 4.0,
@@ -559,7 +576,7 @@ export class ChunkManager {
       })
     }
     this.scene.add(root)
-    return { root, terrain, trees, rocks, townIds: chunk.townIds, townBuildings, townAuras }
+    return { root, terrain, trees, shrubs, rocks, townIds: chunk.townIds, townBuildings, townAuras }
   }
 
   private rebuildTownBuildingBatches(): void {
@@ -644,7 +661,10 @@ export class ChunkManager {
       disposeObject(loaded.root)
       this.loadedChunks.delete(id)
       // 只删除被卸载区块持有的锚点，其他已加载区块仍可投影铭牌。
-      for (const townId of loaded.townIds) this.townAnchors.delete(townId)
+      for (const townId of loaded.townIds) {
+        this.townAnchors.delete(townId)
+        this.townBounds.delete(townId)
+      }
     }
     this.rebuildTownBuildingBatches()
   }
@@ -665,6 +685,10 @@ export class ChunkManager {
   getTownAnchorPositions(): ReadonlyMap<string, THREE.Vector3> {
     // 返回只读视图，铭牌系统无需每帧复制整张 Map。
     return this.townAnchors
+  }
+
+  getTownBounds(): ReadonlyMap<string, THREE.Box3> {
+    return this.townBounds
   }
 
   // 未加载据点也保留动态旗色，跨区块往返后不会恢复初始王国颜色。
@@ -688,9 +712,8 @@ export class ChunkManager {
     this.rebuildTownAuras()
   }
 
-  // 水面与战旗共用视觉时间，静止暂停时仍随风变化。
+  // 水面直接沿 shader UV 演进，不改共享纹理状态，其他材质保持固定朝向。
   updateEnvironment(elapsedSeconds: number): void {
-    this.waterTexture.offset.set((elapsedSeconds * .018) % 1, (elapsedSeconds * .035) % 1)
     this.environmentTime.value = elapsedSeconds
     for (const loaded of this.loadedChunks.values()) animateMiniatureFlags(loaded.root, elapsedSeconds)
   }
@@ -720,9 +743,10 @@ export class ChunkManager {
       this.townAura.dispose()
     }
     this.townAnchors.clear()
+    this.townBounds.clear()
     this.townAuraIndices.clear()
     this.wantedChunks.clear()
-    this.terrainTexture.dispose()
+    // terrainTexture 来自 ToonMaterialFactory 的共享缓存，由 OverworldScene.dispose() 统一释放。
     this.focusCx = Number.NaN
     this.focusCz = Number.NaN
   }

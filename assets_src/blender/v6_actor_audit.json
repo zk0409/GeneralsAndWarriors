@@ -1,0 +1,210 @@
+{
+  "pipeline": "auto_process_vrm.py",
+  "version": 6,
+  "assets": {
+    "hero_ally": {
+      "source": "VRM1_Constraint_Twist_Sample",
+      "authors": [
+        "pixiv Inc."
+      ],
+      "license": "VRM Public License 1.0",
+      "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
+      "attributionRequired": false,
+      "heightMeters": 1.8,
+      "highTriangles": 9995,
+      "highMaterials": 2,
+      "highBytes": 1375824,
+      "highFile": "public/models/actors/hero_ally.glb",
+      "lodPoses": [
+        {
+          "name": "Actor_LOD_Idle",
+          "triangles": 2299,
+          "materials": 1
+        },
+        {
+          "name": "Actor_LOD_Run",
+          "triangles": 2299,
+          "materials": 1
+        }
+      ],
+      "lodBytes": 725600,
+      "lodFile": "public/models/actors/hero_ally_lod.glb",
+      "animations": [
+        {
+          "name": "Idle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "Run",
+          "frames": [
+            1,
+            25
+          ]
+        },
+        {
+          "name": "Attack",
+          "frames": [
+            1,
+            25
+          ]
+        },
+        {
+          "name": "Block",
+          "frames": [
+            1,
+            31
+          ]
+        },
+        {
+          "name": "Death",
+          "frames": [
+            1,
+            30
+          ]
+        },
+        {
+          "name": "RideIdle",
+          "frames": [
+            1,
+            61
+          ]
+        },
+        {
+          "name": "RideRun",
+          "frames": [
+            1,
+            25
+          ]
+        }
+      ],
+      "humanoidBones": {
+        "chest": "J_Bip_C_Chest",
+        "head": "J_Bip_C_Head",
+        "hips": "J_Bip_C_Hips",
+        "leftEye": "J_Adj_L_FaceEye",
+        "leftFoot": "J_Bip_L_Foot",
+        "leftHand": "J_Bip_L_Hand",
+        "leftIndexDistal": "J_Bip_L_Index3",
+        "leftIndexIntermediate": "J_Bip_L_Index2",
+        "leftIndexProximal": "J_Bip_L_Index1",
+        "leftLittleDistal": "J_Bip_L_Little3",
+        "leftLittleIntermediate": "J_Bip_L_Little2",
+        "leftLittleProximal": "J_Bip_L_Little1",
+        "leftLowerArm": "J_Bip_L_LowerArm",
+        "leftLowerLeg": "J_Bip_L_LowerLeg",
+        "leftMiddleDistal": "J_Bip_L_Middle3",
+        "leftMiddleIntermediate": "J_Bip_L_Middle2",
+        "leftMiddleProximal": "J_Bip_L_Middle1",
+        "leftRingDistal": "J_Bip_L_Ring3",
+        "leftRingIntermediate": "J_Bip_L_Ring2",
+        "leftRingProximal": "J_Bip_L_Ring1",
+        "leftShoulder": "J_Bip_L_Shoulder",
+        "leftThumbDistal": "J_Bip_L_Thumb3",
+        "leftThumbMetacarpal": "J_Bip_L_Thumb1",
+        "leftThumbProximal": "J_Bip_L_Thumb2",
+        "leftToes": "J_Bip_L_ToeBase",
+        "leftUpperArm": "J_Bip_L_UpperArm",
+        "leftUpperLeg": "J_Bip_L_UpperLeg",
+        "neck": "J_Bip_C_Neck",
+        "rightEye": "J_Adj_R_FaceEye",
+        "rightFoot": "J_Bip_R_Foot",
+        "rightHand": "J_Bip_R_Hand",
+        "rightIndexDistal": "J_Bip_R_Index3",
+        "rightIndexIntermediate": "J_Bip_R_Index2",
+        "rightIndexProximal": "J_Bip_R_Index1",
+        "rightLittleDistal": "J_Bip_R_Little3",
+        "rightLittleIntermediate": "J_Bip_R_Little2",
+        "rightLittleProximal": "J_Bip_R_Little1",
+        "rightLowerArm": "J_Bip_R_LowerArm",
+        "rightLowerLeg": "J_Bip_R_LowerLeg",
+        "rightMiddleDistal": "J_Bip_R_Middle3",
+        "rightMiddleIntermediate": "J_Bip_R_Middle2",
+        "rightMiddleProximal": "J_Bip_R_Middle1",
+        "rightRingDistal": "J_Bip_R_Ring3",
+        "rightRingIntermediate": "J_Bip_R_Ring2",
+        "rightRingProximal": "J_Bip_R_Ring1",
+        "rightShoulder": "J_Bip_R_Shoulder",
+        "rightThumbDistal": "J_Bip_R_Thumb3",
+        "rightThumbMetacarpal": "J_Bip_R_Thumb1",
+        "rightThumbProximal": "J_Bip_R_Thumb2",
+        "rightToes": "J_Bip_R_ToeBase",
+        "rightUpperArm": "J_Bip_R_UpperArm",
+        "rightUpperLeg": "J_Bip_R_UpperLeg",
+        "spine": "J_Bip_C_Spine",
+        "upperChest": "J_Bip_C_UpperChest"
+      },
+      "constraintHelperWeightRemap": {
+        "J_Aim_L_UpperLeg": "J_Bip_L_UpperLeg",
+        "J_Roll_L_UpperLeg": "J_Bip_L_UpperLeg",
+        "J_Sec_L_TopsUpperLegBack": "J_Bip_L_UpperLeg",
+        "J_Sec_L_TopsUpperLegBack_end": "J_Bip_L_UpperLeg",
+        "J_Sec_L_TopsUpperLegFront": "J_Bip_L_UpperLeg",
+        "J_Sec_L_TopsUpperLegFront_end": "J_Bip_L_UpperLeg",
+        "J_Sec_L_TopsUpperLegSide": "J_Bip_L_UpperLeg",
+        "J_Sec_L_TopsUpperLegSide_end": "J_Bip_L_UpperLeg",
+        "J_Aim_R_UpperLeg": "J_Bip_R_UpperLeg",
+        "J_Roll_R_UpperLeg": "J_Bip_R_UpperLeg",
+        "J_Sec_R_TopsUpperLegBack": "J_Bip_R_UpperLeg",
+        "J_Sec_R_TopsUpperLegBack_end": "J_Bip_R_UpperLeg",
+        "J_Sec_R_TopsUpperLegFront": "J_Bip_R_UpperLeg",
+        "J_Sec_R_TopsUpperLegFront_end": "J_Bip_R_UpperLeg",
+        "J_Sec_R_TopsUpperLegSide": "J_Bip_R_UpperLeg",
+        "J_Sec_R_TopsUpperLegSide_end": "J_Bip_R_UpperLeg",
+        "J_Roll_L_UpperArm": "J_Bip_L_UpperArm",
+        "J_Aim_L_TopsUpperArm": "J_Bip_L_UpperArm",
+        "J_Sec_L_TopsUpperArmInside": "J_Bip_L_UpperArm",
+        "J_Sec_L_TopsUpperArmInside_end": "J_Bip_L_UpperArm",
+        "J_Sec_L_TopsUpperArmOutside": "J_Bip_L_UpperArm",
+        "J_Sec_L_TopsUpperArmOutside_end": "J_Bip_L_UpperArm",
+        "J_Roll_L_Hand": "J_Bip_L_Hand",
+        "J_Roll_L_LowerArm": "J_Bip_L_LowerArm",
+        "J_Roll_L_Elbow": "J_Bip_L_LowerArm",
+        "J_Roll_R_UpperArm": "J_Bip_R_UpperArm",
+        "J_Aim_R_TopsUpperArm": "J_Bip_R_UpperArm",
+        "J_Sec_R_TopsUpperArmInside": "J_Bip_R_UpperArm",
+        "J_Sec_R_TopsUpperArmInside_end": "J_Bip_R_UpperArm",
+        "J_Sec_R_TopsUpperArmOutside": "J_Bip_R_UpperArm",
+        "J_Sec_R_TopsUpperArmOutside_end": "J_Bip_R_UpperArm",
+        "J_Roll_R_Hand": "J_Bip_R_Hand",
+        "J_Roll_R_LowerArm": "J_Bip_R_LowerArm",
+        "J_Roll_R_Elbow": "J_Bip_R_LowerArm"
+      },
+      "verifiedBounds": {
+        "SM_hero_ally_FaceSkin": {
+          "x": [
+            -0.1212589219212532,
+            0.12125863879919052
+          ],
+          "y": [
+            -0.09946180880069733,
+            0.06194319576025009
+          ],
+          "z": [
+            1.5066853761672974,
+            1.7666908502578735
+          ]
+        },
+        "SM_hero_ally_BodyHair": {
+          "x": [
+            -0.7734457850456238,
+            0.7734458446502686
+          ],
+          "y": [
+            -0.23455454409122467,
+            0.27560800313949585
+          ],
+          "z": [
+            -1.7509115423308685e-05,
+            1.799072265625
+          ]
+        }
+      },
+      "neckOverlap": 0.26000547409057617,
+      "lodMaterials": 1
+    }
+  },
+  "qaScreenshots": {}
+}

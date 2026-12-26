@@ -65,6 +65,7 @@ export interface SiegeCampPanelProps {
 </script>
 
 <script setup lang="ts">
+import GameIcon from './GameIcon.vue'
 import { computed } from 'vue'
 
 const props = defineProps<SiegeCampPanelProps>()
@@ -165,7 +166,7 @@ const engineLabel = (kind: SiegeEngineKind | null) => kind ? engineLabels[kind] 
   >
     <div class="panel-frame">
       <header class="panel-header">
-        <div class="crest" aria-hidden="true">⚒</div>
+          <div class="crest" aria-hidden="true"><GameIcon name="anvil" :size="42" /></div>
         <div class="title-block">
           <span class="eyebrow">CAMPAIGN · SIEGE COMMAND</span>
           <h2 id="siege-panel-title" :title="townName">{{ townName }} · 围城营地</h2>
@@ -393,7 +394,7 @@ const engineLabel = (kind: SiegeEngineKind | null) => kind ? engineLabels[kind] 
           {{ speedLabel }}
         </button>
         <button class="action-button assault-button" type="button" @click="emit('launchAssault')">
-          <span class="button-symbol" aria-hidden="true">⚔</span>
+                <span class="button-symbol" aria-hidden="true"><GameIcon name="sword" :size="24" /></span>
           发起总攻
         </button>
         <button class="action-button lift-button" type="button" @click="emit('liftSiege')">

@@ -25,6 +25,7 @@ export interface OverlayTown {
   x: number
   y: number
   visible: boolean
+  footprint?: { left: number; right: number; top: number; bottom: number }
 }
 
 export interface OverlayEnemy {
@@ -76,6 +77,8 @@ export class OverworldScene {
   private readonly worldStore = useWorldStore()
   private readonly ambient: THREE.HemisphereLight
   private readonly sun: THREE.DirectionalLight
+  private readonly fillLight = new THREE.DirectionalLight('#BAD8EE', 0.3)
+  private readonly rimLight = new THREE.DirectionalLight('#FCE2B5', 0.44)
   private readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
   private elapsedSeconds = 0
   private siegeCampWasActive = false
@@ -95,6 +98,8 @@ export class OverworldScene {
   private readonly lightDay = new THREE.Color('#9ED8FF')
   private readonly lightWarm = new THREE.Color('#FFF0CE')
   private readonly lightNight = new THREE.Color('#8D9FC8')
+  private readonly fillDay = new THREE.Color('#B4D0E8')
+  private readonly rimDay = new THREE.Color('#FFE0B2')
   private readonly fogDay = new THREE.Color('#CBE8FA')
   private readonly fogWarm = new THREE.Color('#F3DFC2')
   private readonly fogNight = new THREE.Color('#34476D')
@@ -179,14 +184,18 @@ export class OverworldScene {
         this.onEncounter?.(enemyId)
       },
     })
-    this.ambient = new THREE.HemisphereLight('#9ED8FF', '#7EC87A', 2.0)
-    this.sun = new THREE.DirectionalLight('#FFF6E0', 2.4)
+    this.ambient = new THREE.HemisphereLight('#C2DDF4', '#A7AF8C', 0.82)
+    this.sun = new THREE.DirectionalLight('#FFF1D8', 1.8)
     this.sun.position.set(-80, 120, 60)
-    this.sun.shadow.mapSize.set(1024, 1024)
+    this.sun.shadow.mapSize.set(2048, 2048)
     Object.assign(this.sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 250 })
     this.sun.shadow.camera.updateProjectionMatrix()
-    this.sun.shadow.normalBias = .035
-    this.scene.add(this.ambient, this.sun, this.sun.target)
+    this.sun.shadow.normalBias = .025
+    this.sun.shadow.bias = -0.00015
+    this.sun.shadow.radius = 1.8
+    this.fillLight.position.set(74, 55, 42)
+    this.rimLight.position.set(18, 76, -62)
+    this.scene.add(this.ambient, this.sun, this.sun.target, this.fillLight, this.fillLight.target, this.rimLight, this.rimLight.target)
     this.camera.centerOn(this.party.position.x, this.party.position.z)
     this.chunkManager.updateActiveChunks(this.party.position.x, this.party.position.z)
     this.camera.update(0)
@@ -199,7 +208,7 @@ export class OverworldScene {
     this.camera.update(dt)
     this.chunkManager.updateActiveChunks(this.party.position.x, this.party.position.z)
     const siegeCampActive = Boolean(this.gameStore.activeSiegeCamp)
-    if (siegeCampActive && !this.party.isWaiting) this.party.setResting(true)
+    if (siegeCampActive && !this.siegeCampWasActive) this.party.setResting(true)
     else if (!siegeCampActive && this.siegeCampWasActive) this.party.setResting(false)
     this.siegeCampWasActive = siegeCampActive
     this.elapsedSeconds += dt
@@ -212,6 +221,10 @@ export class OverworldScene {
       this.sun.target.position.set(this.camera.focusX, 0, this.camera.focusZ)
       this.sun.position.set(this.camera.focusX - 80, 120, this.camera.focusZ + 60)
     }
+    this.fillLight.target.position.set(this.camera.focusX, 0, this.camera.focusZ)
+    this.fillLight.position.set(this.camera.focusX + 74, 55, this.camera.focusZ + 42)
+    this.rimLight.target.position.set(this.camera.focusX, 0, this.camera.focusZ)
+    this.rimLight.position.set(this.camera.focusX + 18, 76, this.camera.focusZ - 62)
     // 静止且未等待时世界完全暂停；点击移动或主动等待才驱动所有实体。
     const effectiveScale = this.isTimeFlowing ? this.timeScale : 0
     if (this.timeScale !== 0) this.lastMoveScale = this.timeScale
@@ -277,6 +290,7 @@ export class OverworldScene {
       }
     }
     const anchorPositions = this.chunkManager.getTownAnchorPositions()
+    const townBounds = this.chunkManager.getTownBounds()
     const aspectWidth = Math.max(1, width)
     const aspectHeight = Math.max(1, height)
     let townIndex = 0
@@ -286,6 +300,7 @@ export class OverworldScene {
       // ChunkManager stores the final GLB tower tip after settlement scaling,
       // so HUD labels stay pinned to the silhouette instead of the town center.
       this.project(anchor.x, anchor.y, anchor.z, aspectWidth, aspectHeight)
+      const depth = this.screenPoint.z
       const output = this.snapshot.towns[townIndex] ?? {
         id: '', name: '', faction: '', label: '', x: 0, y: 0, visible: false,
       }
@@ -302,9 +317,29 @@ export class OverworldScene {
       output.label = town.tags?.[0] ?? '据点'
       output.x = this.screenPoint.x
       output.y = this.screenPoint.y
-      output.visible = this.screenPoint.z >= 0 && this.screenPoint.z <= 1
-        && this.screenPoint.x >= 44 && this.screenPoint.x <= aspectWidth - 44
-        && this.screenPoint.y >= 54 && this.screenPoint.y <= aspectHeight - 48
+      const bounds = townBounds.get(town.id)
+      if (bounds && !bounds.isEmpty()) {
+        let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+        for (const x of [bounds.min.x, bounds.max.x]) {
+          for (const y of [bounds.min.y, bounds.max.y]) {
+            for (const z of [bounds.min.z, bounds.max.z]) {
+              this.project(x, y, z, aspectWidth, aspectHeight)
+              left = Math.min(left, this.screenPoint.x)
+              right = Math.max(right, this.screenPoint.x)
+              top = Math.min(top, this.screenPoint.y)
+              bottom = Math.max(bottom, this.screenPoint.y)
+            }
+          }
+        }
+        output.footprint = { left: left - 5, right: right + 5, top: top - 5, bottom: bottom + 5 }
+        output.x = (left + right) / 2
+        output.y = top - 12
+      } else {
+        output.footprint = undefined
+      }
+      output.visible = depth >= 0 && depth <= 1
+        && output.x >= 44 && output.x <= aspectWidth - 44
+        && output.y >= 54 && output.y <= aspectHeight - 48
       if (!this.snapshot.towns[townIndex]) this.snapshot.towns.push(output)
       townIndex += 1
     }
@@ -405,6 +440,10 @@ export class OverworldScene {
     this.ambient.removeFromParent()
     this.sun.removeFromParent()
     this.sun.target.removeFromParent()
+    this.fillLight.removeFromParent()
+    this.fillLight.target.removeFromParent()
+    this.rimLight.removeFromParent()
+    this.rimLight.target.removeFromParent()
     this.sun.shadow.dispose()
     this.sky.removeFromParent()
     this.sky.geometry.dispose()
@@ -504,8 +543,12 @@ export class OverworldScene {
     this.fogResult.copy(this.fogDay).lerp(this.fogWarm, warmth).lerp(this.fogNight, night)
     sunColor.copy(this.lightResult)
     fogColor.copy(this.fogResult)
-    this.sun.intensity = 1.05 + daylight * 1.5 - night * 0.45
-    this.ambient.intensity = 0.75 + daylight * 1.15 - night * 0.3
+    this.sun.intensity = 0.9 + daylight * 0.9 - night * 0.35
+    this.ambient.intensity = 0.5 + daylight * 0.32 - night * 0.18
+    this.fillLight.color.copy(this.lightResult).lerp(this.fillDay, 0.48)
+    this.fillLight.intensity = Math.max(0.16, 0.18 + daylight * 0.12 - night * 0.04)
+    this.rimLight.color.copy(this.lightResult).lerp(this.rimDay, 0.62)
+    this.rimLight.intensity = Math.max(0.2, 0.22 + daylight * 0.22 - night * 0.05)
     this.chunkManager.setNightLightIntensity(Math.max(0, night * 1.8 + warmth * 0.15))
   }
 

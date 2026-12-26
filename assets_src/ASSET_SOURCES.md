@@ -1,78 +1,53 @@
-# v5.1 角色、盾牌与战马资产来源
+# 角色、盾牌与战马资产来源
 
-核验日期：2026-12-26。本记录对应当前本地角色、同源 LOD、Sculta 鸢盾和原创战马，
-不以项目代码的许可证替代第三方模型或工具的许可证。
-**两套原角色均非 CC0、非 MIT。Sculta 工具本身采用 GPL-3.0-or-later。**
+核验日期：2026-12-27。本文记录当前六套角色高细节 GLB 与同源 LOD、角色肖像和主菜单 key art，以及 Sculta 鸢盾和基于 Quaternius 素材改编的战马。源模型或工具的许可证不会自动成为项目全部资产的许可证。
 
-## 当前使用的角色
+## 当前使用的角色与渲染图
 
-| 当前发布文件 | 实际原模型 | 原作者与版权 |
-| --- | --- | --- |
-| `public/models/actors/hero_ally.glb`、`hero_ally_lod.glb` | VRM1_Constraint_Twist_Sample v1.0.1 | pixiv Inc. / (c) 2022 pixiv Inc. |
-| `public/models/actors/hero_enemy.glb`、`hero_enemy_lod.glb` | VRM1_Constraint_Twist_Sample v1.0.1 | pixiv Inc. / (c) 2022 pixiv Inc. |
-| `public/models/actors/troop_ally.glb`、`troop_ally_lod.glb` | AvatarSample_B 1.1 | VRoid Project / pixiv Inc. |
-| `public/models/actors/troop_enemy.glb`、`troop_enemy_lod.glb` | AvatarSample_B 1.1 | VRoid Project / pixiv Inc. |
+| 发布变体 | 高细节 / LOD | 实际来源 | 来源作者记录 |
+| --- | --- | --- | --- |
+| `hero_ally`、`hero_enemy` | 两者各自的 `.glb` 与 `_lod.glb` | `VRM1_Constraint_Twist_Sample` v1.0.1 | pixiv Inc. / `(c) 2022 pixiv Inc.` |
+| `troop_ally`、`troop_enemy` | 两者各自的 `.glb` 与 `_lod.glb` | `AvatarSample_C` | VRM0 内嵌作者 `VRoid`；适用 VRoid 官方样例条款 |
+| `ranger_ally`、`ranger_enemy` | 两者各自的 `.glb` 与 `_lod.glb` | `AvatarSample_A` | VRM0 内嵌作者 `VRoid`；适用 VRoid 官方样例条款 |
 
-对应关系已与 [加工脚本](blender/auto_process_vrm.py)、
-[manifest](../public/models/manifest.json)、
-[发布许可设置](../public/models/actors/SOURCE_LICENSE_SETTINGS.json)
-及八个 GLB 的 `sourceModel`、`sourceAuthor`、`sourcePermission` 核对。
-GLB 中保留了原始 `VRMC_vrm.meta` 的完整许可设置；
-不能只取 manifest 中简写的 `license` 字段作为全部许可条件。
-面数、体积和动画的加工结果见 [角色审计](blender/v51_actor_audit.json)。
+`public/art/portraits/` 中的十张 1024×1024 肖像 PNG 由 `assets_src/blender/v6_render_art.py` 从上述六个高细节 GLB 渲染，使用了来源角色的几何、UV 和脸部图集，因此仍属于来源模型衍生内容。
+
+主菜单的 [2304×1296 PNG](../public/art/keyart/menu-keyart.png) 来自独立绘制的[可编辑 SVG](art/menu-keyart.svg)。运行 `uv run scripts/build-menu-illustration.py` 在本地栅格化，附加 `--check` 可只读复核。插画未使用上述角色、贴图或场景模型。[美术来源清单](../public/art/render-sources.json) 中 `menu-keyart` 的唯一输入是 `menu-illustration`；城堡与剑 GLB 的记录仅供追溯旧版。
+
+[音频清单](../public/audio/tracks.json)列出三首循环配乐和六个音效，均由项目[本地合成脚本](../scripts/build-original-audio.py)使用自编音符、谐波、包络与程序噪声生成，未使用外部录音。攻城场景复用战斗配乐。原创菜单、图标与音频没有单独授予开源许可。
+
+模型、许可与动作对应关系已与 [`public/models/manifest.json`](../public/models/manifest.json)、[`SOURCE_LICENSE_SETTINGS.json`](../public/models/actors/SOURCE_LICENSE_SETTINGS.json)、六个 GLB 中的 `sourceModel`/`sourceAuthor`/`sourcePermission` 及实际源文件核对。三种来源并非共用同一份许可证：VRM1 模型使用 VRM Public License 1.0 与其嵌入设置；A/C 是 VRM0 样例，依据 VRoid 官方样例条款。完整来源、许可条件与原文件哈希见 [`角色原始来源与许可记录`](vrm_raw/LICENSE_SOURCES.md) 和 [`角色署名说明`](../public/models/actors/ATTRIBUTION.md)。
 
 ### VRM1_Constraint_Twist_Sample
 
 - 本地输入：`assets_src/vrm_raw/VRM1_Constraint_Twist_Sample.vrm`。
-- 官方来源：`vrm-c/vrm-specification`，固定提交
-  `94e82dd346fa6cf0337c4421728640e5252dd38e`。
-- [固定版本模型](https://github.com/vrm-c/vrm-specification/blob/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm)。
-- [模型级许可说明](https://github.com/vrm-c/vrm-specification/blob/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/VRM1_Constraint_Twist_Sample/README.md)：
-  VRM Public License 1.0，`(c) 2022 pixiv Inc.`。
-- 原文件大小：10,776,032 bytes。
-- SHA-256：`12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2`。
+- 固定官方仓库：`vrm-c/vrm-specification`，提交 `94e82dd346fa6cf0337c4421728640e5252dd38e`。
+- 固定路径：`samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm`。
+- 模型说明：同一提交的样例 README；许可为 VRM Public License 1.0，`(c) 2022 pixiv Inc.`。
+- 原文件：10,776,032 bytes；SHA-256 `12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2`。
 
-### AvatarSample_B
+### AvatarSample_A 与 AvatarSample_C
 
-- 本地输入：`assets_src/vrm_raw/avatars/AvatarSample_B.vrm`。
-- 官方来源：`pixiv/ChatVRM`，固定提交
-  `b542aa00e19dccf9fc48ba340cf7eee011d2329a`。
-- [固定版本模型](https://github.com/pixiv/ChatVRM/blob/b542aa00e19dccf9fc48ba340cf7eee011d2329a/public/AvatarSample_B.vrm)；
-  [官方模型页](https://hub.vroid.com/en/characters/7939147878897061040/models/2292219474373673889)。
-- 原文件大小：21,047,556 bytes。
-- SHA-256：`ffbd8c92a9e67c0a948f69c7a2eec91e5c282c9ae70e9184309fc164d74cbc27`。
-- 许可：VRM Public License 1.0，加上元数据 `otherLicenseUrl` 指定的
-  [VRoid 特别条件](https://vroid.pixiv.help/hc/ja/articles/4402394424089-AvatarSample-A-B-C)；
-  [官方英文版本](https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z)。
+- 本地输入：`assets_src/vrm_raw/avatars/AvatarSample_A.vrm` 与 `AvatarSample_C.vrm`。
+- 固定公共镜像：`madjin/vrm-samples`，提交 `e16eb187100149a315ad92c3c9968f1d5baa6c7d`；它不是官方 VRoid 仓库。
+- 镜像路径：`vroid/stable/AvatarSample_A.vrm` 与 `vroid/stable/AvatarSample_C.vrm`。
+- 官方 VRoid Hub 页面：[AvatarSample_A](https://hub.vroid.com/en/characters/2843975675147313744/models/5644550979324015604)、[AvatarSample_C](https://hub.vroid.com/en/characters/1248981995540129234/models/8640547963669442173)。
+- A：15,096,320 bytes；SHA-256 `b86b0b8a66d48911431d6f920a5211a974226f83aa672eca3f3dfade58ac346e`。
+- C：13,132,268 bytes；SHA-256 `395d5b04696e888f07bc856ae01bf72a974b7e773132c7443dc59d1688045b8a`。
 
-### 角色使用与再分发的边界
+A/C 的 VRM0 元数据包含 `author=VRoid`、`licenseName=Other`、`commercialUssageName=Allow`，但不含 `allowRedistribution`、`modification` 或 `creditNotation` 字段。因此，不应把 AvatarSample_B 或 VRM1 的许可字段复制给 A/C，也不应称 A/C 使用 VRM Public License 1.0。它们适用官方 [VRoidPreset_A–Z 样例模型使用条件](https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z)：样例并非 CC0；官方条款允许营利与非营利用途且无需署名，列出编辑贴图/参数、制作原创角色、向 VRoid Hub 再分发修改模型和在 BOOTH 出售修改角色等例子；同时禁止 CC0 重新发布，并禁止收费再分发原始样例 `.vroid`/VRM 或其中图像数据等行为。完整约束以官方条款为准。网页快照位于 `assets_src/vrm_raw/AvatarSample_A_B_C.official_terms.en-US.json`。
 
-两套文件均明确设置 `avatarPermission=everyone`、
-`commercialUsage=corporation`、`allowRedistribution=true`、
-`modification=allowModificationRedistribution`，
-且均设置 `allowAntisocialOrHateUsage=false`。
-两者的 `creditNotation` 均为 `unnecessary`，本项目仍保留作者及版权信息。
+Git 发布内容不包含任何原始 `.vrm`、含源图像数据的 `.gltf.json`、来源预览图或插件 ZIP。`download_sources.py` 可在本地重新取得加工输入；发布内容只保留按各自条件制作的 GLB/LOD、渲染肖像、来源记录与适用条款快照。
 
-这些设置支持当前将改编 GLB 随免费公开代码库分发的用途，
-分发时继续保留相应许可、原始设置、作者版权、来源和改编声明。
-允许企业商业使用不意味着可以无条件改变授权或出售所有原始素材。
-格式转换、合图、减面、重新配色及烘焙动画不会移除原授权条件。
+静态发布包同时附带[完整条款快照](../public/models/actors/licenses/AvatarSample_A_B_C.official_terms.en-US.json) 和[样例条件说明的来源与摘要记录](../public/models/actors/licenses/VRoid_sample_models_conditions.en-US.json)，两者均为仓库已有 JSON 的逐字节副本；前者保留完整已保存的 `body_html`，后者是说明摘要，不应称为另一份全文。公开 [`ATTRIBUTION.md`](../public/models/actors/ATTRIBUTION.md) 和 [`SOURCE_LICENSE_SETTINGS.json`](../public/models/actors/SOURCE_LICENSE_SETTINGS.json) 使用随发布包存在的链接与路径。复制快照不修改原条款，也不为角色、贴图或其他资产另行授予许可证。
 
-AvatarSample_B 特别条件允许营利及非营利使用、修改贴图与参数、
-再分发修改后的原创角色，并列举修改后角色出售的例子；
-同时禁止将原样例 `.vroid`、VRM 或其内含图像数据收费再分发，
-禁止改标为 CC0、用于角色创作服务、暗示 pixiv 背书等行为。
-完整禁止行为及其适用范围以官方条款全文为准。
-官方原文的本地记录为
-[AvatarSample_A_B_C.official_terms.en-US.json](vrm_raw/AvatarSample_A_B_C.official_terms.en-US.json)。
+### 角色改编与再分发范围
 
-完整来源与使用条件还见
-[原始来源记录](vrm_raw/LICENSE_SOURCES.md)、
-[发布署名说明](../public/models/actors/ATTRIBUTION.md)、
-[发布许可设置](../public/models/actors/SOURCE_LICENSE_SETTINGS.json) 和
-[随包 VRM Public License 1.0 全文](../public/models/actors/VRM_PUBLIC_LICENSE_1.0.html)。
-原作者未参与或背书本项目及其改编配色。
+六套 GLB、同源 LOD、其贴图与肖像都是基于上述来源制作的改编资产。VRM1 当前元数据明确设为 `avatarPermission=everyone`、`commercialUsage=corporation`、`allowRedistribution=true`、`modification=allowModificationRedistribution`、`creditNotation=unnecessary`，并禁止反社会或仇恨用途。A/C 的原始元数据没有同名字段；A/C 的依据是 VRoid 官方样例条款，不能把页面中的示例误写为 VRM0 元数据字段。
 
+无论来源是模型级 VRM Public License 还是 VRoid 样例条款，都不能把源模型、其图像数据或衍生资产改标成 CC0/MIT，也不能暗示作者或 pixiv/VRoid 背书。A/C 条款明确禁止收费再分发样例原始 `.vroid`/VRM 和内嵌图像数据。发布角色文件和肖像时，继续附带每个来源的归因、许可设置及完整适用条件。原作者没有参与项目或为项目背书。
+
+角色加工具体流程仍见 [`auto_process_vrm.py`](blender/auto_process_vrm.py)。早期的 `v51_actor_exports.blend` 是历史检查工程，不代表本轮六套变体或七条动作的全部当前状态。
 ## Sculta 0.5.1 与原创鸢盾
 
 工具来源为 [wrong-nebula/sculta](https://github.com/wrong-nebula/sculta)，
@@ -116,39 +91,79 @@ GPL 第 2 条规定：工具输出是否适用 GPL，取决于输出内容本身
 或其他已授予的开源授权。
 GLB 的生成工具信息不等同于 wrong-nebula 对本项目或该盾牌的背书。
 
-## 原创战马的独立 Blender 管线
+## 当前战马：Quaternius 来源与 Blender 改编管线
 
-战马是本项目的原创 Blender 模型，采用连续椭圆截面放样构造马身、颈部、头部与四肢，
-再利用侧面、背面毛色图进行双投影，并将混合后的颜色写入顶点色。
-其参考图与毛色图由本项目的
-[draw_horse_reference.py](blender/draw_horse_reference.py) 绘制，
-不是下载的第三方战马或 Sculta 样例。
+当前发布的 [fantasy-horse.glb](../public/models/horses/fantasy-horse.glb) 基于
+**Quaternius** 的 **Ultimate Animated Animal Pack** 中的马模型改编，
+马体、骨架、蒙皮权重以及保留的 Idle/Gallop 动作来自源模型，不能将整个战马称为本项目从零原创。
+[官方素材包页面](https://quaternius.com/packs/ultimateanimatedanimals.html) 标明 **CC0**，
+并链接至 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)；
+[官方 FAQ](https://quaternius.com/faq.html) 说明无需署名，作者欢迎自愿致谢。
 
-- 造型与导出脚本：[build_fantasy_horse.py](blender/build_fantasy_horse.py)。
-- 侧面造型参考：[horse-side-reference.png](references/horse/horse-side-reference.png)。
-- 侧面毛色投影：[horse-coat-side.png](references/horse/horse-coat-side.png)。
-- 背面毛色投影：[horse-coat-back.png](references/horse/horse-coat-back.png)。
-- Blender 导出：[fantasy-horse.glb](../public/models/horses/fantasy-horse.glb)。
-- 导出诊断：[fantasy-horse-audit.json](blender/fantasy-horse-audit.json)。
+本地输入为 [Quaternius_Horse.glb](horse_raw/Quaternius_Horse.glb)，来源记录见
+[horse_raw/source.json](horse_raw/source.json)。现存记录指向
+`trebeljahr/quaternius-showcase` 的 `public/glb/animals_pack/Horse.glb`；
+这是第三方镜像，并非 Quaternius 官方仓库。记录中的镜像 URL 使用可变的 `main` 分支，
+因此复现时应保留本地输入并核对 SHA-256。本次核验了官方包名与许可网页及本地文件哈希，
+没有重新下载素材包，也未逐字节比对官方分发文件与镜像文件。
 
-**Sculta 实际负责本轮鸢盾，当前战马未由 Sculta 生成或导出。**
-战马的尺寸、面数及多视角检查应依据最新 Blender 工程与导出诊断，
-本来源记录不将原始脚本执行成功视为最终视觉验收通过。
-本说明同样不替原创战马或参考图另行设定开源许可证。
+当前加工入口为 [build_fantasy_horse.py](blender/build_fantasy_horse.py)，
+并依赖 [v6_asset_utils.py](blender/v6_asset_utils.py)：
+
+1. 导入上述源 GLB 的马体与骨架，合并重合的分裂顶点、平滑法线，并通过统一资产根缩放调整尺寸。
+2. 重新安排马体 UV，绘制项目自己的 1024 × 1024 atlas，替换源材质；
+   新增马鞍、马披、缰具、镫带及装饰，并绑定到源骨架，添加 `SaddleSeat` 挂点。
+3. 从源模型的 13 条动作中保留 `AnimalArmature|Idle` 与 `AnimalArmature|Gallop`，
+   以 `Idle` / `Gallop` 导出；其余源动作不进入当前发布文件。
+
+当前 [导出审计](blender/fantasy-horse-audit.json) 与
+[manifest](../public/models/manifest.json) 记录总计 **7,230 tris**，
+其中马体 **2,182 tris**、项目新增马具 **5,048 tris**；发布 GLB 使用 **1 个材质**。
+atlas 为 [T_RoyalHorse_BaseColor.png](../public/textures/horse/T_RoyalHorse_BaseColor.png)，
+脚本将其嵌入 GLB。以下数值来自本地文件实测：
+
+| 文件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| `assets_src/horse_raw/Quaternius_Horse.glb` | 682,356 | `fbddb2c97179eca896ec69c985cd9cc74540484510776c400df64e088e9f2414` |
+| `public/models/horses/fantasy-horse.glb` | 461,100 | `d99d5497b1a1b9c7ae247dc7a24e7bec8362cf9ee2800ee94fa51f0d5a2aaefc` |
+| `public/textures/horse/T_RoyalHorse_BaseColor.png` | 64,360 | `43451f17bacf725db280f1c4ea9101387f6aa83041b0c1f1498a05711a9cfdf2` |
+
+CC0 1.0 适用于上述 Quaternius 源素材；本项目新增马具、atlas 和加工脚本的授权由项目权利人决定，
+本记录不为这些新增内容另行授予 CC0、MIT 或其他许可证。随发布文件保留的来源说明见
+[战马 ATTRIBUTION.md](../public/models/horses/ATTRIBUTION.md)。
+Sculta 负责本轮鸢盾，当前战马由 Blender 管线改编和导出。
+本来源记录不将脚本执行成功或面数统计视为最终视觉验收通过。
+
+### 历史方案：原创截面放样战马
+
+早期方案曾采用连续椭圆截面放样构造马身、颈部、头部与四肢，
+并利用本项目 [draw_horse_reference.py](blender/draw_horse_reference.py) 绘制的侧面、背面毛色图
+进行双投影，将混合后的颜色写入顶点色。相关历史资料包括：
+
+- [horse-side-reference.png](references/horse/horse-side-reference.png)。
+- [horse-coat-side.png](references/horse/horse-coat-side.png)。
+- [horse-coat-back.png](references/horse/horse-coat-back.png)。
+
+这些图是早期方案的项目绘制资料；当前 `build_fantasy_horse.py` 已采用上述 Quaternius 输入，
+不读取这些图。旧的“原创战马”说明仅用于解释历史记录，不代表当前发布模型的来源。
+这些历史参考图的许可同样不由本说明另行设定。
 
 ## 原始文件与发布文件的提交范围
 
-以下为当前本地文件的建议提交范围，不代表已完成 Git 提交。
-不要直接将整个 `vrm_raw` 目录无差别加入版本控制。
+以下是资产追溯与复现所需的建议文件清单，不表示已完成 Git 提交。应按实际来源有选择地保留文件，不要把整个 `vrm_raw` 目录无差别纳入发布。
 
-当前角色输入与许可资料应提交：
+当前使用的 VRM 输入、元数据和条款快照：
 
 ```text
 assets_src/vrm_raw/VRM1_Constraint_Twist_Sample.vrm
 assets_src/vrm_raw/VRM1_Constraint_Twist_Sample.meta.json
 assets_src/vrm_raw/VRM1_Constraint_Twist_Sample.README.md
-assets_src/vrm_raw/avatars/AvatarSample_B.vrm
-assets_src/vrm_raw/avatars/AvatarSample_B.meta.json
+assets_src/vrm_raw/avatars/AvatarSample_A.vrm
+assets_src/vrm_raw/avatars/AvatarSample_A.meta.json
+assets_src/vrm_raw/avatars/AvatarSample_A.gltf.json
+assets_src/vrm_raw/avatars/AvatarSample_C.vrm
+assets_src/vrm_raw/avatars/AvatarSample_C.meta.json
+assets_src/vrm_raw/avatars/AvatarSample_C.gltf.json
 assets_src/vrm_raw/source_licenses.json
 assets_src/vrm_raw/source_licenses_avatars.json
 assets_src/vrm_raw/LICENSE_SOURCES.md
@@ -157,7 +172,9 @@ assets_src/vrm_raw/AvatarSample_A_B_C.official_terms.en-US.json
 assets_src/vrm_raw/VRoid_sample_models_conditions.en-US.json
 ```
 
-完整发布角色与随包许可应一起提交：
+历史审计中的 AvatarSample_B 文件可保留用于解释旧记录，但 B 不属于当前发布角色来源。Seed-san、未采用的样例预览图与本地 VRM 插件安装包不在本次角色资产输入清单中。
+
+角色、LOD、许可与美术输出建议一起跟踪：
 
 ```text
 public/models/actors/hero_ally.glb
@@ -168,57 +185,33 @@ public/models/actors/troop_ally.glb
 public/models/actors/troop_ally_lod.glb
 public/models/actors/troop_enemy.glb
 public/models/actors/troop_enemy_lod.glb
+public/models/actors/ranger_ally.glb
+public/models/actors/ranger_ally_lod.glb
+public/models/actors/ranger_enemy.glb
+public/models/actors/ranger_enemy_lod.glb
 public/models/actors/ATTRIBUTION.md
 public/models/actors/SOURCE_LICENSE_SETTINGS.json
 public/models/actors/VRM_PUBLIC_LICENSE_1.0.html
+public/models/actors/licenses/AvatarSample_A_B_C.official_terms.en-US.json
+public/models/actors/licenses/VRoid_sample_models_conditions.en-US.json
+assets_src/blender/v6_render_art.py
+assets_src/art/menu-keyart.svg
+scripts/build-menu-illustration.py
+scripts/build-original-audio.py
+public/audio/tracks.json
+public/audio/bgm_*.wav
+public/audio/sfx_*.wav
+public/art/portraits/manifest.json
+public/art/keyart/manifest.json
+public/art/render-sources.json
+public/art/ASSET_LICENSES.md
 ```
 
-角色加工脚本为 [`auto_process_vrm.py`](blender/auto_process_vrm.py)，
-它从上述已记录授权的 VRM 输入生成四套角色与同源 LOD。
-交付工程 [`v51_actor_exports.blend`](blender/v51_actor_exports.blend)
-包含八个导出角色集合；四个近景角色保留人形骨架与五条 NLA 动画，
-四个 LOD 集合保留 Idle/Run 两种姿势网格。
-此文件由已验收 GLB 重建为轻量检查工程，便于打开审阅；
-角色贴图变体、减面与动画的可重复加工入口仍是 `auto_process_vrm.py`。
+渲染结果生成后，还应将十张肖像 PNG 和 `public/art/keyart/menu-keyart.png` 与对应 manifest 一同记录。临时 `.blend`、渲染日志和校验进度文件属于本地工作数据，除非为了复现或审阅而明确选择，不作为成品美术资产。
 
-以下是当前来源的可读审计、作者预览或工具下载记录，可作为复查资料保留；
-其中 `download_sources.py` 是初始评估下载器，仍包含 Seed-san，
-并不能单独重建当前两套实际输入：
+角色加工入口是 [`auto_process_vrm.py`](blender/auto_process_vrm.py)。加工记录、引擎接入和模型 manifest 也应随对应变更一起维护。`source_licenses.json` 与 `source_licenses_avatars.json` 保留历史记录，保留 B 或其他历史审计条目不代表当前采用这些来源。
 
-```text
-assets_src/vrm_raw/VRM1_Constraint_Twist_Sample.gltf.json
-assets_src/vrm_raw/VRM1_Constraint_Twist_Sample.preview.png
-assets_src/vrm_raw/avatars/AvatarSample_B.gltf.json
-assets_src/vrm_raw/avatars/AvatarSample_B.preview.png
-assets_src/vrm_raw/download_sources.py
-assets_src/vrm_raw/tools/.gitignore
-assets_src/vrm_raw/tools/vrm_addon_download.json
-```
-
-以下文件属于未采用的模型评估或本地插件安装包，应排除于本次资产交付：
-
-```text
-assets_src/vrm_raw/Seed-san.vrm
-assets_src/vrm_raw/Seed-san.gltf.json
-assets_src/vrm_raw/Seed-san.meta.json
-assets_src/vrm_raw/Seed-san.preview.png
-assets_src/vrm_raw/Seed-san.README.md
-assets_src/vrm_raw/avatars/AvatarSample_A.vrm
-assets_src/vrm_raw/avatars/AvatarSample_A.gltf.json
-assets_src/vrm_raw/avatars/AvatarSample_A.meta.json
-assets_src/vrm_raw/avatars/AvatarSample_A.preview.png
-assets_src/vrm_raw/avatars/AvatarSample_C.vrm
-assets_src/vrm_raw/avatars/AvatarSample_C.gltf.json
-assets_src/vrm_raw/avatars/AvatarSample_C.meta.json
-assets_src/vrm_raw/avatars/AvatarSample_C.preview.png
-assets_src/vrm_raw/tools/VRM_Addon_for_Blender-4_10_8.zip
-```
-
-`source_licenses.json` 和 `source_licenses_avatars.json` 中保留历史评估条目，
-而当前加工脚本也读取这两份 JSON；保留审计记录不表示采用其中所有模型。
-Seed-san 的独立署名条件不应套到当前 AvatarSample_B 士兵变体上。
-
-除上述角色资料外，复现本次盾牌和战马需要保留对应源文件、参考图、审计和最终导出：
+除角色以外，复现盾牌与战马需保留本文件、对应源文件、参考图、审计和最终导出：
 
 ```text
 assets_src/ASSET_SOURCES.md
@@ -229,21 +222,19 @@ assets_src/sculta/generated/sculta-audit.json
 assets_src/sculta/generated/blender-audit.json
 scripts/build-sculta-equipment.mjs
 public/models/equipment/sculta_kite_shield.glb
-assets_src/blender/draw_horse_reference.py
+assets_src/horse_raw/Quaternius_Horse.glb
+assets_src/horse_raw/source.json
 assets_src/blender/build_fantasy_horse.py
+assets_src/blender/v6_asset_utils.py
 assets_src/blender/fantasy-horse-audit.json
-assets_src/references/horse/horse-side-reference.png
-assets_src/references/horse/horse-coat-side.png
-assets_src/references/horse/horse-coat-back.png
+public/textures/horse/T_RoyalHorse_BaseColor.png
 public/models/horses/fantasy-horse.glb
+public/models/horses/ATTRIBUTION.md
 package.json
 package-lock.json
 public/models/manifest.json
 ```
 
-角色加工脚本、轻量 Blender 检查工程、角色审计和引擎接入代码也应随对应改动提交。
-`assets_src/sculta/generated/knight_kite.raw.glb` 和 `knight_kite.quad.png`
-可作为复现或回归对照保留，但它们不能替代 `public/` 下的 Blender 成品。
-`node_modules/`、下载缓存、插件 ZIP、`__pycache__/`、`.pyc`、
-本地执行日志及临时导出文件不作为交付资产提交。
-保留版本锁、原创建模脚本、加工记录和最终模型即可追溯本次工具用途。
+`assets_src/blender/draw_horse_reference.py` 与 `assets_src/references/horse/` 下的三张图可按需保留为早期方案资料，不属于当前战马加工输入。
+
+角色加工脚本、轻量 Blender 检查工程、角色审计与引擎接入代码应随对应改动提交。`assets_src/sculta/generated/knight_kite.raw.glb` 与 `knight_kite.quad.png` 可作为复现或回归对照，但不能替代 `public/` 下的 Blender 成品。`node_modules/`、下载缓存、插件 ZIP、`__pycache__/`、`.pyc`、本地执行日志及临时导出不作为交付资产。

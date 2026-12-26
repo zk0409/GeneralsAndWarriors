@@ -9,8 +9,8 @@ import { ActorEquipmentBatches } from './ActorEquipmentBatches'
 import { LodHealthBars } from './LodHealthBars'
 
 const balance = balanceData as BalanceConfig
-const ANIMATED_BUDGET: Record<QualityLevel, number> = { high: 16, medium: 10, low: 6 }
-const OUTLINE_BUDGET: Record<QualityLevel, number> = { high: 8, medium: 5, low: 3 }
+const ANIMATED_BUDGET: Record<QualityLevel, number> = { high: 36, medium: 24, low: 12 }
+const OUTLINE_BUDGET: Record<QualityLevel, number> = { high: 28, medium: 16, low: 8 }
 interface ActorRecord {
   instance: AnimatedModelInstance
   modelId: ActorModelId
@@ -24,7 +24,7 @@ export class LODManager {
   private readonly rigs: Lod0UnitRig[]
   private readonly desiredLods: Int8Array
   private readonly actors = new Map<number, ActorRecord>()
-  private readonly pendingActorLoads = new Map<number, ActorModelId>()
+  private readonly pendingActorLoads = new Map<number, { modelId: ActorModelId; revision: number }>()
   private readonly unavailableActorModels = new Set<ActorModelId>()
   private readonly parkedActors = new Map<ActorModelId, AnimatedModelInstance[]>()
   private readonly selectedActors = new Set<number>()
@@ -37,12 +37,13 @@ export class LODManager {
   private readonly frustumMatrix = new THREE.Matrix4()
   private readonly sphere = new THREE.Sphere()
   private readonly cameraPosition = new THREE.Vector3()
+  private readonly mountedSeat = new THREE.Vector3()
   private readonly sameSourceCrowd: ActorLodBatches
   private readonly equipment: ActorEquipmentBatches
   private readonly healthBars: LodHealthBars
   private readonly stats = {
-    lod0: 0, lod1: 0, lod2: 0, culled: 0, animatedActors: 0, instancedActors: 0, actorBudget: 16,
-    outlinedActors: 0, outlineBudget: 8,
+    lod0: 0, lod1: 0, lod2: 0, culled: 0, animatedActors: 0, instancedActors: 0, actorBudget: 36,
+    outlinedActors: 0, outlineBudget: 28, actorDrawBatches: 0, horseDrawBatches: 0,
   }
   private modelRegistryRevision = modelRegistry.revision
   private qualityCap: number | undefined
@@ -74,6 +75,7 @@ export class LODManager {
     if (this.modelRegistryRevision !== modelRegistry.revision) {
       this.modelRegistryRevision = modelRegistry.revision
       this.unavailableActorModels.clear()
+      this.pendingActorLoads.clear()
       for (const actor of this.actors.values()) actor.instance.dispose()
       this.actors.clear()
       this.disposeParked()
@@ -111,8 +113,10 @@ export class LODManager {
       if (this.desiredLods[index] === 2) farCount++
       // 主角与敌将优先，其余按照相机距离分配；保留少量滞后避免边界反复切换。
       const general = (unit as LodManagedUnit & { isGeneral?: boolean }).isGeneral === true
+      const combat = unit as LodManagedUnit & { attackTime?: number; blocking?: boolean; targetId?: number | string | null }
+      const engaged = (combat.attackTime ?? 0) > 0 || combat.blocking === true || combat.targetId != null
       const keepDeathVisible = dying ? -1e5 : 0
-      this.priorities[index] = (unit.isHero ? -1e9 : general ? -1e6 : keepDeathVisible)
+      this.priorities[index] = (unit.isHero ? -1e9 : general ? -1e6 : dying ? keepDeathVisible : unit.mounted ? -1e4 : engaged ? -5e3 : 0)
         + distanceSquared * (this.actors.has(index) ? 0.86 : 1)
       if ((unit.hp > 0 && distanceSquared <= balance.lod.lod0MaxDistance ** 2) || dying) this.candidateIndices.push(index)
       rig.root.position.copy(unit.position)
@@ -132,16 +136,16 @@ export class LODManager {
         if (this.selectedActors.has(index) && this.desiredLods[index] !== -1) this.outlineCandidateIndices.push(index)
       }
       // 主角保留清晰轮廓，其余按实际相机距离分配；不减少骨骼演员数量。
-      this.outlineCandidateIndices.sort((a, b) => Number(this.units[b]!.isHero) - Number(this.units[a]!.isHero)
-        || this.units[a]!.position.distanceToSquared(this.cameraPosition) - this.units[b]!.position.distanceToSquared(this.cameraPosition))
+      this.outlineCandidateIndices.sort((a, b) => this.priorities[a]! - this.priorities[b]!)
       for (let i = 0; i < Math.min(outlineBudget, this.outlineCandidateIndices.length); i++) {
         this.outlinedActors.add(this.outlineCandidateIndices[i]!)
       }
     }
+    this.equipment.prepareMounts(dt, this.desiredLods)
     this.activeActors.clear()
     for (const [index, actor] of this.actors) {
       const unit = this.units[index]!
-      const state = this.animationState(unit)
+      const state = this.animationState(unit, actor.instance)
       actor.instance.root.visible = this.selectedActors.has(index) && this.desiredLods[index] !== -1
       if (!actor.instance.root.visible) continue
       if (unit.hp <= 0) actor.deathElapsed += dt
@@ -150,7 +154,6 @@ export class LODManager {
       this.desiredLods[index] = 0
       unit.lod = 0
       actor.instance.root.position.copy(unit.position)
-      actor.instance.root.position.y += unit.mounted ? 0.9 : 0
       actor.instance.root.rotation.set(0, unit.facing, 0)
       actor.instance.setEquipment(unit.weapon, unit.mounted)
       actor.instance.setHitFlash(unit.flashTime && unit.flashTime > 0 ? Math.min(1, unit.flashTime * 9) : 0)
@@ -166,11 +169,21 @@ export class LODManager {
       }
       actor.lastAttackTime = attackTime
       actor.instance.update(dt)
+      if (unit.mounted) {
+        if (!this.equipment.getMountedSeat(index, this.mountedSeat)) this.mountedSeat.copy(unit.position).y += 1.70
+        actor.instance.alignRiderToSeat(this.mountedSeat, this.equipment.getStirrups(index))
+      }
     }
     for (let index = 0; index < this.units.length; index++) {
       if (this.desiredLods[index] !== -1 && !this.activeActors.has(index)) this.units[index]!.lod = this.desiredLods[index] === 2 ? 2 : 1
     }
-    const instanced = this.sameSourceCrowd.update(this.desiredLods, this.activeActors, this.elapsed)
+    this.sameSourceCrowd.updateAnimated(this.actors, this.outlinedActors)
+    const instanced = this.sameSourceCrowd.update(
+      this.desiredLods,
+      this.activeActors,
+      this.elapsed,
+      (index, target) => this.equipment.getMountedSeat(index, target),
+    )
     this.equipment.update(this.desiredLods, this.actors)
     this.healthBars.update(camera)
     this.stats.lod0 = this.activeActors.size
@@ -182,9 +195,19 @@ export class LODManager {
     this.stats.actorBudget = budget
     this.stats.outlinedActors = this.outlinedActors.size
     this.stats.outlineBudget = outlineBudget
+    this.stats.actorDrawBatches = this.sameSourceCrowd.animatedDrawBatches
+    this.stats.horseDrawBatches = this.equipment.horseDrawBatches
   }
 
-  setQualityCap(cap: number): void { this.qualityCap = Number.isFinite(cap) ? Math.max(0, Math.floor(cap)) : 0 }
+  setQualityCap(cap: number): void {
+    if (!Number.isFinite(cap)) return
+    const requested = Math.max(0, Math.floor(cap))
+    if (requested < ANIMATED_BUDGET[this.quality]) {
+      console.warn(`LOD actor cap ${requested} cannot lower the explicit ${this.quality} skeleton budget (${ANIMATED_BUDGET[this.quality]}).`)
+      return
+    }
+    this.qualityCap = requested
+  }
   setQuality(quality: QualityLevel): void { this.quality = quality; this.qualityCap = undefined }
   setOutlineEnabled(enabled: boolean): void {
     this.outlineEnabled = enabled
@@ -230,10 +253,11 @@ export class LODManager {
   }
 
   private async loadAnimatedActor(index: number, modelId: ActorModelId): Promise<void> {
-    this.pendingActorLoads.set(index, modelId)
     const revision = modelRegistry.revision
+    const request = { modelId, revision }
+    this.pendingActorLoads.set(index, request)
     const instance = await modelRegistry.loadAnimatedModel(modelId)
-    if (this.pendingActorLoads.get(index) === modelId) this.pendingActorLoads.delete(index)
+    if (this.pendingActorLoads.get(index) === request) this.pendingActorLoads.delete(index)
     if (!instance) { if (revision === modelRegistry.revision) this.unavailableActorModels.add(modelId); return }
     if (this.disposed || revision !== modelRegistry.revision || !this.selectedActors.has(index)
       || actorModelId(this.units[index]!) !== modelId || this.actors.has(index)) {
@@ -251,12 +275,14 @@ export class LODManager {
     this.actors.set(index, { instance, state: 'Idle', modelId, deathElapsed: 0, lastAttackTime: 0 })
   }
 
-  private animationState(unit: LodManagedUnit): ModelAnimationState {
+  private animationState(unit: LodManagedUnit, instance: AnimatedModelInstance): ModelAnimationState {
     const action = unit as LodManagedUnit & { attackTime?: number; blocking?: boolean }
     if (unit.hp <= 0) return 'Death'
     if ((action.attackTime ?? 0) > 0) return 'Attack'
     if (action.blocking) return 'Block'
-    return unitSpeed(unit) > 0.55 ? 'Run' : 'Idle'
+    const moving = unitSpeed(unit) > 0.55
+    const mountedState = unit.mounted ? moving ? 'RideRun' : 'RideIdle' : moving ? 'Run' : 'Idle'
+    return instance.hasAnimation(mountedState) ? mountedState : moving ? 'Run' : 'Idle'
   }
 
   private disposeParked(): void {

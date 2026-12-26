@@ -1,0 +1,16 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": {
+      "channel": "chrome",
+      "headless": true
+    },
+    "contextOptions": {
+      "viewport": { "width": 844, "height": 390 },
+      "deviceScaleFactor": 2,
+      "isMobile": false
+    }
+  },
+  "outputDir": "../output/playwright",
+  "timeouts": { "action": 30000, "navigation": 60000 }
+}
