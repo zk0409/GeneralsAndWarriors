@@ -520,8 +520,8 @@ export class ChunkManager {
         : town.settlementType === 'castle' ? 'fortress' : town.settlementType === 'town' ? 'city' : town.settlementType ?? town.style ?? 'town'
       const townRoot = createMiniatureTown(style, faction, bannerHex)
       townRoot.name = town.id
-      const townScale = style === 'fortress' || style === 'pass' ? 2.85
-        : style === 'village' || style === 'windmill-village' ? 1.72 : 2.35
+      const townScale = style === 'fortress' || style === 'pass' ? 2.2
+        : style === 'village' || style === 'windmill-village' ? 1.8 : 2.6
       townRoot.scale.setScalar(townScale)
       townRoot.traverse((object) => {
         const mesh = object as THREE.Mesh
