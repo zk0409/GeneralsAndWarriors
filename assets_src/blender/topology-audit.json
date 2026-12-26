@@ -1,113 +1,5 @@
 [
   {
-    "id": "fantasy-horse",
-    "triangles": 1350,
-    "budget": 2000,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "head",
-    "triangles": 538,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "hair-ponytail",
-    "triangles": 344,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "hair-braid",
-    "triangles": 392,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "hair-bob",
-    "triangles": 352,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "winged-crown",
-    "triangles": 308,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "knight-armor",
-    "triangles": 480,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "pleated-tabard",
-    "triangles": 188,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "knight-arm",
-    "triangles": 196,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "cuffed-boot",
-    "triangles": 244,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "swallowtail-cape",
-    "triangles": 412,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "short-cloak",
-    "triangles": 364,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
     "id": "sword",
     "triangles": 298,
     "budget": 800,
@@ -198,78 +90,6 @@
     "pass": true
   },
   {
-    "id": "storybook-city",
-    "triangles": 1458,
-    "budget": 2500,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "ivory-fortress",
-    "triangles": 1458,
-    "budget": 2500,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "storybook-village",
-    "triangles": 356,
-    "budget": 2500,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "windmill-village",
-    "triangles": 382,
-    "budget": 2500,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "tree-round",
-    "triangles": 436,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "tree-cherry",
-    "triangles": 746,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "tree-pine",
-    "triangles": 200,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
-    "id": "faction-banner",
-    "triangles": 204,
-    "budget": 800,
-    "nonManifoldEdges": 0,
-    "looseVertices": 0,
-    "transformsApplied": true,
-    "pass": true
-  },
-  {
     "id": "mantlet-18deg",
     "triangles": 622,
     "budget": 2500,
@@ -327,6 +147,213 @@
     "id": "battlement-tower",
     "triangles": 858,
     "budget": 2500,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "head",
+    "triangles": 538,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "hair-ponytail",
+    "triangles": 344,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "hair-braid",
+    "triangles": 392,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "hair-bob",
+    "triangles": 352,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "knight-circlet",
+    "triangles": 160,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "winged-crown",
+    "triangles": 308,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "knight-armor",
+    "triangles": 480,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "infantry-armor",
+    "triangles": 300,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "ranger-vest",
+    "triangles": 300,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "pleated-tabard",
+    "triangles": 188,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "knight-arm",
+    "triangles": 196,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "cuffed-boot",
+    "triangles": 244,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "swallowtail-cape",
+    "triangles": 484,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "short-cloak",
+    "triangles": 364,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "fantasy-horse",
+    "triangles": 1350,
+    "budget": 2000,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "storybook-city",
+    "triangles": 1598,
+    "budget": 2500,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "ivory-fortress",
+    "triangles": 1598,
+    "budget": 2500,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "storybook-village",
+    "triangles": 468,
+    "budget": 2500,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "windmill-village",
+    "triangles": 494,
+    "budget": 2500,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "tree-round",
+    "triangles": 436,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "tree-cherry",
+    "triangles": 746,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "tree-pine",
+    "triangles": 200,
+    "budget": 800,
+    "nonManifoldEdges": 0,
+    "looseVertices": 0,
+    "transformsApplied": true,
+    "pass": true
+  },
+  {
+    "id": "faction-banner",
+    "triangles": 204,
+    "budget": 800,
     "nonManifoldEdges": 0,
     "looseVertices": 0,
     "transformsApplied": true,

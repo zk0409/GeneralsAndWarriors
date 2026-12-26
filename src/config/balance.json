@@ -6,12 +6,12 @@
     "arenaSize": 160
   },
   "lod": {
-    "lod0MaxDistance": 18,
-    "lod1MaxDistance": 40,
+    "lod0MaxDistance": 85,
+    "lod1MaxDistance": 145,
     "lod0BudgetCap": {
-      "high": 36,
-      "medium": 24,
-      "low": 16
+      "high": 100,
+      "medium": 80,
+      "low": 56
     },
     "lod1UpdateHz": 30,
     "lod2UpdateHz": 12,

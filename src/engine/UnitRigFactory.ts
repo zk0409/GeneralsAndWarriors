@@ -10,26 +10,41 @@ function mergeStaticParts(key: string, parts: GeometryPart[]): THREE.BufferGeome
   return composeGeometry(`knight:${key}`, parts)
 }
 
-function mergeModularHead(hairAsset: string): THREE.BufferGeometry | undefined {
-  const sources = [
-    ['head', 'SM_head'],
-    [hairAsset, `SM_${hairAsset.replaceAll('-', '_')}`],
-  ] as const
-  const parts: GeometryPart[] = []
-  for (const [assetId, nodeName] of sources) {
-    const geometry = getModularGeometry(assetId, nodeName)
-    if (!geometry) return undefined
-    const node = getModularNode(assetId, nodeName)
-    parts.push({
-      geometry,
-      ...(node ? {
-        position: node.position,
-        rotation: node.rotation,
-        scale: node.scale,
-      } : {}),
-    })
+function modularPartTransform(assetId: string, nodeName: string): {
+  position?: THREE.Vector3
+  rotation?: THREE.Euler
+  scale?: THREE.Vector3
+} {
+  const node = getModularNode(assetId, nodeName)
+  return node
+    ? { position: node.position, rotation: node.rotation, scale: node.scale }
+    : {}
+}
+
+function chooseHairColor(spec: UnitVisualSpec): string {
+  if (spec.isHero || spec.tier >= 4) return spec.faction === 'enemy' ? '#4EA8DE' : '#FFD166'
+  if (spec.faction === 'bandit') return spec.squadType === 'archer' ? '#E07A5F' : '#4A4E69'
+  if (spec.faction === 'enemy') {
+    if (spec.squadType === 'cavalry') return '#9B86D6'
+    return spec.squadType === 'archer' ? '#3B5B9D' : '#4EA8DE'
   }
-  return mergeStaticParts(`modular:head:${hairAsset}`, parts)
+  if (spec.squadType === 'cavalry') return '#EBF2FA'
+  if (spec.squadType === 'archer') return spec.tier >= 3 ? '#F2B866' : '#52B788'
+  return spec.tier >= 3 ? '#E06377' : '#8F5A3C'
+}
+
+function chooseArmorAsset(spec: UnitVisualSpec): string {
+  if (spec.isHero || spec.squadType === 'cavalry') return 'knight-armor'
+  if (spec.squadType === 'archer') return 'ranger-vest'
+  if (spec.hasShield) return 'infantry-armor'
+  if (spec.tier >= 4) return 'knight-armor'
+  return 'knight-armor'
+}
+
+function chooseCrownAsset(spec: UnitVisualSpec): string | undefined {
+  if (spec.isHero || (spec.squadType === 'cavalry' && spec.tier >= 4)) return 'winged-crown'
+  if (spec.hasShield || spec.tier >= 3) return 'knight-circlet'
+  return undefined
 }
 
 // 人物裸盔高约 1.80 米、头高 0.31 米；身体挂点兼容模块资产与程序几何。
@@ -61,7 +76,8 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
     scale: new THREE.Vector3(0.92, 1.12, 0.25),
     color: new THREE.Color('#FFF0C3'),
   })
-  const torsoGeometry = getModularGeometry('knight-armor', 'SM_knight_armor')
+  const armorAsset = chooseArmorAsset(spec)
+  const torsoGeometry = getModularGeometry(armorAsset, `SM_${armorAsset.replaceAll('-', '_')}`)
     ?? mergeStaticParts(`torso:${armorClass}`, fallbackTorsoParts)
   const torso = addPart(bodyPivot, torsoGeometry, 0xffffff, meshes, outlineEnabled).mesh
 
@@ -75,12 +91,17 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
   const head = new THREE.Group()
   head.position.set(0, 0.63, 0)
   bodyPivot.add(head)
-  const hairAsset = spec.faction === 'player'
+  const hairAsset = spec.squadType === 'cavalry' || spec.isHero
     ? 'hair-ponytail'
     : spec.faction === 'bandit'
       ? 'hair-bob'
-      : 'hair-braid'
-  const modularHead = mergeModularHead(hairAsset)
+      : spec.squadType === 'archer'
+        ? 'hair-braid'
+        : 'hair-bob'
+  const hairColor = new THREE.Color(chooseHairColor(spec))
+  const headGeometry = getModularGeometry('head', 'SM_head')
+  const hairGeometry = getModularGeometry(hairAsset, `SM_${hairAsset.replaceAll('-', '_')}`)
+  const modularHead = headGeometry && hairGeometry
   const headParts: GeometryPart[] = [
     { geometry: sphereGeometry(0.158, 18, 14), scale: new THREE.Vector3(0.91, 1.04, 0.88), color: skin },
   ]
@@ -93,23 +114,41 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
     )
   } else {
     // 低阶轻盔露出发束，球面刘海给近景角色增加清楚的发型层次。
-    const hair = spec.faction === 'enemy' ? '#5E557B' : '#644867'
+    const hair = chooseHairColor(spec)
     headParts.push(
       { geometry: sphereGeometry(0.15, 16, 11), position: new THREE.Vector3(0, 0.102, -0.018), scale: new THREE.Vector3(1.04, 0.62, 1.0), color: new THREE.Color(hair) },
       { geometry: sphereGeometry(0.066, 12, 9), position: new THREE.Vector3(-0.085, 0.052, 0.103), scale: new THREE.Vector3(0.74, 0.72, 0.80), color: new THREE.Color(hair) },
       { geometry: sphereGeometry(0.066, 12, 9), position: new THREE.Vector3(0.026, 0.065, 0.117), scale: new THREE.Vector3(0.74, 0.72, 0.80), color: new THREE.Color(hair) },
     )
   }
-  addPart(
-    head,
-    modularHead ?? mergeStaticParts(`head:${armorClass === 0 ? 'light' : 'closed'}`, headParts),
-    0xffffff,
-    meshes,
-    outlineEnabled,
-  )
-  const crownGeometry = armorClass >= 1 ? getModularGeometry('winged-crown', 'SM_winged_crown') : undefined
+  if (modularHead && headGeometry && hairGeometry) {
+    const headPart = addPart(head, headGeometry, 0xffffff, meshes, outlineEnabled,
+      modularPartTransform('head', 'SM_head').position,
+      modularPartTransform('head', 'SM_head').scale,
+      modularPartTransform('head', 'SM_head').rotation)
+    headPart.mesh.userData.isHead = true
+    const hairPart = addPart(head, hairGeometry, hairColor.getHex(), meshes, outlineEnabled,
+      modularPartTransform(hairAsset, `SM_${hairAsset.replaceAll('-', '_')}`).position,
+      modularPartTransform(hairAsset, `SM_${hairAsset.replaceAll('-', '_')}`).scale,
+      modularPartTransform(hairAsset, `SM_${hairAsset.replaceAll('-', '_')}`).rotation)
+    hairPart.mesh.userData.isHair = true
+    hairPart.object.userData.isHair = true
+  } else {
+    const fallbackHead = addPart(
+      head,
+      mergeStaticParts(`head:${armorClass === 0 ? 'light' : 'closed'}`, headParts),
+      0xffffff,
+      meshes,
+      outlineEnabled,
+    )
+    fallbackHead.mesh.userData.isHead = true
+  }
+  const crownAsset = chooseCrownAsset(spec)
+  const crownGeometry = crownAsset ? getModularGeometry(crownAsset, `SM_${crownAsset.replaceAll('-', '_')}`) : undefined
   if (crownGeometry) {
-    const crown = addPart(head, crownGeometry, 0xffffff, meshes, false)
+    const crownTransform = modularPartTransform(crownAsset!, `SM_${crownAsset!.replaceAll('-', '_')}`)
+    const crown = addPart(head, crownGeometry, 0xffffff, meshes, false,
+      crownTransform.position, crownTransform.scale, crownTransform.rotation)
     crown.mesh.userData.noOutline = true
   }
   // 导入的头部已有眼睛、眉毛与嘴部，只有程序头部需要旧面贴。
@@ -167,11 +206,13 @@ export function createLod0Unit(spec: UnitVisualSpec, outlineEnabled: boolean): L
   }
 
   let cape: THREE.Object3D | undefined
-  if (spec.isHero || spec.tier >= 5) {
+  if (spec.isHero || (spec.squadType === 'cavalry' && spec.tier >= 4)) {
     cape = new THREE.Group()
     cape.position.set(0, 0.34, -0.16)
     bodyPivot.add(cape)
-    const capeAsset = spec.isHero ? 'swallowtail-cape' : 'short-cloak'
+    const capeAsset = spec.isHero || (spec.squadType === 'cavalry' && spec.tier >= 4)
+      ? 'swallowtail-cape'
+      : 'short-cloak'
     const capeGeometry = getModularGeometry(capeAsset, `SM_${capeAsset.replaceAll('-', '_')}`)
     if (capeGeometry) {
       addPart(cape, capeGeometry, accent, meshes, outlineEnabled)

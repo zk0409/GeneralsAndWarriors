@@ -20,6 +20,11 @@ const floats = ref<DamageFloat[]>([])
 const mapCanvas = ref<HTMLCanvasElement | null>(null)
 const feedEntries = ref<Array<{ id: string; attackerName: string; targetName: string; expiresAt: number }>>([])
 const seenFeed = new Set<string>()
+const calloutText = ref('')
+const calloutKey = ref(0)
+let calloutExpiresAt = 0
+let previousAnnouncement = ''
+let previousAnnouncementTime = 0
 let interval = 0
 let mapInterval = 0
 let tutorialTimer = 0
@@ -34,8 +39,7 @@ const mounted = computed(() => { void refresh.value; return props.scene.mounted 
 const siege = computed<SiegeHudSnapshot>(() => { void refresh.value; return props.scene.getSiegeHudSnapshot() })
 const aiming = computed(() => { void refresh.value; return props.scene.isAiming })
 const lock = computed(() => { void refresh.value; return props.scene.lockScreen })
-const announcement = computed(() => { void refresh.value; return props.scene.announcement })
-const announcementTime = computed(() => { void refresh.value; return props.scene.announcementTime })
+const calloutOpacity = computed(() => { void refresh.value; return Math.min(1, Math.max(0, calloutExpiresAt - Date.now()) / 450) })
 const timeScale = computed(() => { void refresh.value; return props.scene.combat.timeScale })
 const playerRatio = computed(() => {
   const total = battleState.value.playerAlive + battleState.value.enemyAlive
@@ -59,9 +63,7 @@ const joystick = computed(() => {
   void refresh.value
   return { ...props.input.joystickVisual }
 })
-const hint = computed(() => props.joystickMode === 'fixed'
-  ? '固定摇杆 · 右侧拖动转向 · 点击按钮出招'
-  : '浮动摇杆 · 右侧拖动转向 · 点击按钮出招')
+const hint = computed(() => `${props.joystickMode === 'fixed' ? '左侧摇杆移动' : '左侧触控移动'} · 右侧转向 · 按住攻防滑动选向`)
 const heldBlock = computed(() => {
   void refresh.value
   return props.input.state.held.block
@@ -83,6 +85,26 @@ const directionNames = { up: '上劈', left: '左斩', right: '右斩', down: '�
 const direction = computed(() => {
   void refresh.value
   return heldBlock.value ? props.input.state.blockDir ?? hero.value.blockDir : props.input.state.attackDir ?? hero.value.attackDir
+})
+const selectingDirection = computed(() => {
+  void refresh.value
+  return heldBlock.value
+    ? props.input.state.blockDir !== undefined
+    : (props.input.state.held.light || props.input.state.held.heavy) && props.input.state.attackDir !== undefined
+})
+const reticleExpanded = computed(() => aiming.value || selectingDirection.value)
+const siegeSummary = computed(() => {
+  const state = siege.value
+  const gate = (hp: number, maxHp: number) => hp <= 0 ? '破' : `${Math.round(hp / Math.max(1, maxHp) * 100)}%`
+  const towers = state.towers.map(tower => `${tower.side === 'left' ? '左' : '右'}塔${tower.docked ? '就位' : `${Math.round(tower.progress * 100)}%`}`)
+  return [
+    state.mode === 'siege_attack' ? '攻城' : '守城',
+    `外门${gate(state.outerGateHp, state.outerGateMaxHp)}`,
+    `内门${gate(state.innerGateHp, state.innerGateMaxHp)}`,
+    `冲车${state.ramHp <= 0 ? '—' : `${Math.round(state.ramProgress * 100)}%`}`,
+    ...towers,
+    `器械${state.attackerEnginesAlive}/${state.defenderEnginesAlive}`,
+  ].join(' · ')
 })
 const lanceReady = computed(() => hero.value.mounted && hero.value.weapon === 'spear')
 const weaponSlots = computed(() => hero.value.weaponSlots.map((slot, index) => ({ slot, index: index as WeaponSlotIndex })))
@@ -128,8 +150,8 @@ const actions = computed(() => {
   return [
     { id: 'overview', label: props.scene.camera.isOverview ? '近战' : '俯视', mask: 0, disabled: false },
     { id: 'mount', label: unit.mounted ? '下马' : '上马', mask: 0, disabled: !unit.canMount },
-    { id: 'weapon', label: '换武器', mask: 0, disabled: !unit.hasBow && !unit.weaponSlots[2] },
-    { id: 'rage', label: unit.rage >= 100 ? '爆发' : `战意${Math.floor(unit.rage)}%`, mask: 1 - unit.rage / 100, disabled: unit.rage < 100 || dodge > 0 },
+    { id: 'weapon', label: '换装', mask: 0, disabled: !unit.hasBow && !unit.weaponSlots[2] },
+    { id: 'rage', label: unit.rage >= 100 ? '爆发' : '战意', mask: 1 - unit.rage / 100, disabled: unit.rage < 100 || dodge > 0 },
     { id: 'dodge', label: unit.mounted ? '冲锋' : '闪避', mask: Math.max(dodge, 1 - unit.stamina / 20), disabled: unit.stamina < 20 || unit.stagger > 0 || dodge > 0 },
     { id: 'block', label: '格挡', mask: Math.max(attack, dodge), disabled: unit.stamina <= 1 || unit.stagger > 0 || dodge > 0 || unit.attackTime > 0 },
     { id: 'heavy', label: '重击', mask: attack, disabled: bow || unit.stamina < 18 || busy || cooldown > 0 },
@@ -165,6 +187,25 @@ function pointerUp(event: PointerEvent): void {
     props.input.setButtonPressed(action, false, event.pointerId)
   }
   refresh.value++
+}
+
+function dismissTutorial(): void {
+  tutorial.value = false
+  window.clearTimeout(tutorialTimer)
+}
+
+// 独立使用 1.8 秒真实时间，慢动作和观战倍速都不会缩短顶部播报。
+function updateAnnouncement(): void {
+  const text = props.scene.announcement
+  const remaining = props.scene.announcementTime
+  if (text && remaining > 0 && (text !== previousAnnouncement || remaining > previousAnnouncementTime + 0.05)) {
+    calloutText.value = text
+    calloutExpiresAt = Date.now() + 1800
+    calloutKey.value++
+  }
+  previousAnnouncement = text
+  previousAnnouncementTime = remaining
+  if (Date.now() >= calloutExpiresAt) calloutText.value = ''
 }
 
 // 播报使用真实时间淡出，避免 3 倍速观战时过早消失。
@@ -258,10 +299,13 @@ onMounted(() => {
     refresh.value++
     floats.value = props.scene.vfx.damageFloats.filter((item) => item.active && item.opacity > 0.02)
     updateKillFeed()
+    updateAnnouncement()
   }, 50)
   mapInterval = window.setInterval(drawTacticalMap, 100)
   drawTacticalMap()
-  tutorialTimer = window.setTimeout(() => { tutorial.value = false }, 3200)
+  updateAnnouncement()
+  tutorialTimer = window.setTimeout(dismissTutorial, 2000)
+  window.addEventListener('pointerdown', dismissTutorial, { once: true, capture: true })
 })
 
 watch(() => props.sensitivity, (value) => { props.input.cameraSensitivity = value }, { immediate: true })
@@ -271,6 +315,7 @@ onBeforeUnmount(() => {
   window.clearInterval(interval)
   window.clearInterval(mapInterval)
   window.clearTimeout(tutorialTimer)
+  window.removeEventListener('pointerdown', dismissTutorial, true)
   detachJoystick?.()
   detachCamera?.()
 })
@@ -300,7 +345,7 @@ onBeforeUnmount(() => {
       <div class="mt-1 flex items-center gap-2 text-[10px] text-slate-500"><span class="w-8">战意</span><div class="h-1.5 flex-1 rounded-full bg-slate-200"><i class="block h-full rounded-full bg-[#D9A441] transition-[width]" :style="{ width: `${hero.rage}%` }" /></div><span class="text-[#9a681f]">{{ Math.floor(hero.rage) }}</span></div>
     </header>
     <!-- 骑枪按钮独占小地图下方，实际命中后显示重整遮罩。 -->
-    <button v-if="lanceReady && !battleState.heroDown" class="lance-control pointer-events-auto absolute z-20 overflow-hidden px-3 text-xs font-bold"
+    <button v-if="lanceReady && !siege.heroInteractHint && !battleState.heroDown" class="lance-control pointer-events-auto absolute z-20 overflow-hidden px-3 text-xs font-bold"
       :aria-pressed="hero.couchedLance" :disabled="hero.couchedCooldown > 0 || hero.attackTime > 0 || hero.blocking || hero.stagger > 0 || hero.dodgeTime > 0" @click="scene.couchLance()">
       {{ hero.couchedLance ? '⚔ 已架枪' : '⚔ 架枪冲刺' }}
       <span v-if="hero.couchedCooldown > 0" class="relative z-10 ml-1">{{ hero.couchedCooldown.toFixed(1) }}s 重整</span>
@@ -345,28 +390,11 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section v-if="siege.active" class="siege-hud pointer-events-none mt-1 border border-[#C6A45E]/75 px-2 py-1 text-[9px] shadow-md" aria-label="攻城状态">
-      <div class="mb-1 flex items-center justify-between gap-2 font-bold text-[#a66c1d]">
-        <span>{{ siege.mode === 'siege_attack' ? '攻城战' : '守城战' }}</span>
-        <span>攻械 {{ siege.attackerEnginesAlive }} · 守械 {{ siege.defenderEnginesAlive }}</span>
-      </div>
-      <div class="grid grid-cols-2 gap-x-2 gap-y-1">
-        <div v-for="gate in [
-          { label: '外门', hp: siege.outerGateHp, maxHp: siege.outerGateMaxHp },
-          { label: '内门', hp: siege.innerGateHp, maxHp: siege.innerGateMaxHp },
-        ]" :key="gate.label" class="flex items-center gap-1">
-          <span class="w-7 shrink-0">{{ gate.hp <= 0 ? `${gate.label}已破` : gate.label }}</span>
-          <span class="h-1 min-w-0 flex-1 bg-white/15"><i class="block h-full bg-[#C83E37]" :style="{ width: `${gate.maxHp > 0 ? Math.max(0, gate.hp / gate.maxHp * 100) : 0}%` }" /></span>
-          <b class="shrink-0 tabular-nums">{{ Math.max(0, Math.ceil(gate.hp)) }}</b>
-        </div>
-      </div>
-      <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-600">
-        <span>冲车 {{ siege.ramDeployed ? `${Math.round(siege.ramProgress * 100)}% · ${Math.ceil(siege.ramHp)}/${siege.ramMaxHp}` : '未部署' }}</span>
-        <span v-for="tower in siege.towers" :key="tower.side">{{ tower.side === 'left' ? '左塔' : '右塔' }} {{ tower.docked ? '就位' : `${Math.round(tower.progress * 100)}%` }}</span>
-        <span>左缺口 {{ siege.breaches.left ? '已破' : '完整' }}</span>
-        <span>右缺口 {{ siege.breaches.right ? '已破' : '完整' }}</span>
-      </div>
-    </section>
+    <Transition name="battle-callout">
+      <div v-if="calloutText" :key="calloutKey" class="battle-announcement" :style="{ opacity: calloutOpacity }" aria-live="polite">{{ calloutText }}</div>
+    </Transition>
+
+    <section v-if="siege.active" class="siege-hud" :title="siegeSummary" aria-label="攻城状态">{{ siegeSummary }}</section>
 
     <div class="kill-feed mx-auto mt-1 flex max-w-[230px] flex-col gap-0.5" aria-live="polite">
       <div v-for="item in visibleFeed" :key="item.id" class="truncate border-l-2 border-[#e7be74] bg-[#17191dc2] px-2 text-center text-[11px] leading-[18px]" :style="{ opacity: Math.min(1, (item.expiresAt - Date.now()) / 500) }">
@@ -381,23 +409,18 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div class="pointer-events-none absolute left-1/2 top-[47%] grid -translate-x-1/2 -translate-y-1/2 place-items-center">
-      <div class="relative grid h-10 w-10 place-items-center" :class="aiming && lock.visible ? 'text-[#C83E37]' : 'text-slate-600'">
-        <span class="absolute h-[1px] w-7 bg-current" /><span class="absolute h-7 w-[1px] bg-current" /><span class="h-1.5 w-1.5 rounded-full border border-current" />
-        <!-- 准星弧标只读输入，不抢占滑动视角的触点。 -->
-        <svg v-if="!aiming" class="absolute size-14 drop-shadow-md" viewBox="0 0 48 48" fill="none" stroke-width="3">
+    <div class="combat-reticle" :class="{ expanded: reticleExpanded, aiming, locked: aiming && lock.visible, guarding: heldBlock }">
+      <span class="reticle-glimmer" />
+      <div class="reticle-expansion">
+        <span v-if="aiming" class="reticle-crosshair"><i /><i /></span>
+        <svg v-else class="reticle-arcs" viewBox="0 0 48 48" fill="none" stroke-width="2">
           <path v-for="(dir,i) in directions" :key="dir" d="M11 9 Q24 -1 37 9" :transform="`rotate(${i * 90} 24 24)`"
             :stroke="direction !== dir ? '#ffffff61' : heldBlock ? '#7cddff' : '#ffc856'" />
         </svg>
-        <span v-if="!aiming" class="absolute top-12 whitespace-nowrap rounded-md border border-[#e3c27a] bg-[#fffaf0]/95 px-1 text-[10px] text-slate-700 shadow">{{ heldBlock ? '格挡' : '攻击' }} · {{ directionNames[direction] }}</span>
+        <span class="reticle-label">{{ aiming ? lock.visible ? '锁定 · 可放箭' : '拉弓瞄准' : `${heldBlock ? '格挡' : '攻击'} · ${directionNames[direction]}` }}</span>
       </div>
-      <span v-if="aiming" class="mt-1 text-[10px] tracking-[.2em]" :class="lock.visible ? 'text-[#C83E37]' : 'text-slate-600'">{{ lock.visible ? '锁定目标 · 可放箭' : '拉弓瞄准' }}</span>
     </div>
     <span v-if="aiming && lock.visible" class="pointer-events-none absolute h-[58px] w-[58px] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-[#C83E37]/85" :style="{ left: `${lock.x}px`, top: `${lock.y}px` }" />
-
-    <Transition name="battle-callout">
-      <div v-if="announcement && announcementTime > 0" class="pointer-events-none absolute left-1/2 top-[60%] w-[min(32vw,320px)] -translate-x-1/2 rounded-xl border border-[#e3c27a]/70 bg-[#fffaf0]/94 px-2 py-1 text-center text-xs text-slate-700 shadow-lg">{{ announcement }}</div>
-    </Transition>
 
     <div v-for="float in floats" :key="float.id" class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-bold tabular-nums drop-shadow-[0_2px_2px_#1F1E1C]" :class="float.critical ? 'text-xl text-[#b37916]' : 'text-base text-slate-700'" :style="{ left: `${float.x}px`, top: `${float.y}px`, opacity: float.opacity }">
       <span v-if="float.label">{{ float.label }}</span><template v-else>{{ float.amount }}<span v-if="float.critical" class="ml-0.5 text-[9px]">破甲</span></template>
@@ -414,37 +437,34 @@ onBeforeUnmount(() => {
     </div>
     <button
       v-if="siege.active && siege.heroInteractHint && !battleState.heroDown"
-      class="pointer-events-auto absolute right-[max(12px,var(--safe-area-right))] z-20 min-h-12 rounded-full border border-[#df9e3c] bg-gradient-to-b from-[#ffcf70] to-[#e88b28] px-4 text-xs font-bold text-[#684417] shadow-lg"
-      :style="{ bottom: `calc(max(12px,var(--safe-area-bottom)) + clamp(50px,12dvh,54px) + 8px)` }"
+      class="siege-interact pointer-events-auto absolute z-20 rounded-full border border-[#df9e3c] bg-gradient-to-b from-[#ffcf70] to-[#e88b28] px-3 text-[10px] font-bold text-[#684417] shadow-lg"
       :disabled="!siege.heroInteractHint.ready"
       @click="scene.triggerHeroSiegeInteract(); refresh++"
     >{{ siege.heroInteractHint.label }} [G]{{ siege.heroInteractHint.ready ? '' : ` · ${siege.heroInteractHint.cooldown.toFixed(1)}秒` }}</button>
 
     <!-- 按住连击或格挡期间保留指针捕获，冷却只阻止新按下的触点。 -->
-    <div v-if="!battleState.heroDown" class="action-grid pointer-events-none absolute z-20 grid grid-cols-4 gap-1.5">
-      <button v-for="action in actions" :key="action.id" class="battle-control pointer-events-auto relative grid touch-none place-items-center content-center overflow-hidden active:scale-90"
-        :class="{ primary: action.id === 'light' || (action.id === 'block' && heldBlock), 'rage-ready': action.id === 'rage' && hero.rage >= 100 }"
+    <div v-if="!battleState.heroDown" class="action-grid pointer-events-none absolute z-20" aria-label="弧形战斗操作">
+      <button v-for="action in actions" :key="action.id" class="battle-control pointer-events-auto grid touch-none place-items-center content-center"
+        :data-action="action.id"
+        :class="{ primary: action.id === 'light', guarding: action.id === 'block' && heldBlock, auxiliary: ['weapon', 'mount', 'overview'].includes(action.id), 'rage-ready': action.id === 'rage' && hero.rage >= 100 }"
         :disabled="action.disabled && !input.state.held[action.id]" :aria-label="action.label"
         @pointerdown="setPressed(action.id, true, $event)" @pointerup="setPressed(action.id, false, $event)" @pointercancel="setPressed(action.id, false, $event)" @lostpointercapture="pointerUp">
-        <svg class="size-6 fill-none stroke-current" viewBox="0 0 24 24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="icons[action.id]"/></svg>
-        <i v-if="action.mask > 0" class="absolute inset-x-0 top-0 border-b border-[#ffe19d99] bg-black/60" :style="{ height: `${Math.min(1,action.mask) * 100}%` }"/>
-        <span class="relative text-[11px] leading-4">{{ action.label }}</span>
+        <span class="control-glass" aria-hidden="true" />
+        <span v-if="action.id === 'rage' && hero.rage >= 100" class="rage-orbit" aria-hidden="true">✦</span>
+        <i v-if="action.mask > 0" class="control-cooldown" :style="{ background: `conic-gradient(rgba(36,62,83,.38) ${Math.min(1,action.mask) * 360}deg, transparent 0deg)` }" aria-hidden="true" />
+        <svg class="control-icon fill-none stroke-current" viewBox="0 0 24 24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="icons[action.id]"/></svg>
+        <span class="control-label">{{ action.label }}<small v-if="action.id === 'rage' && hero.rage < 100">{{ Math.floor(hero.rage) }}%</small></span>
       </button>
     </div>
-    <span v-if="tutorial && !battleState.heroDown" class="pointer-events-none absolute bottom-[calc(max(12px,var(--safe-area-bottom))+54px)] left-[45%] w-[min(34vw,310px)] -translate-x-1/2 rounded-xl border border-[#e3c27a] bg-[#fffaf0]/95 px-2 py-1 text-center text-[10px] text-slate-700 shadow">{{ hint }}<br />按住轻击、重击或格挡向四方滑动 · 数字键 1–4 换装</span>
+    <Transition name="tutorial-hint"><span v-if="tutorial && !battleState.heroDown" class="battle-tutorial">{{ hint }}</span></Transition>
   </section>
 </template>
 
 <style scoped>
-/* 右上战术地图和两排技能键独立锚定安全区。 */
+/* 中央只保留顶部战况；战斗操作沿右下边缘展开。 */
 .battle-center { top: calc(max(8px,var(--safe-area-top)) + var(--debug-space,0px)); }
-.battle-center.command-open {
-  left: calc(50% + clamp(36px, 9vw, 76px));
-  width: min(250px, 32vw);
-}
 .battle-center .kill-feed { max-width: min(230px, 100%); }
 .army-comparison,
-.siege-hud,
 .kill-feed > div {
   border: 1px solid rgb(227 194 122 / 78%);
   border-radius: 12px;
@@ -452,13 +472,40 @@ onBeforeUnmount(() => {
   background: rgb(252 248 240 / 94%);
   box-shadow: 0 8px 20px rgb(67 78 99 / 16%);
 }
-.army-comparison { padding: 6px 9px; }
+.army-comparison { padding: 4px 9px; background: rgb(252 248 240 / 84%); }
+.army-comparison > div + div { margin-top: 4px; }
 .siege-hud {
-  color: #42536a;
-  border-color: rgb(227 194 122 / 78%);
-  border-radius: 12px;
-  background: rgb(252 248 240 / 94%);
-  box-shadow: 0 8px 20px rgb(67 78 99 / 16%);
+  height: 22px;
+  max-height: 24px;
+  margin-top: 3px;
+  padding: 0 5px;
+  overflow: hidden;
+  border-block: 1px solid rgb(209 169 90 / 50%);
+  border-radius: 3px;
+  color: #5e583e;
+  background: rgb(255 252 241 / 69%);
+  font-size: 9px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.battle-announcement {
+  height: 23px;
+  margin: 3px auto 0;
+  padding: 0 12px;
+  overflow: hidden;
+  border-block: 1px solid rgb(214 177 103 / 55%);
+  border-radius: 3px;
+  color: #795821;
+  background: linear-gradient(90deg, transparent, rgb(255 251 235 / 88%) 16% 84%, transparent);
+  font-size: 11px;
+  line-height: 21px;
+  letter-spacing: .08em;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .kill-feed > div { border-left: 3px solid #e3b75f; }
 .command-panel {
@@ -489,14 +536,14 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 /* 军令占三行 44px，短屏将状态卡与暂停键并排。 */
-.command-panel { left:max(12px,var(--safe-area-left)); top:max(20dvh,calc(max(8px,var(--safe-area-top)) + 90px)); }
+.command-panel { left:max(12px,var(--safe-area-left)); top:max(32dvh,calc(max(8px,var(--safe-area-top)) + 128px)); }
 .command-panel:not(.expanded) { top:36dvh; }
 .command-panel.expanded { display:grid; width:clamp(280px,38vw,354px); gap:3px; }
 .command-panel button { min-height:44px; font-weight:bold; }
 .command-panel button:not([aria-pressed=true]) { --face:linear-gradient(#fffefa,#f1eadb); }
 .lance-control {
   right:max(12px,var(--safe-area-right));
-  top:calc(max(8px,var(--safe-area-top)) + clamp(78px,23dvh,108px) + 30px);
+  top:calc(max(8px,var(--safe-area-top)) + clamp(78px,23dvh,108px) + 22px);
   min-height:42px;
   border:1px solid #e3c27a;
   border-radius:999px;
@@ -505,43 +552,206 @@ onBeforeUnmount(() => {
   box-shadow:0 6px 16px rgb(67 78 99 / 16%);
 }
 .lance-cooldown { position:absolute; inset:0; transform-origin:left; background:#e9786c55; }
-.weapon-quickbar { left:45%; bottom:max(12px,var(--safe-area-bottom)); }
+.weapon-quickbar {
+  left:max(12px,var(--safe-area-left));
+  top:calc(max(8px,var(--safe-area-top)) + 82px);
+  bottom:auto;
+  transform:none;
+}
 .weapon-slot {
-  height:48px;
-  width:clamp(48px,7.7vw,76px);
-  padding-top:9px;
+  min-width:44px;
+  width:44px;
+  height:44px;
+  padding-top:7px;
   border:1px solid #e3c27a;
   border-radius:13px;
   color:#42536a;
   background:rgb(252 248 240 / 92%);
   box-shadow:0 5px 14px rgb(67 78 99 / 14%);
-  font-size:10px;
+  font-size:9px;
 }
 .weapon-slot[aria-pressed=true] { border-color:#e19b38; box-shadow:inset 0 0 0 1px #f0ce8366, 0 0 12px #f0ce8355; }
 .weapon-slot:disabled { color:#8390a0; background:rgb(237 241 245 / 92%); }
-.action-grid { right: max(12px,var(--safe-area-right)); bottom: max(12px,var(--safe-area-bottom)); }
+.action-grid {
+  right:max(12px,var(--safe-area-right));
+  bottom:max(12px,var(--safe-area-bottom));
+  width:236px;
+  height:214px;
+}
 .battle-control {
+  position:absolute;
+  isolation:isolate;
   touch-action: none;
-  width: clamp(48px,7vw,60px);
-  height: clamp(48px,7vw,60px);
-  border:1px solid #e3c27a;
+  min-width:48px;
+  width:48px;
+  min-height:48px;
+  height:48px;
+  padding:0;
+  border:1px solid rgb(183 220 237 / 92%);
   border-radius:50%;
-  color:#4b5d74;
-  background:linear-gradient(145deg,rgb(255 255 255 / 96%),rgb(238 247 252 / 94%));
-  box-shadow:0 6px 16px rgb(67 78 99 / 18%), inset 0 1px 2px #fff;
-  backdrop-filter:blur(8px);
+  color:#345975;
+  background:transparent;
+  box-shadow:0 4px 12px rgb(56 101 127 / 19%), inset 0 1px 1px #fff;
+  text-shadow:0 1px 1px rgb(255 255 255 / 75%);
+  backdrop-filter:blur(5px);
+  transition:scale .2s cubic-bezier(.2,1.8,.5,1),box-shadow .2s,filter .2s;
 }
+.control-glass {
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  overflow:hidden;
+  border-radius:inherit;
+  background:
+    radial-gradient(ellipse at 31% 17%,rgb(255 255 255 / 95%),transparent 43%),
+    radial-gradient(ellipse at 66% 89%,rgb(168 225 246 / 74%),transparent 57%),
+    linear-gradient(145deg,rgb(243 253 255 / 91%),rgb(126 192 223 / 76%));
+  box-shadow:inset 0 2px 3px #fff,inset 0 -4px 7px rgb(65 139 175 / 22%),inset 0 0 0 3px rgb(255 255 255 / 28%);
+}
+.control-glass::after {
+  content:"";
+  position:absolute;
+  inset:4px 9px 53% 7px;
+  border-radius:50%;
+  background:linear-gradient(180deg,rgb(255 255 255 / 95%),rgb(255 255 255 / 7%));
+  transform:rotate(-22deg);
+}
+.battle-control[data-action="light"] { right:0; bottom:0; }
+.battle-control[data-action="heavy"] { right:78px; bottom:0; }
+.battle-control[data-action="block"] { right:128px; bottom:42px; }
+.battle-control[data-action="dodge"] { right:102px; bottom:103px; }
+.battle-control[data-action="rage"] { right:40px; bottom:111px; }
+.battle-control[data-action="weapon"] { right:180px; bottom:70px; }
+.battle-control[data-action="mount"] { right:156px; bottom:126px; }
+.battle-control[data-action="overview"] { right:98px; bottom:164px; }
+.battle-control.auxiliary {
+  min-width:44px;
+  width:44px;
+  min-height:44px;
+  height:44px;
+  border-color:rgb(228 215 178 / 90%);
+  color:#5d6c76;
+}
+.battle-control.auxiliary .control-glass { opacity:.84; }
+.control-icon { position:relative; z-index:1; width:22px; height:22px; }
+.control-label { position:relative; z-index:1; font-size:10px; line-height:12px; white-space:nowrap; }
+.control-label small { padding-left:1px; font-size:8px; }
+.auxiliary .control-icon { width:18px; height:18px; }
+.auxiliary .control-label { font-size:9px; }
+.control-cooldown { position:absolute; inset:1px; border-radius:inherit; pointer-events:none; }
 .battle-control.primary {
-  border-color:#efb34d;
-  color:#fff;
-  background:linear-gradient(145deg,#ffc761,#e88b28);
+  width:64px;
+  height:64px;
+  border-color:#f2d58b;
+  color:#fffdf0;
+  text-shadow:0 1px 2px #9b651a;
+  box-shadow:0 4px 17px rgb(219 154 47 / 34%),0 0 11px rgb(255 224 137 / 22%),inset 0 1px 3px #fff7d6;
 }
-.battle-control:enabled:active { scale: .9; }
-.battle-control:disabled { opacity:.72; color:#8592a1; background:linear-gradient(145deg,#f2f5f7,#e2e9ee); }
-.battle-control.rage-ready { border-color:#f0b94f; color:#a65a16; background:linear-gradient(145deg,#fff6d2,#ffd27d); animation:rage-pulse 1.1s ease-in-out infinite; }
+.primary .control-glass {
+  background:
+    radial-gradient(ellipse at 31% 15%,#fffceb,transparent 42%),
+    radial-gradient(ellipse at 65% 94%,#f7da7c,transparent 50%),
+    linear-gradient(145deg,#ffe9a9,#edb94d 58%,#d8902d);
+  box-shadow:inset 0 3px 5px #fff4ce,inset 0 -5px 9px rgb(156 93 18 / 27%),inset 0 0 0 4px rgb(255 244 206 / 25%);
+}
+.primary .control-icon { width:28px; height:28px; }
+.primary .control-label { font-size:11px; line-height:15px; }
+.battle-control:enabled:active { scale:.86; }
+.battle-control:disabled { opacity:.61; color:#718799; background:transparent; box-shadow:inset 0 1px 2px #ffffffaa; }
+.battle-control:disabled .control-glass { filter:saturate(.45); }
+.battle-control.guarding { border-color:#baf0ff; color:#217ba1; box-shadow:0 0 16px #7ad7ff77; }
+.battle-control.rage-ready { border-color:#ffe2a0; color:#96601c; background:transparent; animation:rage-pulse 1.5s ease-in-out infinite; }
+.rage-ready .control-glass { background:radial-gradient(ellipse at 30% 16%,#fff,transparent 45%),linear-gradient(145deg,#fff5d5,#f6ce76); }
+.rage-orbit {
+  position:absolute;
+  inset:-7px;
+  border:1px solid rgb(252 220 146 / 65%);
+  border-radius:50%;
+  color:#fff3ba;
+  font-size:14px;
+  line-height:9px;
+  text-shadow:0 0 5px #db9b25;
+  animation:rage-orbit 4s linear infinite;
+}
+.siege-interact {
+  right:max(12px,var(--safe-area-right));
+  top:calc(max(8px,var(--safe-area-top)) + clamp(78px,23dvh,108px) + 22px);
+  min-height:42px;
+  max-width:min(210px,29vw);
+}
+.combat-reticle {
+  position:absolute;
+  left:50%;
+  top:47%;
+  width:0;
+  height:0;
+  pointer-events:none;
+  color:#fff7d8;
+}
+.reticle-glimmer {
+  position:absolute;
+  left:-2px;
+  top:-2px;
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  opacity:.52;
+  background:#fffbed;
+  box-shadow:0 0 5px 2px rgb(255 246 204 / 36%);
+  transition:opacity .22s,box-shadow .22s;
+}
+.reticle-expansion {
+  position:absolute;
+  left:-28px;
+  top:-28px;
+  width:56px;
+  height:56px;
+  opacity:0;
+  transform:scale(.36);
+  transition:opacity .2s,transform .25s cubic-bezier(.2,1.3,.5,1);
+}
+.combat-reticle.expanded .reticle-expansion { opacity:1; transform:scale(1); }
+.combat-reticle.expanded .reticle-glimmer { opacity:.95; }
+.reticle-arcs { width:56px; height:56px; filter:drop-shadow(0 1px 2px #3c4e6766); }
+.reticle-crosshair { position:absolute; inset:9px; border:1px solid rgb(255 246 207 / 70%); border-radius:50%; }
+.reticle-crosshair i { position:absolute; left:50%; top:50%; width:28px; height:1px; background:currentColor; transform:translate(-50%,-50%); }
+.reticle-crosshair i + i { transform:translate(-50%,-50%) rotate(90deg); }
+.reticle-label {
+  position:absolute;
+  top:61px;
+  left:50%;
+  transform:translateX(-50%);
+  color:#fffbed;
+  font-size:10px;
+  line-height:16px;
+  white-space:nowrap;
+  text-shadow:0 1px 3px #273c54,0 0 6px #273c5488;
+}
+.combat-reticle.locked { color:#ffb993; }
+.combat-reticle.guarding { color:#a0e8ff; }
+.battle-tutorial {
+  position:absolute;
+  left:50%;
+  bottom:max(3px,var(--safe-area-bottom));
+  max-width:calc(100vw - 290px);
+  overflow:hidden;
+  transform:translateX(-50%);
+  padding:0 9px;
+  border-radius:2px;
+  border-bottom:1px solid #e3c27a77;
+  color:#4d6474;
+  background:rgb(255 252 242 / 66%);
+  font-size:9px;
+  line-height:17px;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
 .morale-critical { animation:morale-warning .75s ease-in-out infinite alternate; }
-.battle-callout-enter-active,.battle-callout-leave-active { transition:opacity .14s; }
+.battle-callout-enter-active,.battle-callout-leave-active { transition:opacity .18s,transform .18s; }
 .battle-callout-enter-from,.battle-callout-leave-to { opacity:0; }
+.battle-callout-enter-from { transform:translateY(-4px); }
+.tutorial-hint-enter-active,.tutorial-hint-leave-active { transition:opacity .35s; }
+.tutorial-hint-enter-from,.tutorial-hint-leave-to { opacity:0; }
 .hero-status,.tactical-map { z-index:11; }
 .hero-status {
   top:max(8px,var(--safe-area-top));
@@ -564,15 +774,25 @@ onBeforeUnmount(() => {
 .tactical-map button > span { border-color:#e3c27a; color:#815819; }
 @media (max-height:430px) {
   .hero-status > div:first-child { display:none; }
-  .command-panel { top:calc(max(8px,var(--safe-area-top)) + 68px); }
+  .weapon-quickbar { top:calc(max(8px,var(--safe-area-top)) + 70px); }
+  .command-panel.expanded { top:calc(max(8px,var(--safe-area-top)) + 126px); }
+  .tactical-map canvas { width:78px; height:78px; }
 }
 @media (max-width:640px) {
-  .battle-center.command-open {
-    top:max(170px,calc(max(8px,var(--safe-area-top)) + 154px));
-    left:50%;
-    width:min(310px,calc(100vw - 30px));
-  }
+  .battle-center { width:min(260px,43vw); }
+  .battle-center .army-comparison { padding-inline:5px; }
+  .army-comparison > div:last-child { gap:5px; font-size:8px; }
+  .siege-hud { font-size:8px; }
+  .action-grid { right:max(8px,var(--safe-area-right)); }
+  .weapon-slot { width:44px; min-width:44px; }
+  .weapon-quickbar { gap:2px; }
+  .battle-tutorial { max-width:calc(100vw - 270px); font-size:8px; }
 }
-@keyframes rage-pulse { 50% { box-shadow:0 0 22px rgba(217,164,65,.8); } }
+@keyframes rage-pulse { 50% { box-shadow:0 0 19px #f4c5589c,inset 0 1px 3px #fff6d4; } }
+@keyframes rage-orbit { to { transform:rotate(360deg); } }
 @keyframes morale-warning { to { opacity:.35; } }
+@media (prefers-reduced-motion:reduce) {
+  .rage-orbit,.battle-control.rage-ready { animation:none; }
+  .reticle-expansion,.battle-control { transition:none; }
+}
 </style>

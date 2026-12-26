@@ -20,10 +20,11 @@ import { LodHealthBars } from './LodHealthBars'
 
 const balance = balanceData as BalanceConfig
 const FACTION_COLOR_VALUES = {
-  player: 0xc83e37,
-  enemy: 0x2b4c7e,
+  // 仅作为轻微阵营滤镜，主体细节来自 LOD 顶点色，避免整身变成红蓝塑料块。
+  player: 0xf4c8d2,
+  enemy: 0xc9d9f5,
   bandit: 0x4a4e59,
-  neutral: 0x3a8c7d,
+  neutral: 0xc8eee0,
 } as const
 
 // 所有帧内矩阵和视锥工作空间只初始化一次，供整个管理器重复使用。
@@ -61,7 +62,7 @@ export class LODManager {
   private readonly pendingActorLoads = new Map<number, 'hero' | 'cavalry'>()
   private readonly unavailableActorModels = new Map<number, { modelId: 'hero' | 'cavalry'; revision: number }>()
   private modelRegistryRevision = modelRegistry.revision
-  private readonly lod1Material = getToonMaterial(0xffffff)
+  private readonly lod1Material = getToonMaterial(0xffffff, { vertexColors: true })
   private readonly lod0Material = getToonMaterial(0xffffff)
   private readonly lod0VertexColorMaterial = getToonMaterial(0xffffff, { vertexColors: true })
   private readonly outlineMaterial = getOutlineMaterial()

@@ -1,0 +1,29 @@
+{
+  "version": "4.1",
+  "date": "2026-12-26",
+  "categories": {
+    "characters": [
+      "front",
+      "back",
+      "right",
+      "three_quarter"
+    ],
+    "horse": [
+      "front",
+      "back",
+      "right",
+      "three_quarter"
+    ],
+    "overworld": [
+      "front",
+      "back",
+      "right",
+      "three_quarter"
+    ]
+  },
+  "boundsPass": true,
+  "overlapPass": true,
+  "topologyPass": true,
+  "hair": "neutral grayscale; instance colour at runtime",
+  "assets": 40
+}

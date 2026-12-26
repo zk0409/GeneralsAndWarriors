@@ -2,10 +2,10 @@ import * as THREE from 'three'
 
 // 古代东方阵营主色与辅色。
 export const FACTION_COLORS = {
-  player: { primary: '#C83E37', accent: '#D9A441' },
-  neutral: { primary: '#3A8C7D', accent: '#D9A441' },
+  player: { primary: '#C85E78', accent: '#D9A441' },
+  neutral: { primary: '#4B9D8B', accent: '#D9A441' },
   bandit: { primary: '#4A4E59', accent: '#9A6A43' },
-  enemy: { primary: '#2B4C7E', accent: '#C9B28B' },
+  enemy: { primary: '#5879B5', accent: '#C9B28B' },
 } as const
 
 // 默认青绿山水配色，并为不同地貌调整草地、土地与河流色值。
@@ -216,18 +216,23 @@ export function getUnitFaceTexture(): THREE.Texture {
   return faceTexture
 }
 
-// 三个灰度像素为卡通材质提供硬边三阶明暗渐变。
+// 16 阶柔和灰度渐变让角色暗面保持干净通透，最低亮度不低于 138。
 function getGradientTexture(): THREE.DataTexture {
   if (gradientTexture) return gradientTexture
 
-  const data = new Uint8Array([
-    90, 90, 90, 255,
-    175, 175, 175, 255,
-    255, 255, 255, 255,
-  ])
-  gradientTexture = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat)
-  gradientTexture.magFilter = THREE.NearestFilter
-  gradientTexture.minFilter = THREE.NearestFilter
+  const data = new Uint8Array(16 * 4)
+  for (let index = 0; index < 16; index++) {
+    const t = index / 15
+    const eased = t * t * (3 - 2 * t)
+    const value = Math.round(138 + eased * 117)
+    data[index * 4] = value
+    data[index * 4 + 1] = value
+    data[index * 4 + 2] = value
+    data[index * 4 + 3] = 255
+  }
+  gradientTexture = new THREE.DataTexture(data, 16, 1, THREE.RGBAFormat)
+  gradientTexture.magFilter = THREE.LinearFilter
+  gradientTexture.minFilter = THREE.LinearFilter
   gradientTexture.generateMipmaps = false
   gradientTexture.needsUpdate = true
   return gradientTexture
@@ -248,9 +253,9 @@ export function getToonMaterial(
   const opacity = options.opacity ?? 1
   const alphaTest = options.alphaTest ?? 0
   const depthWrite = options.depthWrite ?? true
-  const rimColor = new THREE.Color(options.rimColor ?? '#FFF0D4')
-  const rimPower = options.rimPower ?? 2.4
-  const rimIntensity = options.rimIntensity ?? 0.14
+  const rimColor = new THREE.Color(options.rimColor ?? '#FFF3C4')
+  const rimPower = options.rimPower ?? 2.5
+  const rimIntensity = options.rimIntensity ?? 0.35
   const key = [
     color.getHexString(), emissive.getHexString(), emissiveIntensity, side, vertexColors, map?.uuid ?? '',
     transparent, opacity, alphaTest, depthWrite, rimColor.getHexString(), rimPower, rimIntensity,
@@ -277,7 +282,10 @@ export function getToonMaterial(
       .replace(
         'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;',
         `float melusineLight = dot(geometryNormal, directLight.direction) * 0.5 + 0.5;
-        vec3 melusineTemperature = mix(vec3(0.82, 0.89, 1.10), vec3(1.06, 1.01, 0.91), smoothstep(0.42, 0.70, melusineLight));
+        float melusineBoundary = smoothstep(0.28, 0.52, melusineLight) * (1.0 - smoothstep(0.62, 0.86, melusineLight));
+        vec3 melusineShadowTint = vec3(0.78, 0.82, 0.96);
+        vec3 melusinePeachGlow = vec3(1.0, 0.62, 0.42) * melusineBoundary * 0.075;
+        vec3 melusineTemperature = mix(melusineShadowTint, vec3(1.06, 1.01, 0.91), smoothstep(0.38, 0.78, melusineLight)) + melusinePeachGlow;
         vec3 irradiance = getGradientIrradiance(geometryNormal, directLight.direction) * directLight.color * melusineTemperature;`,
       )
       .replace(
@@ -301,7 +309,7 @@ export function getToonMaterial(
 }
 
 // 反面扩壳材质用于轮廓描边。
-export function getOutlineMaterial(colorHex = 0x29364e, thickness = 0.0105): THREE.MeshBasicMaterial {
+export function getOutlineMaterial(colorHex = '#3A2D45', thickness = 0.0105): THREE.MeshBasicMaterial {
   const color = new THREE.Color(colorHex)
   const key = `${color.getHexString()}:${thickness}`
   const cached = outlineMaterials.get(key)
@@ -343,7 +351,7 @@ export function createOutlinedMesh(
   const mesh = new THREE.Mesh(geometry, material)
   group.add(mesh)
 
-  const outline = new THREE.Mesh(geometry, getOutlineMaterial(0x29364e, (outlineScale - 1) * 0.3))
+  const outline = new THREE.Mesh(geometry, getOutlineMaterial('#3A2D45', (outlineScale - 1) * 0.3))
   outline.userData.isOutline = true
   outline.visible = enableOutline
   group.add(outline)

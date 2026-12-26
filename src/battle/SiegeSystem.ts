@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { boxGeometry, composeGeometry, cylinderGeometry } from '../engine/ProceduralGeometry'
+import { boxGeometry, composeGeometry, coneGeometry, cylinderGeometry, type GeometryPart } from '../engine/ProceduralGeometry'
 import { getModularNode } from '../engine/ModularAssetRegistry'
 import { getToonMaterial } from '../engine/ToonMaterialFactory'
+import { createSiegeSurfaceMaterial } from './BattleEnvironment'
 import type { BattleVFX } from './BattleVFX'
 import type { SiegeActor, SiegeBattleSetup, SiegeEngineKind, SiegeHudSnapshot, SiegeMode, SiegeSide } from './SiegeTypes'
 
@@ -73,6 +74,12 @@ export class SiegeSystem {
   private wheels?: THREE.InstancedMesh
   private stones?: THREE.InstancedMesh
   private bolts?: THREE.InstancedMesh
+  private stoneMaterial?: THREE.MeshToonMaterial
+  private woodMaterial?: THREE.MeshToonMaterial
+  private modularStoneMaterial?: THREE.MeshToonMaterial
+  private modularWoodMaterial?: THREE.MeshToonMaterial
+  private gateDecorations?: THREE.Mesh
+  private gateMaterial?: THREE.MeshToonMaterial
 
   // 未传战役营地配置时提供冲车、单塔、另一侧云梯及双方火力支援。
   reset(mode?: string, setup?: SiegeBattleSetup): void {
@@ -91,6 +98,7 @@ export class SiegeSystem {
     }
     this.root.clear()
     for (const batch of this.batches) this.root.add(batch)
+    if (this.gateDecorations) this.root.add(this.gateDecorations)
     const level = clamp(this.setup.wallLevel ?? 2, 1, 3)
     this.outerGateHp = this.outerGateMaxHp = this.active ? 1400 + (level - 1) * 500 : 0
     this.innerGateHp = this.innerGateMaxHp = this.active ? 1100 + (level - 1) * 350 : 0
@@ -392,7 +400,7 @@ export class SiegeSystem {
   }
 
   // 推进依赖实际存活推手；英雄靠近自动提供 2.2 倍推进，主动交互再维持四秒助推。
-  update(dt: number, units: readonly SiegeActor[], hero: SiegeActor, damage: SiegeDamage, vfx?: Pick<BattleVFX, 'siegeExplosion'>, engineering = 1): void {
+  update(dt: number, units: readonly SiegeActor[], hero: SiegeActor, damage: SiegeDamage, vfx?: Pick<BattleVFX, 'siegeExplosion' | 'siegeTrail'>, engineering = 1): void {
     if (!this.active) return
     this.boostTime = Math.max(0, this.boostTime - dt)
     this.ramTimer = Math.max(0, this.ramTimer - dt)
@@ -441,6 +449,7 @@ export class SiegeSystem {
       const t = shot.elapsed / shot.duration
       shot.position.lerpVectors(shot.from, shot.to, t)
       shot.position.y += 4 * shot.height * t * (1 - t)
+      vfx?.siegeTrail(shot.position, shot.kind !== 'ballista', dt)
       const collided = this.traceFortification(this.previous, shot.position, this.impact)
       if (!collided && t < 1) continue
       if (collided) shot.position.copy(this.impact)
@@ -506,6 +515,8 @@ export class SiegeSystem {
   // 静态城防合批：实墙、箭垛、门楼、城内台阶、炮台与掩体共用一个箱体批次。
   private buildFortifications(): void {
     if (!this.staticBoxes) {
+      this.stoneMaterial = createSiegeSurfaceMaterial('stone')
+      this.woodMaterial = createSiegeSurfaceMaterial('wood')
       const material = getToonMaterial(0xffffff)
       const wedge = new THREE.BufferGeometry()
       wedge.setAttribute('position', new THREE.Float32BufferAttribute([
@@ -517,10 +528,10 @@ export class SiegeSystem {
       wedge.computeVertexNormals()
       const rubbleGeometry = composeGeometry('siege:p4:rubble', [{ geometry: wedge }])
       wedge.dispose()
-      this.staticBoxes = new THREE.InstancedMesh(boxGeometry(1, 1, 1), material, 768)
-      this.rubble = new THREE.InstancedMesh(rubbleGeometry, material, 4)
-      this.movingBoxes = new THREE.InstancedMesh(boxGeometry(1, 1, 1), material, 512)
-      this.wheels = new THREE.InstancedMesh(cylinderGeometry(0.48, 0.48, 0.22, 8), material, 32)
+      this.staticBoxes = new THREE.InstancedMesh(boxGeometry(1, 1, 1), this.stoneMaterial, 768)
+      this.rubble = new THREE.InstancedMesh(rubbleGeometry, this.stoneMaterial, 4)
+      this.movingBoxes = new THREE.InstancedMesh(boxGeometry(1, 1, 1), this.woodMaterial, 512)
+      this.wheels = new THREE.InstancedMesh(cylinderGeometry(0.48, 0.48, 0.22, 8), this.woodMaterial, 32)
       this.stones = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.38, 0), material, 32)
       this.bolts = new THREE.InstancedMesh(boxGeometry(0.12, 0.12, 2.5), material, 32)
       this.batches.push(this.staticBoxes, this.rubble, this.movingBoxes, this.wheels, this.stones, this.bolts)
@@ -539,29 +550,28 @@ export class SiegeSystem {
     for (let x = -76; x <= 76; x += 4) {
       const breach = this.setup.leftWallBreached && Math.abs(x + 22) < 6 || this.setup.rightWallBreached && Math.abs(x - 22) < 6
       if (Math.abs(x) < 7 || breach) continue
-      this.box(this.staticBoxes, x, 2, 0, 4, 4, 4, '#A39E91')
-      this.box(this.staticBoxes, x, 4.32, 1.9, 4, 0.64, 0.32, '#B8B09E')
-      for (const offset of [-1.35, 1.35]) this.box(this.staticBoxes, x + offset, 4.95, 1.9, 1.25, 0.8, 0.5, '#B8B09E')
-      this.box(this.staticBoxes, x, 4.15, -2, 4, 0.3, 0.25, '#8D897F')
+      this.box(this.staticBoxes, x, 2, 0, 4, 4, 4, '#F0E7D1')
+      this.box(this.staticBoxes, x, 4.32, 1.9, 4, 0.64, 0.32, '#FFF1D7')
+      for (const offset of [-1.35, 1.35]) this.box(this.staticBoxes, x + offset, 4.95, 1.9, 1.25, 0.8, 0.5, '#FFF1D7')
+      this.box(this.staticBoxes, x, 4.15, -2, 4, 0.3, 0.25, '#DED9C5')
     }
-    this.box(this.staticBoxes, 0, 4.1, -0.9, 8, 0.3, 6.2, '#A39E91')
+    this.box(this.staticBoxes, 0, 4.1, -0.9, 13.6, 0.3, 6.2, '#F0E7D1')
     for (const side of [-1, 1]) {
-      this.box(this.staticBoxes, side * 4.2, 2, -1, 1.2, 4, 6.6, '#918B7E')
+      this.box(this.staticBoxes, side * 5.1, 2, -1, 2.5, 4, 6.6, '#E5DDC8')
       for (let step = 0; step < 24; step++) {
         const h = (step + 1) / 24 * 4
-        this.box(this.staticBoxes, side * 12, h / 2, -13.75 + step * 0.5, 5, h, 0.5, '#A39E91')
+        this.box(this.staticBoxes, side * 12, h / 2, -13.75 + step * 0.5, 5, h, 0.5, '#EEE5CF')
       }
       for (const x of [38, 54]) {
         if (!this.hasModularBase('battlement-tower', 'SM_battlement_tower')) {
-          this.box(this.staticBoxes, side * x, 2.1, -0.8, 7, 4.2, 5.6, '#8D897F')
-          this.box(this.staticBoxes, side * x, 4.6, 2, 7, 0.8, 0.4, '#B8B09E')
+          this.box(this.staticBoxes, side * x, 2.1, -0.8, 7, 4.2, 5.6, '#E3DCC7')
+          this.box(this.staticBoxes, side * x, 4.6, 2, 7, 0.8, 0.4, '#FFF1D7')
         }
       }
       for (let row = 0; row < 3; row++) {
-        this.box(this.staticBoxes, side * (21 + row * 13), 2, -28 - row % 2 * 8, 8, 4, 8, '#B8A07D')
-        this.box(this.staticBoxes, side * (21 + row * 13), 4.2, -28 - row % 2 * 8, 9, 0.7, 9, '#6E4432')
+        this.box(this.staticBoxes, side * (21 + row * 13), 2, -28 - row % 2 * 8, 8, 4, 8, '#E8DEC5')
+        this.box(this.staticBoxes, side * (21 + row * 13), 4.2, -28 - row % 2 * 8, 9, 0.7, 9, '#719898')
       }
-      for (let index = 0; index < 6; index++) this.box(this.staticBoxes, side * (3 + index * 3), 0.65, 20, 2.6, 1.3, 0.4, '#785533')
     }
     for (const side of ['left', 'right'] as const) {
       if (!this.isBreached(side)) continue
@@ -578,6 +588,68 @@ export class SiegeSystem {
     this.staticBoxes.instanceMatrix.needsUpdate = this.rubble!.instanceMatrix.needsUpdate = true
     if (this.staticBoxes.instanceColor) this.staticBoxes.instanceColor.needsUpdate = true
     if (this.rubble!.instanceColor) this.rubble!.instanceColor.needsUpdate = true
+    this.buildGateDecorations()
+  }
+
+  private buildGateDecorations(): void {
+    if (this.gateDecorations) return
+    const parts: GeometryPart[] = []
+    const temporary: THREE.BufferGeometry[] = []
+    for (const side of [-1, 1]) {
+      const bannerRoot = new THREE.Matrix4().makeScale(2.7, 2.7, 2.7).setPosition(side * 5.2, 8.1, -0.9)
+      for (const name of ['Banner_Staff', 'Banner_Flag']) {
+        const node = getModularNode('faction-banner', name)
+        if (!(node instanceof THREE.Mesh)) continue
+        node.updateMatrix()
+        const geometry = node.geometry.clone()
+        geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bannerRoot, node.matrix))
+        // 统一 GLB 与程序几何的顶点属性，保留 UV 以匹配 Cylinder/Cone 的标准属性。
+        if (geometry.hasAttribute('color') && geometry.getAttribute('color').itemSize !== 3) {
+          const sourceColor = geometry.getAttribute('color')
+          const colors = new Float32Array(sourceColor.count * 3)
+          for (let index = 0; index < sourceColor.count; index++) {
+            colors[index * 3] = sourceColor.getX(index)
+            colors[index * 3 + 1] = sourceColor.getY(index)
+            colors[index * 3 + 2] = sourceColor.getZ(index)
+          }
+          geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+        }
+        if (!geometry.hasAttribute('uv')) {
+          geometry.setAttribute('uv', new THREE.Float32BufferAttribute(
+            new Float32Array(geometry.getAttribute('position').count * 2), 2,
+          ))
+        }
+        temporary.push(geometry)
+        parts.push({ geometry })
+      }
+      const x = side * 8.3
+      parts.push(
+        { geometry: cylinderGeometry(0.12, 0.27, 0.65, 6), position: new THREE.Vector3(x, 4.42, 1.1), color: new THREE.Color('#696252') },
+        { geometry: cylinderGeometry(0.47, 0.25, 0.25, 8), position: new THREE.Vector3(x, 4.82, 1.1), color: new THREE.Color('#8B7353') },
+        { geometry: coneGeometry(0.29, 0.9, 7), position: new THREE.Vector3(x, 5.31, 1.1), color: new THREE.Color('#FA913C') },
+        { geometry: coneGeometry(0.17, 0.62, 6), position: new THREE.Vector3(x + 0.04, 5.18, 1.16), color: new THREE.Color('#FFE4A0') },
+      )
+    }
+    const geometry = composeGeometry('siege:v41:gate-banners-braziers', parts)
+    for (const item of temporary) item.dispose()
+    const source = getToonMaterial('#FFFFFF', { vertexColors: true, side: THREE.DoubleSide, rimIntensity: 0.08 })
+    const material = source.clone()
+    const baseCompile = source.onBeforeCompile
+    material.onBeforeCompile = (shader, renderer) => {
+      baseCompile(shader, renderer)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float battleFlame = smoothstep(1.4,2.2,vColor.r/max(vColor.g,0.015))
+            * step(0.88,vColor.r) * (1.0-step(0.34,vColor.b));
+          totalEmissiveRadiance += vColor.rgb * battleFlame * 0.6;`,
+      )
+    }
+    material.customProgramCacheKey = () => 'battle-v41-gate-banner-brazier'
+    this.gateMaterial = material
+    this.gateDecorations = new THREE.Mesh(geometry, material)
+    this.gateDecorations.name = 'GLB military banners and warm gate braziers'
+    this.gateDecorations.frustumCulled = false
+    this.root.add(this.gateDecorations)
   }
 
   // Reuse the cached GLB geometry and instance matrix while preserving each
@@ -588,15 +660,16 @@ export class SiegeSystem {
     if (cached) return cached
     const node = getModularNode(assetId, nodeName)
     if (!(node instanceof THREE.Mesh)) return undefined
-    const mesh = new THREE.InstancedMesh(
-      node.geometry,
-      getToonMaterial(0xffffff, { vertexColors: node.geometry.hasAttribute('color') }),
-      capacity,
-    )
+    const material = assetId === 'battlement-tower'
+      ? this.modularStoneMaterial ??= createSiegeSurfaceMaterial('stone', true)
+      : this.modularWoodMaterial ??= createSiegeSurfaceMaterial('wood', true)
+    const mesh = new THREE.InstancedMesh(node.geometry, material, capacity)
     mesh.name = `Siege GLB ${key}`
     mesh.count = 0
     mesh.frustumCulled = false
-    mesh.castShadow = true
+    // Large battlement and machinery shadows duplicated every GLB draw call.
+    // Existing unit shadows provide contact; siege scenery uses painted depth.
+    mesh.castShadow = false
     mesh.receiveShadow = true
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     this.modularBatches.set(key, mesh)
@@ -606,7 +679,7 @@ export class SiegeSystem {
   }
 
   private hasModularBase(assetId: string, nodeName: string): boolean {
-    return this.modularBatch(assetId, nodeName, 8) !== undefined
+    return this.modularBatch(assetId, nodeName, assetId === 'mantlet-18deg' ? 24 : 8) !== undefined
   }
 
   private addModularInstance(
@@ -621,7 +694,7 @@ export class SiegeSystem {
     scaleZ: number,
     hingeAngle = 0,
   ): void {
-    const batch = this.modularBatch(assetId, nodeName, 8)
+    const batch = this.modularBatch(assetId, nodeName, assetId === 'mantlet-18deg' ? 24 : 8)
     const node = getModularNode(assetId, nodeName)
     if (!batch || !(node instanceof THREE.Mesh) || batch.count >= batch.instanceMatrix.count) return
     this.transform.position.set(x, y, z)
@@ -641,13 +714,16 @@ export class SiegeSystem {
   private updateModularVisuals(): void {
     for (const batch of this.modularBatches.values()) batch.count = 0
     if (this.hasModularBase('battlement-tower', 'SM_battlement_tower')) {
-      for (const x of [-38, 38]) {
+      for (const x of [-54, -38, 38, 54]) {
         this.addModularInstance('battlement-tower', 'SM_battlement_tower', x, 0, -0.8, 0, 1, 0.78, 1)
       }
+      // Both gateway crowns retain the existing Blender tower silhouette.
+      // Their bases overlap the lintel by 9 cm and leave the 6.3 m gate clear.
+      for (const side of [-1, 1]) this.addModularInstance('battlement-tower', 'SM_battlement_tower', side * 5.2, 4.16, -0.9, 0, 0.9, 0.64, 0.95)
     }
     if (this.hasModularBase('mantlet-18deg', 'SM_mantlet_18deg')) {
-      for (const x of [-5.2, 5.2]) {
-        this.addModularInstance('mantlet-18deg', 'SM_mantlet_18deg', x, 0, 8.2, 0, 1, 1, 1)
+      for (const side of [-1, 1]) for (let index = 0; index < 6; index++) {
+        this.addModularInstance('mantlet-18deg', 'SM_mantlet_18deg', side * (4 + index * 3), 0.02, 20, 0, 1.15, 1.15, 1.15)
       }
     }
     for (const vehicle of [...this.towers, ...(this.ram ? [this.ram] : [])]) {
@@ -785,6 +861,10 @@ export class SiegeSystem {
     this.root.removeFromParent()
     this.root.clear()
     this.modularBatches.clear()
+    this.gateMaterial?.dispose()
+    this.gateDecorations = undefined
+    this.gateMaterial = undefined
+    this.stoneMaterial = this.woodMaterial = this.modularStoneMaterial = this.modularWoodMaterial = undefined
     this.staticBoxes = this.rubble = this.movingBoxes = this.wheels = this.stones = this.bolts = undefined
     this.projectiles.length = 0
   }

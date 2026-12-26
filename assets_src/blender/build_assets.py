@@ -35,14 +35,14 @@ OUT = os.path.join(PROJECT, "public", "models")
 PALETTE = {
     "silver": "#D8E9F0", "bright": "#F1F6F4", "steel": "#91ACC5",
     "gold": "#D8B66B", "goldlight": "#F6D991", "gem": "#52BFD8",
-    "skin": "#F1C9B0", "hair": "#615173", "hairlight": "#8C7197",
-    "cloth": "#FFFFFF", "clothshade": "#BECDE6", "blue": "#538EBC",
+    "skin": "#FFE3CE", "hair": "#E5E8EE", "hairlight": "#FFFFFF",
+    "cloth": "#FFFFFF", "clothshade": "#D8DDE7", "blue": "#538EBC",
     "wood": "#946243", "woodlight": "#BA8A5E", "leather": "#6C4C46",
-    "stone": "#EFE8D8", "stoneshade": "#B6BECC", "roof": "#55AFC8",
-    "roofdark": "#43789F", "dark": "#354459", "coat": "#BB8266",
-    "mane": "#65516E", "leaf": "#7AB984", "leaflight": "#ABD08E",
+    "stone": "#FFF2D8", "stoneshade": "#CCD2D5", "roof": "#469DDE",
+    "roofdark": "#43789F", "dark": "#354459", "coat": "#F5F3EE",
+    "mane": "#B8C2D8", "leaf": "#7AB984", "leaflight": "#ABD08E",
     "pink": "#EAA8CA", "pinklight": "#F9CEDB", "pine": "#5D9C8B",
-    "fire": "#FFB866", "firedark": "#DC734B",
+    "fire": "#FFB866", "firedark": "#DC734B", "window": "#FFD878",
 }
 ASSETS = bpy.app.driver_namespace.setdefault("melusine_assets", {})
 REVIEWS = bpy.app.driver_namespace.setdefault("melusine_reviews", {})
@@ -467,12 +467,26 @@ def build_characters():
         head.sweep([(s*.021,.027,.131),(s*.052,.040,.135),(s*.085,.027,.122)],
                    [.003,.004,.002],"dark",4)
         head.sweep([(s*.026,.055,.118),(s*.053,.065,.122),(s*.079,.058,.114)],
-                   [.003,.003,0],"hair",4)
+                   [.003,.003,0],"dark",4)
     head.sweep([(-.022,-.079,.113),(0,-.083,.121),(.022,-.077,.113)],
                [.0025,.003,0],"leather",4)
     asset("head","characters",head)
     for kind in ("ponytail","braid","bob"):
-        asset("hair-"+kind,"characters",hair(kind))
+        hair_mesh = hair(kind)
+        # All hair vertices, including ties, are neutral. Instance colour is
+        # the only source of hue; gentle root-to-tip variation keeps volume.
+        for i, p in enumerate(hair_mesh.v):
+            value = .80 + .20 * max(0, min(1, (p[1] + .43) / .635))
+            hair_mesh.c[i] = (value, value, value, 1)
+        asset("hair-"+kind,"characters",hair_mesh)
+    circlet = Mesh()
+    circlet.loft([((0,.043,-.015),.174,.151),((0,.067,-.015),.176,.153)],"gold",12)
+    circlet.ellipsoid((0,.077,.143),(.030,.038,.019),"gem",8,3)
+    for side in (-1,1):
+        circlet.sweep([(side*.08,.060,.128),(side*.14,.083,.08),
+                       (side*.16,.069,.01)],[.012,.015,0],"goldlight",5)
+        circlet.ellipsoid((side*.092,.066,.122),(.014,.018,.012),"bright",6,3)
+    asset("knight-circlet","characters",circlet)
     helmet=Mesh()
     helmet.loft([((0,.045,-.015),.171,.146),((0,.07,-.015),.175,.15),
                  ((0,.15,-.026),.146,.133),((0,.205,-.026),.065,.08),
@@ -506,6 +520,23 @@ def build_characters():
     armor.ellipsoid((0,.16,.19),(.024,.037,.012),"gem",6,3)
     armor.ellipsoid((0,-.187,.12),(.04,.03,.015),"goldlight",6,3)
     asset("knight-armor","characters",armor)
+    # Separate authored silhouettes share the exact neck/waist/shoulder sockets.
+    for kind in ("infantry-armor", "ranger-vest"):
+        ranger = kind == "ranger-vest"
+        light = Mesh().loft([
+            ((0,-.22,0),.153,.105),((0,-.12,0),.165,.12),
+            ((0,.08,.004),.202,.146),((0,.27,0),.207,.13),
+            ((0,.36,0),.115,.087)], "leather" if ranger else "silver", 10)
+        light.loft([((0,.34,0),.105,.086),((0,.475,0),.074,.07)],"clothshade",8)
+        light.loft([((0,-.21,0),.165,.115),((0,-.16,0),.169,.119)],"gold",10)
+        for side in (-1,1):
+            light.ellipsoid((side*.258,.310,0),
+                            (.112,.068,.110) if ranger else (.127,.080,.120),
+                            "leather" if ranger else "bright",8,3)
+            light.sweep([(side*.19,.30,.10),(side*.09,.14,.15),(0,-.12,.135)],
+                        [.012,.014,.012],"gold" if not ranger else "woodlight",5)
+        light.ellipsoid((0,.17,.15),(.026,.045,.017),"gem",6,3)
+        asset(kind,"characters",light)
     skirt=Mesh()
     # Pleated closed conical skirt with 16 alternating fold radii.
     sections=[]
@@ -536,6 +567,10 @@ def build_characters():
     asset("cuffed-boot","characters",leg)
     cape=Mesh().cloth(.37,.87,"cloth",(0,0,-.005),folds=4,flare=1.9,back=.17,swallow=True)
     cape.cloth(.41,.70,"clothshade",(0,-.015,-.035),folds=3,flare=1.6,back=.19,swallow=True)
+    for side in (-1,1):
+        cape.sweep([(side*.181,-.01,-.005),(side*.225,-.22,-.045),
+                    (side*.280,-.47,-.095),(side*.351,-.86,-.175)],
+                   [.011,.012,.013,.010],"goldlight",5)
     # Two gold clasps are part of the mantle, not detached ornaments.
     for side in (-1,1):
         cape.ellipsoid((side*.14,-.018,.001),(.033,.028,.017),"gold",6,3)
@@ -764,6 +799,7 @@ def architecture(kind):
             m.polygon([(x-w*.59,h+.14),(x,h+.53),(x+w*.59,h+.14)],
                       d*1.14,"roof",z)
             m.box((x,h+.15,z),(w*1.19,.07,d*1.16),"roofdark",.025)
+            m.box((x,.36,z+d/2+.024),(.10,.15,.035),"window",.018)
         # timber half-timber diagonal facade accents.
         for x,z,h in [(-.66,.48,.52),(.35,.53,.46),(.72,-.32,.62)]:
             m.beam((x-.22,.22,z+.297),(x+.19,h+.14,z+.297),.034,.025,"wood")
@@ -773,6 +809,7 @@ def architecture(kind):
         for x,z,h in [(-.72,.44,.42),(.59,.43,.50),(.65,-.44,.44),(-.55,-.55,.45)]:
             m.box((x,h/2+.14,z),(.61,h,.56),"stone",.04)
             cone(m,x,h+.30,z,.39,.34,"roof",4)
+            m.box((x,.35,z+.30),(.10,.14,.035),"window",.015)
         cylinder(m,0,.72,-.52,.22,.98,"stone",8)
         cone(m,0,1.32,-.52,.29,.28,"roof",8)
     else:
@@ -807,6 +844,10 @@ def architecture(kind):
         for x in (-.20,-.07,.07,.20):
             m.beam((x,.18,size/2+.05),(x,.68,size/2+.05),.03,.025,"woodlight",4)
         m.beam((-.40,.39,size/2+.06),(.40,.39,size/2+.06),.035,.025,"gold",4)
+        for x in (-.29,0,.29):
+            m.box((x,.77,.355),(.10,.20,.032),"window",.016)
+        for x in (-size/2,size/2):
+            m.box((x,.15+wall*.65,size/2+.208),(.08,.15,.028),"window",.012)
     return m
 
 
@@ -1127,10 +1168,15 @@ def make_character_review():
     for index,(hairkey,helmet) in enumerate([("hair-ponytail",True),("hair-braid",False),("hair-bob",False)]):
         person=bpy.data.objects.new(f"REVIEW_Knight_{index}",None);col.objects.link(person);person.parent=root
         person.location=xyz(((index-1)*1.25,0,0))
-        review_copy("knight-armor",person,(0,.98,0))
+        review_copy(("knight-armor","ranger-vest","infantry-armor")[index],person,(0,.98,0))
         review_copy("pleated-tabard",person,(0,.98,0))
         review_copy("head",person,(0,1.61,0))
-        review_copy(hairkey,person,(0,1.61,0))
+        preview_hair=review_copy(hairkey,person,(0,1.61,0))
+        tint=rgba(("#FFD166","#52B788","#E06377")[index])
+        for obj in preview_hair.children:
+            obj.data=obj.data.copy()
+            for c in obj.data.color_attributes.active_color.data:
+                c.color=tuple(c.color[i]*tint[i] for i in range(3))+(1,)
         if helmet:review_copy("winged-crown",person,(0,1.61,0))
         for s in (-1,1):
             review_copy("knight-arm",person,(s*.285,1.34,0))

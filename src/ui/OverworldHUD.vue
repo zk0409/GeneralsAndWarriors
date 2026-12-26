@@ -162,15 +162,15 @@ const labels = computed(() => {
         : kind === 'villager' ? `商队 · ${entry.name}` : `${entry.name} · ${'troopCount' in entry ? entry.troopCount : 0}人`
       const flag = kind === 'town' ? townColor(entry.id) : 'bannerColor' in entry && entry.bannerColor ? entry.bannerColor : hostile ? '#cc4736' : '#e4c58a'
       const left = Math.max(area.left, Math.min(area.right - 132, entry.x - 66))
-      for (const shift of [0, -46, 46, -92, 92]) {
-        const top = entry.y - 49 + shift
-        if (top < area.top || top + 44 > area.bottom) continue
+      for (const shift of [0, -28, 28, -56, 56]) {
+        const top = entry.y - 28 + shift
+        if (top < area.top || top + 28 > area.bottom) continue
         if (left < area.left + 214 && top < area.top + (objectivesCollapsed.value ? 50 : area.height - 54)) continue
         if (left + 132 > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
         if (left + 132 > area.right - 174 && top + 44 > area.bottom - 100) continue
         if (left < area.left + 228 && top + 44 > area.bottom - 58) continue
-        if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + 132 > area.left + 228 && top + 44 > area.bottom - 54) continue
-        if (placed.some(other => Math.abs(left - other.left) < 134 && Math.abs(top - other.top) < 46)) continue
+        if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + 132 > area.left + 228 && top + 28 > area.bottom - 54) continue
+        if (placed.some(other => Math.abs(left - other.left) < 134 && Math.abs(top - other.top) < 32)) continue
         placed.push({ id: entry.id, kind, text, flag, hostile, left, top })
         break
       }
@@ -416,13 +416,13 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
     </aside>
     <div ref="labelArea" class="label-area absolute" :style="{ top: game.urgentDefenseAlerts.length ? `calc(var(--t) + ${politicsBannerAlertOffset}px)` : undefined }" aria-hidden="true" />
     <template v-for="label in labels" :key="label.id">
-      <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="pointer-events-auto absolute h-11 w-[132px] px-1 text-[11px] leading-4" :class="{ primary: label.hostile || label.kind === 'hideout' }" :style="{ left: `${label.left}px`, top: `${label.top}px` }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
-        <i v-if="label.kind !== 'hideout'" class="mr-1 inline-block size-2.5 rounded-full border border-[#f6deab]" :style="{ backgroundColor: label.flag }" />{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
+      <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="world-label pointer-events-auto absolute min-h-6 w-auto min-w-0 max-w-[180px] px-2.5 py-0.5 text-[11px] leading-4 whitespace-nowrap" :class="{ primary: label.hostile || label.kind === 'hideout', secondary: label.kind !== 'town' }" :style="{ left: `${label.left}px`, top: `${label.top}px`, '--label-accent': label.flag }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
+        <i class="faction-shield mr-1 inline-flex size-3.5 items-center justify-center rounded-[4px] border border-[#fff4ce] text-[8px] leading-none" :style="{ backgroundColor: label.flag }" aria-hidden="true">⬟</i>{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
         <b v-if="label.kind === 'town' && world.townStates[label.id]?.hasTournament" class="block text-[#795118]">🏆 比武</b>
         <b v-if="label.kind === 'hideout'" class="block text-[#795118]">{{ night ? '夜袭' : '入夜突袭 · 20 时' }}</b>
       </button>
-      <span v-else-if="label.kind === 'caravan'" class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px] text-[#946319]" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.text }}</span>
-      <span v-else class="gilt-bar absolute w-[132px] truncate px-1 py-1 text-center text-[11px]" :class="{ 'text-[#a64c40]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 10}px` }">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span>
+      <span v-else-if="label.kind === 'caravan'" class="world-label secondary absolute w-auto max-w-[132px] truncate px-2 py-0.5 text-center text-[10px] text-[#946319]" :style="{ left: `${label.left}px`, top: `${label.top + 2}px`, '--label-accent': label.flag }">{{ label.text }}</span>
+      <span v-else class="world-label secondary absolute w-auto max-w-[132px] truncate px-2 py-0.5 text-center text-[10px]" :class="{ 'text-[#a64c40]': label.hostile }" :style="{ left: `${label.left}px`, top: `${label.top + 2}px`, '--label-accent': label.flag }">{{ label.kind === 'enemy' ? '盗匪 · ' : '' }}{{ label.text }}</span>
     </template>
     <button class="clan-entry pointer-events-auto absolute min-h-12 px-2 font-bold" @click="emit('openClan')">家族 · T{{ game.clanTier }}</button>
     <aside v-if="game.playerCaravans.length || latestReport" class="gilt-bar absolute bottom-[var(--b)] left-[calc(var(--l)+228px)] right-[calc(var(--r)+174px)] px-2 py-1 text-center text-[11px]" role="status">
@@ -452,6 +452,45 @@ header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 5
 .world-map { right: var(--r); top: var(--t); }
 .map-tools { right: var(--r); bottom: var(--b); width: 168px; }
 .label-area { inset: calc(var(--t) + 60px + var(--debug-space,0px)) var(--r) var(--b) var(--l); }
+.world-label {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 24px;
+  overflow: visible;
+  border: 1px solid color-mix(in srgb, var(--label-accent, #d8b86f) 72%, #fff4ce);
+  border-radius: 999px;
+  background: rgb(255 250 236 / 82%);
+  box-shadow: 0 2px 8px rgb(84 65 35 / 18%), inset 0 1px rgb(255 255 255 / 85%);
+  color: #4d5360;
+  white-space: nowrap;
+  transform: translateZ(0);
+}
+.world-label::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -10px -8px;
+  border-radius: 999px;
+}
+.world-label.primary {
+  color: #8e443b;
+  border-color: #d99568;
+  background: rgb(255 243 230 / 88%);
+}
+.world-label.secondary {
+  opacity: .72;
+  transform: scale(.92);
+  transform-origin: center bottom;
+}
+.faction-shield {
+  flex: 0 0 auto;
+  color: #fffdf2;
+  text-shadow: 0 1px 1px rgb(54 45 30 / 38%);
+}
 @media (max-width: 675px) {
   header { right: var(--r); font-size: 10px; }
   .world-map { top: calc(var(--t) + 60px); }

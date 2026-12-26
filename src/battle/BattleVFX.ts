@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Lod0UnitRig } from '../engine/ProceduralModels'
 import { getHitFlashMaterial } from '../engine/ToonMaterialFactory'
+import { CombatParticles } from './CombatParticles'
 
 // 视觉运行体只依赖最小字段，避免特效反向驱动战斗逻辑。
 export interface VFXUnit {
@@ -56,6 +57,7 @@ interface ArcEffect {
   rotationX: number
   rotationY: number
   rotationZ: number
+  spin: number
   color: number
 }
 
@@ -80,14 +82,38 @@ export class BattleVFX {
   private readonly arrowGeometry = this.createArrowGeometry()
   private readonly arrowMaterial = new THREE.MeshBasicMaterial({ color: '#F5EFE2', toneMapped: false })
   private readonly arrowsMesh: THREE.InstancedMesh
-  private readonly arcMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+  private readonly particles = new CombatParticles(256)
+  private readonly hoofTracking = new WeakMap<VFXUnit, { x: number; z: number; elapsed: number }>()
+  private readonly arcMaterial = new THREE.ShaderMaterial({
+    name: 'MAT_Crescent_WhiteCore',
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: false,
     toneMapped: false,
     blending: THREE.AdditiveBlending,
-    vertexColors: true,
+    vertexShader: `
+      attribute vec3 edgeProfile;
+      attribute vec4 effectColor;
+      varying vec3 vEdge;
+      varying vec4 vEffect;
+      void main() {
+        vEdge = edgeProfile;
+        vEffect = effectColor;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vEdge;
+      varying vec4 vEffect;
+      void main() {
+        float alpha = vEdge.y * vEffect.a;
+        if (alpha < 0.008) discard;
+        vec3 core = vec3(1.5, 1.42, 1.22);
+        vec3 color = mix(vEffect.rgb, core, vEdge.x);
+        gl_FragColor = vec4(color, alpha);
+        #include <colorspace_fragment>
+      }
+    `,
   })
   private readonly arcColor = new THREE.Color()
   private readonly ringMaterial = new THREE.MeshBasicMaterial({ color: '#FFFFFF', side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false })
@@ -98,10 +124,12 @@ export class BattleVFX {
 
   constructor(particleDensity: number) {
     this.density = particleDensity
+    this.particles.setDensity(particleDensity)
     this.rings = new THREE.InstancedMesh(this.ringGeometry, this.ringMaterial, 128)
+    this.rings.count = 0
     this.rings.frustumCulled = false
     this.rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    this.root.add(this.rings)
+    this.root.add(this.rings, this.particles.mesh)
     for (let index = 0; index < 16; index++) {
       this.arcs.push({
         life: 0,
@@ -114,6 +142,7 @@ export class BattleVFX {
         rotationX: 0,
         rotationY: 0,
         rotationZ: 0,
+        spin: 0,
         color: 0xd9a441,
       })
     }
@@ -136,63 +165,102 @@ export class BattleVFX {
 
   // 每类刀光共享一个实例批次，使最多十六个弧光固定只占两次提交。
   private createArcMesh(geometry: THREE.BufferGeometry, capacity: number): THREE.InstancedMesh {
+    geometry.setAttribute('effectColor', new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage))
     const mesh = new THREE.InstancedMesh(geometry, this.arcMaterial, capacity)
     mesh.count = 0
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    for (let index = 0; index < capacity; index++) mesh.setColorAt(index, this.arcColor.setHex(0xffffff))
-    if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
+    mesh.renderOrder = 4
     return mesh
   }
 
-  // 刀光沿弧尾由金白过渡至朱红，保留实例色调控制。
+  // 六条径向色带构成有厚度的宽新月，白芯与彩色尾光在同一批次中完成。
   private createGradientArcGeometry(): THREE.BufferGeometry {
-    const tubularSegments = 24
-    const radialSegments = 3
-    const geometry = new THREE.TorusGeometry(1, 0.045, radialSegments, tubularSegments, Math.PI * 1.15)
-    const start = new THREE.Color('#FFF1C9')
-    const end = new THREE.Color('#C83E37')
-    const colors = new Float32Array((tubularSegments + 1) * (radialSegments + 1) * 3)
-    for (let row = 0; row <= radialSegments; row++) {
-      for (let column = 0; column <= tubularSegments; column++) {
-        const color = start.clone().lerp(end, column / tubularSegments)
-        const offset = (row * (tubularSegments + 1) + column) * 3
-        colors[offset] = color.r
-        colors[offset + 1] = color.g
-        colors[offset + 2] = color.b
+    const segments = 36
+    const widths = [0, 0.22, 0.44, 0.59, 0.8, 1]
+    const cores = [0, 0.12, 0.9, 1, 0.18, 0]
+    const opacity = [0, 0.46, 0.96, 1, 0.4, 0]
+    const positions: number[] = []
+    const profiles: number[] = []
+    const indices: number[] = []
+    for (let column = 0; column <= segments; column++) {
+      const t = column / segments
+      const angle = -Math.PI * 0.62 + t * Math.PI * 1.24
+      const taper = Math.pow(Math.sin(Math.PI * t), 0.65)
+      const width = 0.035 + taper * 0.3
+      for (let row = 0; row < widths.length; row++) {
+        const radius = 1 - width + widths[row]! * width
+        positions.push(Math.cos(angle) * radius, Math.sin(angle) * radius, 0)
+        profiles.push(cores[row]!, opacity[row]! * Math.min(1, taper * 2), t)
+        if (column < segments && row < widths.length - 1) {
+          const a = column * widths.length + row
+          const b = a + widths.length
+          indices.push(a, b, a + 1, b, b + 1, a + 1)
+        }
       }
     }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setAttribute('edgeProfile', new THREE.Float32BufferAttribute(profiles, 3))
+    geometry.setIndex(indices)
+    geometry.computeBoundingSphere()
     return geometry
   }
 
-  // 冲击波几何使用白色顶点色，由实例色独立控制光效颜色。
+  // 外环和十六道符纹合成单个网格，仍只占原有的一次地波提交。
   private createGradientWaveGeometry(): THREE.BufferGeometry {
-    const geometry = new THREE.TorusGeometry(1, 0.025, 3, 48)
-    const colors = new Float32Array(geometry.getAttribute('position').count * 3)
-    colors.fill(1)
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    const ring = new THREE.RingGeometry(0.88, 1, 64, 4)
+    ring.deleteAttribute('normal')
+    ring.deleteAttribute('uv')
+    const position = ring.getAttribute('position')
+    const profile = new Float32Array(position.count * 3)
+    for (let index = 0; index < position.count; index++) {
+      const radius = Math.hypot(position.getX(index), position.getY(index))
+      const intensity = Math.max(0, Math.sin((radius - 0.88) / 0.12 * Math.PI))
+      profile[index * 3] = intensity * 0.3
+      profile[index * 3 + 1] = intensity
+    }
+    ring.setAttribute('edgeProfile', new THREE.BufferAttribute(profile, 3))
+    const parts: THREE.BufferGeometry[] = [ring]
+    for (let index = 0; index < 16; index++) {
+      const tick = new THREE.PlaneGeometry(index % 2 ? 0.012 : 0.022, index % 2 ? 0.075 : 0.14)
+      tick.deleteAttribute('normal')
+      tick.deleteAttribute('uv')
+      tick.translate(0, 0.74, 0)
+      tick.rotateZ(index * Math.PI / 8)
+      tick.setAttribute('edgeProfile', new THREE.Float32BufferAttribute([0.15, 0.5, 0, 0.15, 0.5, 0, 0.4, 0.8, 0, 0.4, 0.8, 0], 3))
+      parts.push(tick)
+    }
+    const geometry = mergeGeometries(parts, false)!
+    for (const part of parts) part.dispose()
     return geometry
   }
 
-  setParticleDensity(value: number): void { this.density = THREE.MathUtils.clamp(value, 0, 1) }
+  setParticleDensity(value: number): void {
+    this.density = THREE.MathUtils.clamp(value, 0, 1)
+    this.particles.setDensity(this.density)
+  }
 
   slash(position: THREE.Vector3, facing: number, kind: 'light' | 'heavy' | 'rage' | 'parry'): void {
-    const count = Math.max(1, Math.round((kind === 'rage' ? 5 : 2) * this.density))
+    const crossed = kind === 'heavy' || kind === 'rage'
+    const count = Math.max(1, Math.round((crossed ? 2 : 1) * this.density))
     for (let index = 0, emitted = 0; index < 12 && emitted < count; index++) {
       const arc = this.arcs[index]!
       if (arc.life > 0) continue
-      arc.life = arc.duration = kind === 'rage' ? 0.5 : 0.25
-      arc.scale = kind === 'rage' ? 3.8 : kind === 'heavy' ? 2 : 1.5
+      arc.life = arc.duration = kind === 'rage' ? 0.52 : kind === 'heavy' ? 0.36 : 0.25
+      arc.scale = kind === 'rage' ? 3.8 : kind === 'heavy' ? 2.25 : kind === 'parry' ? 1.25 : 1.65
       arc.x = position.x
-      arc.y = position.y + 0.9 + emitted * 0.17
+      arc.y = position.y + 1.05 + emitted * 0.12
       arc.z = position.z
-      arc.rotationX = -Math.PI / 2 + emitted * 0.14
-      arc.rotationY = 0.12
-      arc.rotationZ = -facing - 0.4
-      arc.color = kind === 'light' ? 0xc83e37 : kind === 'heavy' ? 0xd9a441 : 0xffffff
+      arc.rotationX = -Math.PI / 2 + (crossed ? emitted ? 0.52 : -0.52 : -0.08)
+      arc.rotationY = crossed ? emitted ? -0.38 : 0.38 : 0.1
+      arc.rotationZ = -facing - Math.PI / 2 + (emitted ? 0.55 : -0.35)
+      arc.spin = emitted ? -3.2 : 3.2
+      arc.color = kind === 'parry' ? 0x72d9ff : kind === 'heavy' ? 0xf06e59 : kind === 'rage' && emitted ? 0xff9475 : 0xffcf75
       emitted++
     }
+    if (kind === 'heavy' || kind === 'rage') this.wave(position)
+    if (kind === 'parry') this.particles.hit(position.x, position.y, position.z, true, true)
   }
 
   // 合并箭杆与箭头为单一共享几何，整场飞箭只提交一个实例批次。
@@ -213,18 +281,20 @@ export class BattleVFX {
       arc.life = arc.duration = 0.65
       arc.scale = 4.5
       arc.x = position.x
-      arc.y = 0.08
+      arc.y = position.y + 0.065
       arc.z = position.z
       arc.rotationX = -Math.PI / 2
       arc.rotationY = 0
       arc.rotationZ = 0
-      arc.color = 0xd9a441
+      arc.spin = 0
+      arc.color = 0xffd78d
       return
     }
   }
 
   // 投石爆炸复用已有环形冲击波实例，不添加独立特效网格。
   siegeExplosion(position: THREE.Vector3, radius: number, fire: boolean): void {
+    this.particles.explosion(position, radius, fire)
     for (let index = 12; index < this.arcs.length; index++) {
       const arc = this.arcs[index]!
       if (arc.life > 0) continue
@@ -236,9 +306,15 @@ export class BattleVFX {
       arc.rotationX = -Math.PI / 2
       arc.rotationY = 0
       arc.rotationZ = 0
+      arc.spin = 0
       arc.color = fire ? 0xff7429 : 0xd3c8ae
       return
     }
+  }
+
+  // 攻城系统在石弹飞行时调用，所有火焰与烟尘仍进入同一粒子批次。
+  siegeTrail(position: THREE.Vector3, fire = true, dt = 1 / 60): void {
+    this.particles.siegeTrail(position, fire, dt)
   }
 
   // 箭矢具有实体碰撞意义，低画质只减少装饰特效，不丢弃有效射击。
@@ -270,6 +346,7 @@ export class BattleVFX {
   }
 
   showDamage(position: THREE.Vector3, amount: number, critical = false, label: DamageLabel = ''): void {
+    this.particles.hit(position.x, position.y, position.z, critical, label === '弹反')
     const item = this.damageFloats[this.floatIndex]!
     this.floatIndex = (this.floatIndex + 1) % this.damageFloats.length
     item.id = ++this.serial
@@ -312,22 +389,25 @@ export class BattleVFX {
       if (arc.life <= 0) continue
       const progress = 1 - arc.life / arc.duration
       transform.position.set(arc.x, arc.y, arc.z)
-      if (!arc.wave) arc.rotationZ += dt * 4
+      if (!arc.wave) arc.rotationZ += dt * arc.spin
       transform.rotation.set(arc.rotationX, arc.rotationY, arc.rotationZ)
       transform.scale.setScalar(arc.scale * (arc.wave ? 0.08 + 0.92 * progress : 0.75 + progress * 0.4))
       transform.updateMatrix()
-      this.arcColor.setHex(arc.color).multiplyScalar((1 - progress) * 0.85)
+      this.arcColor.setHex(arc.color)
       const mesh = arc.wave ? this.waveMesh : this.arcMesh
       const index = arc.wave ? waveCount++ : slashCount++
       mesh.setMatrixAt(index, transform.matrix)
-      mesh.setColorAt(index, this.arcColor)
+      const fade = Math.min(1, progress * 14) * Math.pow(1 - progress, 0.8)
+      ;(mesh.geometry.getAttribute('effectColor') as THREE.InstancedBufferAttribute).setXYZW(index, this.arcColor.r, this.arcColor.g, this.arcColor.b, fade)
     }
     this.arcMesh.count = slashCount
     this.waveMesh.count = waveCount
+    this.arcMesh.visible = slashCount > 0
+    this.waveMesh.visible = waveCount > 0
     this.arcMesh.instanceMatrix.needsUpdate = true
     this.waveMesh.instanceMatrix.needsUpdate = true
-    if (this.arcMesh.instanceColor) this.arcMesh.instanceColor.needsUpdate = true
-    if (this.waveMesh.instanceColor) this.waveMesh.instanceColor.needsUpdate = true
+    this.arcMesh.geometry.getAttribute('effectColor').needsUpdate = true
+    this.waveMesh.geometry.getAttribute('effectColor').needsUpdate = true
     for (const item of this.damageFloats) {
       if (!item.active) continue
       item.life = Math.max(0, item.life - dt)
@@ -343,6 +423,7 @@ export class BattleVFX {
     this.hitEdges.top = Math.max(0, this.hitEdges.top - dt * 2.3)
     this.hitEdges.bottom = Math.max(0, this.hitEdges.bottom - dt * 2.3)
     let ringCount = 0
+    let hoofCount = 0
     for (let index = 0; index < units.length; index++) {
       const unit = units[index]!
       if (unit.flashTime > 0) {
@@ -350,8 +431,28 @@ export class BattleVFX {
         if (unit.flashTime <= 0) this.restoreFlash(unit)
       }
       if (!unit.inFrustum || unit.hp <= 0) continue
+      if (unit.mounted && unit.lod === 0) {
+        let previous = this.hoofTracking.get(unit)
+        if (!previous) {
+          previous = { x: unit.position.x, z: unit.position.z, elapsed: 0 }
+          this.hoofTracking.set(unit, previous)
+        }
+        const dx = unit.position.x - previous.x
+        const dz = unit.position.z - previous.z
+        const distance = Math.hypot(dx, dz)
+        previous.elapsed += dt
+        if (distance > dt * 2.4 && distance < 2 && previous.elapsed >= (unit.isHero ? 0.09 : 0.15) && hoofCount < 12) {
+          const speedScale = 1 / Math.max(0.001, dt)
+          this.particles.hoof(unit.position.x - dx * 2, unit.position.y, unit.position.z - dz * 2, dx * speedScale, dz * speedScale, unit.isHero)
+          previous.elapsed = 0
+          hoofCount++
+        }
+        previous.x = unit.position.x
+        previous.z = unit.position.z
+      }
+      if (ringCount >= 128) continue
       transform.position.copy(unit.position)
-      transform.position.y = 0.025
+      transform.position.y += 0.025
       transform.rotation.set(-Math.PI / 2, 0, 0)
       transform.scale.setScalar(unit.isHero ? 1.4 : unit.mounted ? 1.6 : 1)
       transform.updateMatrix()
@@ -360,6 +461,7 @@ export class BattleVFX {
       ringCount++
     }
     this.rings.count = ringCount
+    this.rings.visible = ringCount > 0
     this.rings.instanceMatrix.needsUpdate = true
     if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true
     let arrowCount = 0
@@ -369,12 +471,15 @@ export class BattleVFX {
       this.arrowsMesh.setMatrixAt(arrowCount++, arrow.mesh.matrix)
     }
     this.arrowsMesh.count = arrowCount
+    this.arrowsMesh.visible = arrowCount > 0
     this.arrowsMesh.instanceMatrix.needsUpdate = true
+    this.particles.update(dt, camera)
   }
 
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    this.particles.dispose()
     this.arcMaterial.dispose()
     this.arcGeometry.dispose()
     this.waveGeometry.dispose()

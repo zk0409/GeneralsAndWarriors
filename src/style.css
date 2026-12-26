@@ -140,6 +140,7 @@ button:disabled {
 }
 
 .scroll-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -159,6 +160,22 @@ button:disabled {
     inset 0 0 0 3px rgba(255, 255, 255, .72),
     inset 0 0 24px rgba(222, 195, 137, .13),
     0 0 0 1px rgba(255, 255, 255, .6);
+}
+
+/* 细金菱形压住四角，作为所有卷轴弹窗共用的轻量纹样。 */
+.scroll-panel::before {
+  --gilt-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 1 11 6 6 11 1 6Z' fill='none' stroke='%23cba65d' stroke-width='.8'/%3E%3C/svg%3E");
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: 3;
+  pointer-events: none;
+  opacity: .8;
+  background:
+    var(--gilt-corner) left top / 9px 9px no-repeat,
+    var(--gilt-corner) right top / 9px 9px no-repeat,
+    var(--gilt-corner) left bottom / 9px 9px no-repeat,
+    var(--gilt-corner) right bottom / 9px 9px no-repeat;
 }
 
 .scroll-panel > header,

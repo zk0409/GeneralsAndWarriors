@@ -4,11 +4,43 @@ import { getToonMaterial } from './ToonMaterialFactory'
 import { boxGeometry, cachedGeometry, composeGeometry, coneGeometry, cylinderGeometry, type GeometryPart } from './ProceduralGeometry'
 import { getModularGeometry, getModularNode } from './ModularAssetRegistry'
 
+const townNight = { value: 0 }
+
+// Windows are authored as warm yellow vertex colors in the building GLB. The
+// emission mask keeps them in the same instance batch as the walls and roofs.
+function getTownMaterial(vertexColors: boolean): THREE.MeshToonMaterial {
+  const material = getToonMaterial(0xffffff, { vertexColors, rimPower: 2.5, rimIntensity: 0.12 })
+  if (material.userData.hasTownWindows === true) return material
+  material.userData.hasTownWindows = true
+  const compileToon = material.onBeforeCompile
+  const toonProgramKey = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    compileToon.call(material, shader, renderer)
+    shader.uniforms.townNight = townNight
+    shader.fragmentShader = `uniform float townNight;\n${shader.fragmentShader}`
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+          float warmWindow = smoothstep(0.78, 0.96, vColor.g)
+            * smoothstep(0.46, 0.72, vColor.b)
+            * smoothstep(0.18, 0.42, vColor.r - vColor.b);
+          totalEmissiveRadiance += vec3(1.0, 0.60, 0.19) * warmWindow * townNight * 1.8;
+        #endif`)
+  }
+  material.customProgramCacheKey = () => `${toonProgramKey}-town-windows-v41`
+  return material
+}
+
+export function setMiniatureTownNightIntensity(intensity: number): void {
+  townNight.value = Math.max(0, Math.min(1.4, intensity))
+}
+
 function createModularMesh(assetId: string, nodeName: string, materialColor: string | number = 0xffffff): THREE.Mesh | undefined {
   const source = getModularNode(assetId, nodeName)
   const geometry = source instanceof THREE.Mesh ? source.geometry : getModularGeometry(assetId, nodeName)
   if (!geometry) return undefined
-  const material = getToonMaterial(materialColor, { vertexColors: geometry.hasAttribute('color') })
+  const material = materialColor === 0xffffff
+    ? getTownMaterial(geometry.hasAttribute('color'))
+    : getToonMaterial(materialColor, { vertexColors: geometry.hasAttribute('color') })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.name = nodeName
   if (source) {
@@ -52,9 +84,10 @@ function createFactionBanner(x: number, y: number, z: number, color: string, pha
   flag.userData.isFactionFlag = true
   flag.castShadow = false
   if (flagSource) {
-    // The imported flag mesh is authored around its own hinge; keep that hinge
-    // as the animation pivot and preserve the source's local transform.
+    // The source translation includes the staff height. The animation group
+    // already supplies it, so retain only the cloth's offset from the hinge.
     flag.position.copy(flagSource.position)
+    flag.position.y -= 1.10
     flag.quaternion.copy(flagSource.quaternion)
     flag.scale.copy(flagSource.scale)
   } else flag.position.x = 0.21

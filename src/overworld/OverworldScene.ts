@@ -282,7 +282,9 @@ export class OverworldScene {
     for (const town of townData) {
       const anchor = anchorPositions.get(town.id)
       if (!anchor) continue
-      this.project(anchor.x, anchor.y + 2.4, anchor.z, aspectWidth, aspectHeight)
+      // ChunkManager stores the final GLB tower tip after settlement scaling,
+      // so HUD labels stay pinned to the silhouette instead of the town center.
+      this.project(anchor.x, anchor.y, anchor.z, aspectWidth, aspectHeight)
       const output = this.snapshot.towns[townIndex] ?? {
         id: '', name: '', faction: '', label: '', x: 0, y: 0, visible: false,
       }
