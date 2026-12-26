@@ -143,6 +143,12 @@ export class SiegeSystem {
     const index = unit.id % 50
     unit.position.x = unit.isHero ? 0 : (index % 10 - 4.5) * 2.8
     unit.position.z = attacking ? reinforcement ? 65 : unit.isHero ? 31 : 33 + Math.floor(index / 10) * 2 : reinforcement ? -24 : -8 - Math.floor(index / 10) * 2
+    if (unit.team === 'ally' && !unit.isHero) {
+      // 整个左右半阵各外移一米，保留列距，同时给主角与马匹留出中路。
+      unit.position.x += Math.sign(unit.position.x) * 1
+      // 前排整体后撤，避免守城开场与主角站在同一条线上。
+      if (!reinforcement) unit.position.z += attacking ? 2.2 : -2.2
+    }
     unit.position.y = 0
     if (!attacking && unit.weapon === 'bow' && !reinforcement) {
       unit.position.x = (index % 2 ? 1 : -1) * (8 + index % 17 * 3.4)

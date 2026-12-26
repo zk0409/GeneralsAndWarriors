@@ -83,16 +83,6 @@ function indexAssets(gltf: GLTF, definitions: ModularAssetDefinition[]): void {
       node.geometry.userData.modularAssetId = definition.id
     })
     rootsByAsset.set(definition.id, root)
-    const canonicalHorseLeg = definition.id === 'fantasy-horse'
-      ? root.getObjectByName('Horse_Leg_0_0')
-      : undefined
-    if (canonicalHorseLeg instanceof THREE.Mesh) {
-      for (const nodeName of definition.nodes ?? []) {
-        if (!nodeName.startsWith('Horse_Leg_')) continue
-        const leg = root.getObjectByName(nodeName)
-        if (leg instanceof THREE.Mesh) leg.geometry = canonicalHorseLeg.geometry
-      }
-    }
   }
 }
 
@@ -119,7 +109,7 @@ async function loadPack(
   return entry.promise
 }
 
-// Load all four compact bundles once before scene construction. A failed bundle
+// Load all compact bundles once before scene construction. A failed bundle
 // remains a per-category procedural fallback and does not block other bundles.
 export async function preloadModularAssets(): Promise<boolean> {
   if (!preloadPromise) {

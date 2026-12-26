@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "verifiedDate": "2026-12-26",
+  "adapterLicense": "VRM Public License 1.0 with original per-model settings and source-specific additional terms retained",
+  "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
+  "licenseTextFile": "VRM_PUBLIC_LICENSE_1.0.html",
+  "notCC0OrMIT": true,
+  "publicRepositoryRedistribution": {
+    "allowedForThisRelease": true,
+    "scope": "当前四套角色及各自 LOD 作为改编游戏资产随免费公开 Git 仓库发布",
+    "basis": [
+      "两套原文件均设置 allowRedistribution=true",
+      "两套原文件均设置 modification=allowModificationRedistribution",
+      "AvatarSample_B 官方附加条件允许修改贴图及参数后再分发角色"
+    ],
+    "conditions": [
+      "保留 VRM Public License 1.0 及对应原模型的完整许可设置",
+      "AvatarSample_B 同时保留并遵守 VRoid 附加条件",
+      "保留作者版权、来源、改编声明及许可免责声明",
+      "不得将第三方资产改标为 CC0 或套用项目代码的 MIT 许可",
+      "不得暗示原作者支持或推荐本项目"
+    ],
+    "commercialUseNote": "两套原模型允许企业商业使用；AvatarSample_B 附加条件仍适用，商业游戏使用许可不是对所有收费资产再分发方式的无条件许可"
+  },
+  "variants": [
+    {
+      "id": "hero_ally",
+      "files": [
+        "hero_ally.glb",
+        "hero_ally_lod.glb"
+      ],
+      "sourceModel": "VRM1_Constraint_Twist_Sample"
+    },
+    {
+      "id": "hero_enemy",
+      "files": [
+        "hero_enemy.glb",
+        "hero_enemy_lod.glb"
+      ],
+      "sourceModel": "VRM1_Constraint_Twist_Sample"
+    },
+    {
+      "id": "troop_ally",
+      "files": [
+        "troop_ally.glb",
+        "troop_ally_lod.glb"
+      ],
+      "sourceModel": "AvatarSample_B"
+    },
+    {
+      "id": "troop_enemy",
+      "files": [
+        "troop_enemy.glb",
+        "troop_enemy_lod.glb"
+      ],
+      "sourceModel": "AvatarSample_B"
+    }
+  ],
+  "sources": [
+    {
+      "id": "VRM1_Constraint_Twist_Sample",
+      "file": "VRM1_Constraint_Twist_Sample.vrm",
+      "sourceRepo": "vrm-c/vrm-specification",
+      "sourceCommit": "94e82dd346fa6cf0337c4421728640e5252dd38e",
+      "sourcePath": "samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm",
+      "source": "https://github.com/vrm-c/vrm-specification/blob/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm",
+      "download": "https://raw.githubusercontent.com/vrm-c/vrm-specification/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm",
+      "modelLicenseReadme": "https://github.com/vrm-c/vrm-specification/blob/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/VRM1_Constraint_Twist_Sample/README.md",
+      "license": "VRM Public License 1.0",
+      "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
+      "authors": [
+        "pixiv Inc."
+      ],
+      "copyright": "(c) 2022 pixiv Inc.",
+      "attributionRequired": false,
+      "bytes": 10776032,
+      "sha256": "12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2",
+      "triangles": 36470,
+      "materials": 13,
+      "meshes": 3,
+      "skinCount": 3,
+      "humanoidBoneCount": 54,
+      "hasUV": true,
+      "meta": {
+        "allowAntisocialOrHateUsage": false,
+        "allowExcessivelySexualUsage": true,
+        "allowExcessivelyViolentUsage": true,
+        "allowPoliticalOrReligiousUsage": true,
+        "allowRedistribution": true,
+        "authors": [
+          "pixiv Inc."
+        ],
+        "avatarPermission": "everyone",
+        "commercialUsage": "corporation",
+        "copyrightInformation": "(c) 2022 pixiv Inc.",
+        "creditNotation": "unnecessary",
+        "licenseUrl": "https://vrm.dev/licenses/1.0/",
+        "modification": "allowModificationRedistribution",
+        "name": "VRM1_Constraint_Twist_Sample",
+        "thumbnailImage": 18,
+        "version": "v1.0.1"
+      }
+    },
+    {
+      "id": "AvatarSample_B",
+      "file": "avatars/AvatarSample_B.vrm",
+      "sourceRepo": "pixiv/ChatVRM",
+      "sourceCommit": "b542aa00e19dccf9fc48ba340cf7eee011d2329a",
+      "sourcePath": "public/AvatarSample_B.vrm",
+      "source": "https://github.com/pixiv/ChatVRM/blob/b542aa00e19dccf9fc48ba340cf7eee011d2329a/public/AvatarSample_B.vrm",
+      "download": "https://raw.githubusercontent.com/pixiv/ChatVRM/b542aa00e19dccf9fc48ba340cf7eee011d2329a/public/AvatarSample_B.vrm",
+      "officialVroidHubModelUrl": "https://hub.vroid.com/en/characters/7939147878897061040/models/2292219474373673889",
+      "license": "VRM Public License 1.0 with VRoid sample-model additional conditions",
+      "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
+      "authors": [
+        "VRoid Project"
+      ],
+      "copyright": "pixiv Inc.",
+      "attributionRequired": false,
+      "bytes": 21047556,
+      "sha256": "ffbd8c92a9e67c0a948f69c7a2eec91e5c282c9ae70e9184309fc164d74cbc27",
+      "triangles": 35696,
+      "materials": 18,
+      "meshes": 3,
+      "skinCount": 3,
+      "humanoidBoneCount": 54,
+      "hasUV": true,
+      "additionalTerms": {
+        "originalUrlFromMeta": "https://vroid.pixiv.help/hc/ja/articles/4402394424089-AvatarSample-A-B-C",
+        "officialEnglishUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+        "officialApiUrl": "https://vroid.pixiv.help/api/v2/help_center/en-us/articles/4402394424089.json",
+        "officialLicenseClassificationUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use",
+        "titleAtVerification": "VRoidPreset_A - Z",
+        "bodyUpdateDate": "2024-12-26",
+        "apiUpdatedAt": "2026-12-25T15:36:14Z",
+        "notCC0": true,
+        "commercialUseAllowed": true,
+        "creditRequired": false,
+        "modifiedRedistributionAllowed": true,
+        "editedOriginalCharacterSaleExampleProvided": true,
+        "prohibitedConductSummary": [
+          "将样例模型或 VRM 以 CC0 设置分发",
+          "将样例数据用于开发角色创作服务或转用于既有角色创作服务",
+          "对样例 .vroid、VRM 或其中图像数据的再分发收费",
+          "暗示 pixiv 支持或推荐产品或活动",
+          "欺诈犯罪、违法、侵权或违反公序良俗",
+          "美化或鼓吹种族、民族、性别、年龄或思想歧视",
+          "美化或鼓吹极端思想及反社会行为",
+          "美化或鼓吹邪教式宗教活动或过度政治活动",
+          "pixiv 依据完整条款认定的其他不当行为"
+        ],
+        "fullOfficialTermsApply": true,
+        "termsMayChange": true,
+        "saleDistinction": "官方同时列举修改贴图及参数后的原创角色可出售；禁止条款不能省略，也不能概括为禁止一切改编角色商业使用"
+      },
+      "meta": {
+        "name": "AvatarSample_B",
+        "version": "1.1",
+        "authors": [
+          "VRoid Project"
+        ],
+        "copyrightInformation": "pixiv Inc.",
+        "contactInformation": "https://www.pixiv.net/support.php?mode=select_vroid",
+        "thumbnailImage": 29,
+        "licenseUrl": "https://vrm.dev/licenses/1.0/",
+        "avatarPermission": "everyone",
+        "allowExcessivelyViolentUsage": true,
+        "allowExcessivelySexualUsage": true,
+        "commercialUsage": "corporation",
+        "allowPoliticalOrReligiousUsage": true,
+        "allowAntisocialOrHateUsage": false,
+        "creditNotation": "unnecessary",
+        "allowRedistribution": true,
+        "modification": "allowModificationRedistribution",
+        "otherLicenseUrl": "https://vroid.pixiv.help/hc/ja/articles/4402394424089-AvatarSample-A-B-C"
+      }
+    }
+  ],
+  "adaptationStatement": "《将领与勇士》基于原角色网格、UV 和人形骨骼制作配色重映射、合图、移动端减面、服饰附件、战斗动画及 GLB/LOD 导出；原作者未参与或背书本项目。"
+}

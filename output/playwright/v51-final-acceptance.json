@@ -1,0 +1,2893 @@
+{
+  "startedAt": "2026-12-26T08:23:19.845Z",
+  "url": "http://127.0.0.1:5176/",
+  "viewport": {
+    "width": 844,
+    "height": 390
+  },
+  "browser": "158.0.8127.108",
+  "frames": [
+    {
+      "label": "field-overview",
+      "calls": 68,
+      "triangles": 670707,
+      "lod": {
+        "lod0": 15,
+        "lod1": 85,
+        "lod2": 0,
+        "culled": 0,
+        "animatedActors": 15,
+        "instancedActors": 85,
+        "actorBudget": 16,
+        "outlinedActors": 8,
+        "outlineBudget": 8
+      },
+      "actorIds": [
+        0,
+        50,
+        34,
+        35,
+        33,
+        36,
+        32,
+        31,
+        46,
+        47,
+        48,
+        41,
+        45,
+        44,
+        43
+      ],
+      "horseDraws": 7,
+      "shieldDraws": 1,
+      "draws": [
+        {
+          "name": "Cobalt watercolor sky with soft sun and cumulus",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Two continuous indigo snow mountain silhouettes",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "512 watercolor meadow and softly winding stone track",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "2000 instanced three dimensional grass clumps with uTime wind",
+          "asset": null,
+          "count": 2000,
+          "pass": "main"
+        },
+        {
+          "name": "400 instanced meadow flowers with uTime wind",
+          "asset": null,
+          "count": 400,
+          "pass": "main"
+        },
+        {
+          "name": "Batched Blender GLB trees windmills banners rocks and marshal tent",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 992ad204-1258-4661-8d9a-c90b1562b397:988b6351-8887-4c58-93a8-73cb85a29735",
+          "asset": null,
+          "count": 62,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 209200ac-47fd-4221-a083-62a5c519d916:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "crossbow",
+          "count": 4,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 39237a25-a8d4-471e-a15c-089e7df22ad3:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "lance",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 57ea160f-1fb8-4fd3-8a9c-b06ec5c0446b:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "feather-quiver",
+          "count": 32,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 4c6f2819-b213-4946-ad0d-b15296b06de6:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "composite-bow",
+          "count": 28,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 2c4ddddf-412e-4035-9da7-18ec5c1e4a56:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d89b37fb-87cb-4064-b861-5a850b18a564:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d681a233-0ec4-4ee0-9deb-c29726f38faf:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "kite-shield",
+          "count": 43,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts b8d7d0aa-d933-4055-bce6-ec867708e616:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 7013450c-33f3-4157-b03a-d303a08c2842:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 6dd96996-bc46-42fe-af89-c3b0944e3755:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0742154f-3da3-4f8b-8c17-e8403c43e816:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 553f088c-622d-48e4-8edd-71f45f10b685:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 388ddee5-dea1-41d3-97e2-a4891b30b8a5:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "round-shield",
+          "count": 18,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0ef5b71f-ef9a-46a1-b721-023a3828cc10:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "sword",
+          "count": 20,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts da82656a-1522-4d73-a788-e782ee7e6606:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "spear",
+          "count": 10,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Run",
+          "asset": null,
+          "count": 36,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Idle",
+          "asset": null,
+          "count": 7,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Run",
+          "asset": null,
+          "count": 42,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_enemy_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_enemy_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar background",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar fill",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "120 drifting sun motes and watercolor petals",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 95,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 95,
+          "pass": "main"
+        }
+      ]
+    },
+    {
+      "label": "field-front",
+      "calls": 37,
+      "triangles": 366300,
+      "lod": {
+        "lod0": 4,
+        "lod1": 45,
+        "lod2": 0,
+        "culled": 51,
+        "animatedActors": 4,
+        "instancedActors": 45,
+        "actorBudget": 16,
+        "outlinedActors": 4,
+        "outlineBudget": 8
+      },
+      "actorIds": [
+        0,
+        5,
+        4,
+        3
+      ],
+      "horseDraws": 7,
+      "shieldDraws": 1,
+      "draws": [
+        {
+          "name": "Cobalt watercolor sky with soft sun and cumulus",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Two continuous indigo snow mountain silhouettes",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "512 watercolor meadow and softly winding stone track",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "2000 instanced three dimensional grass clumps with uTime wind",
+          "asset": null,
+          "count": 2000,
+          "pass": "main"
+        },
+        {
+          "name": "400 instanced meadow flowers with uTime wind",
+          "asset": null,
+          "count": 400,
+          "pass": "main"
+        },
+        {
+          "name": "Batched Blender GLB trees windmills banners rocks and marshal tent",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 992ad204-1258-4661-8d9a-c90b1562b397:988b6351-8887-4c58-93a8-73cb85a29735",
+          "asset": null,
+          "count": 34,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts da82656a-1522-4d73-a788-e782ee7e6606:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "spear",
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0ef5b71f-ef9a-46a1-b721-023a3828cc10:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "sword",
+          "count": 10,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 388ddee5-dea1-41d3-97e2-a4891b30b8a5:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "round-shield",
+          "count": 10,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 2c4ddddf-412e-4035-9da7-18ec5c1e4a56:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 29,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d89b37fb-87cb-4064-b861-5a850b18a564:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 29,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts b8d7d0aa-d933-4055-bce6-ec867708e616:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 29,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 7013450c-33f3-4157-b03a-d303a08c2842:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 29,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d681a233-0ec4-4ee0-9deb-c29726f38faf:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "kite-shield",
+          "count": 23,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 553f088c-622d-48e4-8edd-71f45f10b685:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 29,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0742154f-3da3-4f8b-8c17-e8403c43e816:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 29,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 6dd96996-bc46-42fe-af89-c3b0944e3755:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 29,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 57ea160f-1fb8-4fd3-8a9c-b06ec5c0446b:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "feather-quiver",
+          "count": 15,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 4c6f2819-b213-4946-ad0d-b15296b06de6:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "composite-bow",
+          "count": 11,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 39237a25-a8d4-471e-a15c-089e7df22ad3:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "lance",
+          "count": 24,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 209200ac-47fd-4221-a083-62a5c519d916:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "crossbow",
+          "count": 4,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Run",
+          "asset": null,
+          "count": 45,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar background",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar fill",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 95,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 95,
+          "pass": "main"
+        },
+        {
+          "name": "120 drifting sun motes and watercolor petals",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        }
+      ]
+    },
+    {
+      "label": "field-back",
+      "calls": 66,
+      "triangles": 558385,
+      "lod": {
+        "lod0": 14,
+        "lod1": 62,
+        "lod2": 0,
+        "culled": 24,
+        "animatedActors": 14,
+        "instancedActors": 62,
+        "actorBudget": 16,
+        "outlinedActors": 8,
+        "outlineBudget": 8
+      },
+      "actorIds": [
+        0,
+        4,
+        3,
+        14,
+        15,
+        16,
+        13,
+        25,
+        24,
+        12,
+        50,
+        26,
+        32,
+        27
+      ],
+      "horseDraws": 7,
+      "shieldDraws": 1,
+      "draws": [
+        {
+          "name": "Cobalt watercolor sky with soft sun and cumulus",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Two continuous indigo snow mountain silhouettes",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "512 watercolor meadow and softly winding stone track",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "2000 instanced three dimensional grass clumps with uTime wind",
+          "asset": null,
+          "count": 2000,
+          "pass": "main"
+        },
+        {
+          "name": "400 instanced meadow flowers with uTime wind",
+          "asset": null,
+          "count": 400,
+          "pass": "main"
+        },
+        {
+          "name": "Batched Blender GLB trees windmills banners rocks and marshal tent",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 992ad204-1258-4661-8d9a-c90b1562b397:988b6351-8887-4c58-93a8-73cb85a29735",
+          "asset": null,
+          "count": 44,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 209200ac-47fd-4221-a083-62a5c519d916:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "crossbow",
+          "count": 2,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 39237a25-a8d4-471e-a15c-089e7df22ad3:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "lance",
+          "count": 26,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 57ea160f-1fb8-4fd3-8a9c-b06ec5c0446b:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "feather-quiver",
+          "count": 25,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 4c6f2819-b213-4946-ad0d-b15296b06de6:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "composite-bow",
+          "count": 23,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 2c4ddddf-412e-4035-9da7-18ec5c1e4a56:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d681a233-0ec4-4ee0-9deb-c29726f38faf:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "kite-shield",
+          "count": 31,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d89b37fb-87cb-4064-b861-5a850b18a564:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts b8d7d0aa-d933-4055-bce6-ec867708e616:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 7013450c-33f3-4157-b03a-d303a08c2842:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 6dd96996-bc46-42fe-af89-c3b0944e3755:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0742154f-3da3-4f8b-8c17-e8403c43e816:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 553f088c-622d-48e4-8edd-71f45f10b685:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "fantasy-horse",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 388ddee5-dea1-41d3-97e2-a4891b30b8a5:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "round-shield",
+          "count": 13,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0ef5b71f-ef9a-46a1-b721-023a3828cc10:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "sword",
+          "count": 15,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts da82656a-1522-4d73-a788-e782ee7e6606:b88ec3f2-03a1-4d7c-a974-36451cd7e54e",
+          "asset": "spear",
+          "count": 10,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Run",
+          "asset": null,
+          "count": 13,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Idle",
+          "asset": null,
+          "count": 7,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Run",
+          "asset": null,
+          "count": 42,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_enemy_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_enemy_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar background",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar fill",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "120 drifting sun motes and watercolor petals",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 95,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 95,
+          "pass": "main"
+        }
+      ]
+    },
+    {
+      "label": "overworld",
+      "calls": 77,
+      "triangles": 161060,
+      "lod": null,
+      "actorIds": [],
+      "horseDraws": 0,
+      "shieldDraws": 0,
+      "draws": [
+        {
+          "name": "windmill-blade-mesh",
+          "asset": "windmill-village",
+          "count": 1,
+          "pass": "shadow"
+        },
+        {
+          "name": "overworld-town-batch:storybook-city",
+          "asset": "storybook-city",
+          "count": 6,
+          "pass": "shadow"
+        },
+        {
+          "name": "overworld-town-batch:ivory-fortress",
+          "asset": "ivory-fortress",
+          "count": 6,
+          "pass": "shadow"
+        },
+        {
+          "name": "overworld-town-batch:storybook-village",
+          "asset": "storybook-village",
+          "count": 17,
+          "pass": "shadow"
+        },
+        {
+          "name": "overworld-town-batch:windmill-village",
+          "asset": "windmill-village",
+          "count": 1,
+          "pass": "shadow"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-siege-tents",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-siege-banners",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-sandbox-mounted-tokens",
+          "asset": null,
+          "count": 13,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-enemy-party-markers",
+          "asset": null,
+          "count": 6,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-enemy-party-tokens",
+          "asset": null,
+          "count": 6,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-sandbox-foot-tokens",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-sandbox-banner-poles",
+          "asset": "faction-banner",
+          "count": 13,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "windmill-blade-mesh",
+          "asset": "windmill-village",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-staff",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-sandbox-banner-cloth",
+          "asset": "faction-banner",
+          "count": 13,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": "tree-pine",
+          "count": 6,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": "tree-pine",
+          "count": 14,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": "tree-pine",
+          "count": 14,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 7,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 7,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-town-batch:ivory-fortress",
+          "asset": "ivory-fortress",
+          "count": 6,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-town-batch:windmill-village",
+          "asset": "windmill-village",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-town-batch:storybook-city",
+          "asset": "storybook-city",
+          "count": 6,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-town-batch:storybook-village",
+          "asset": "storybook-village",
+          "count": 17,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": "tree-round",
+          "count": 32,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": "tree-round",
+          "count": 48,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 16,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 24,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": "tree-pine",
+          "count": 6,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "town-faction-banner-cloth",
+          "asset": "faction-banner",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "overworld-faction-boundary-rings",
+          "asset": null,
+          "count": 30,
+          "pass": "main"
+        }
+      ]
+    },
+    {
+      "label": "siege-front",
+      "calls": 55,
+      "triangles": 598424,
+      "lod": {
+        "lod0": 5,
+        "lod1": 95,
+        "lod2": 0,
+        "culled": 0,
+        "animatedActors": 5,
+        "instancedActors": 95,
+        "actorBudget": 16,
+        "outlinedActors": 5,
+        "outlineBudget": 8
+      },
+      "actorIds": [
+        0,
+        50,
+        44,
+        45,
+        43
+      ],
+      "horseDraws": 7,
+      "shieldDraws": 1,
+      "draws": [
+        {
+          "name": "Cobalt watercolor sky with soft sun and cumulus",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Two continuous indigo snow mountain silhouettes",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "512 watercolor meadow and softly winding stone track",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "2000 instanced three dimensional grass clumps with uTime wind",
+          "asset": null,
+          "count": 2000,
+          "pass": "main"
+        },
+        {
+          "name": "400 instanced meadow flowers with uTime wind",
+          "asset": null,
+          "count": 400,
+          "pass": "main"
+        },
+        {
+          "name": "Batched Blender GLB trees windmills banners rocks and marshal tent",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "城防石墙箭垛台阶",
+          "asset": null,
+          "count": 243,
+          "pass": "main"
+        },
+        {
+          "name": "城墙缺口碎石坡",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "双门与可动攻城器械",
+          "asset": null,
+          "count": 42,
+          "pass": "main"
+        },
+        {
+          "name": "攻城车轮",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "燃烧石弹",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "重弩矢",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB battlement-tower/SM_battlement_tower",
+          "asset": "battlement-tower",
+          "count": 6,
+          "pass": "main"
+        },
+        {
+          "name": "GLB military banners and warm gate braziers",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB covered-ram/SM_covered_ram",
+          "asset": "covered-ram",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB siege-tower/SM_siege_tower",
+          "asset": "siege-tower",
+          "count": 2,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB ballista/SM_ballista",
+          "asset": "ballista",
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB ballista/Siege_Arm_ballista",
+          "asset": "ballista",
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB trebuchet/SM_trebuchet",
+          "asset": "trebuchet",
+          "count": 2,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB trebuchet/Siege_Arm_trebuchet",
+          "asset": "trebuchet",
+          "count": 2,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB mantlet-18deg/SM_mantlet_18deg",
+          "asset": "mantlet-18deg",
+          "count": 12,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB onager/Siege_Arm_onager",
+          "asset": "onager",
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB onager/SM_onager",
+          "asset": "onager",
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts c848ae94-ddd8-4f0c-be1a-741d9fbfc77f:f8e33b34-1fa8-410f-8fbd-cddf8fb01dc0",
+          "asset": null,
+          "count": 62,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 209200ac-47fd-4221-a083-62a5c519d916:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "crossbow",
+          "count": 4,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 39237a25-a8d4-471e-a15c-089e7df22ad3:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "lance",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d681a233-0ec4-4ee0-9deb-c29726f38faf:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "kite-shield",
+          "count": 43,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 388ddee5-dea1-41d3-97e2-a4891b30b8a5:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "round-shield",
+          "count": 18,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0ef5b71f-ef9a-46a1-b721-023a3828cc10:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "sword",
+          "count": 20,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 57ea160f-1fb8-4fd3-8a9c-b06ec5c0446b:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "feather-quiver",
+          "count": 32,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 4c6f2819-b213-4946-ad0d-b15296b06de6:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "composite-bow",
+          "count": 28,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 2c4ddddf-412e-4035-9da7-18ec5c1e4a56:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d89b37fb-87cb-4064-b861-5a850b18a564:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 7013450c-33f3-4157-b03a-d303a08c2842:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0742154f-3da3-4f8b-8c17-e8403c43e816:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 6dd96996-bc46-42fe-af89-c3b0944e3755:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts b8d7d0aa-d933-4055-bce6-ec867708e616:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 553f088c-622d-48e4-8edd-71f45f10b685:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts da82656a-1522-4d73-a788-e782ee7e6606:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "spear",
+          "count": 10,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Idle",
+          "asset": null,
+          "count": 49,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Idle",
+          "asset": null,
+          "count": 46,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_enemy_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_enemy_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_enemy_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar background",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar fill",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "120 drifting sun motes and watercolor petals",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        }
+      ]
+    },
+    {
+      "label": "siege-overview",
+      "calls": 71,
+      "triangles": 659795,
+      "lod": {
+        "lod0": 11,
+        "lod1": 89,
+        "lod2": 0,
+        "culled": 0,
+        "animatedActors": 11,
+        "instancedActors": 89,
+        "actorBudget": 16,
+        "outlinedActors": 8,
+        "outlineBudget": 8
+      },
+      "actorIds": [
+        0,
+        45,
+        46,
+        47,
+        35,
+        36,
+        48,
+        37,
+        49,
+        39,
+        29
+      ],
+      "horseDraws": 7,
+      "shieldDraws": 1,
+      "draws": [
+        {
+          "name": "Cobalt watercolor sky with soft sun and cumulus",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Two continuous indigo snow mountain silhouettes",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "512 watercolor meadow and softly winding stone track",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "2000 instanced three dimensional grass clumps with uTime wind",
+          "asset": null,
+          "count": 2000,
+          "pass": "main"
+        },
+        {
+          "name": "400 instanced meadow flowers with uTime wind",
+          "asset": null,
+          "count": 400,
+          "pass": "main"
+        },
+        {
+          "name": "Batched Blender GLB trees windmills banners rocks and marshal tent",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "城防石墙箭垛台阶",
+          "asset": null,
+          "count": 243,
+          "pass": "main"
+        },
+        {
+          "name": "城墙缺口碎石坡",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "双门与可动攻城器械",
+          "asset": null,
+          "count": 42,
+          "pass": "main"
+        },
+        {
+          "name": "攻城车轮",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "燃烧石弹",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "重弩矢",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB battlement-tower/SM_battlement_tower",
+          "asset": "battlement-tower",
+          "count": 6,
+          "pass": "main"
+        },
+        {
+          "name": "GLB military banners and warm gate braziers",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB covered-ram/SM_covered_ram",
+          "asset": "covered-ram",
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB siege-tower/SM_siege_tower",
+          "asset": "siege-tower",
+          "count": 2,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB trebuchet/SM_trebuchet",
+          "asset": "trebuchet",
+          "count": 2,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB trebuchet/Siege_Arm_trebuchet",
+          "asset": "trebuchet",
+          "count": 2,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB mantlet-18deg/SM_mantlet_18deg",
+          "asset": "mantlet-18deg",
+          "count": 12,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB ballista/SM_ballista",
+          "asset": "ballista",
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB ballista/Siege_Arm_ballista",
+          "asset": "ballista",
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB onager/Siege_Arm_onager",
+          "asset": "onager",
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "Siege GLB onager/SM_onager",
+          "asset": "onager",
+          "count": 3,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts c848ae94-ddd8-4f0c-be1a-741d9fbfc77f:f8e33b34-1fa8-410f-8fbd-cddf8fb01dc0",
+          "asset": null,
+          "count": 62,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 209200ac-47fd-4221-a083-62a5c519d916:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "crossbow",
+          "count": 4,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 39237a25-a8d4-471e-a15c-089e7df22ad3:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "lance",
+          "count": 38,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d681a233-0ec4-4ee0-9deb-c29726f38faf:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "kite-shield",
+          "count": 43,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 57ea160f-1fb8-4fd3-8a9c-b06ec5c0446b:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "feather-quiver",
+          "count": 32,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 4c6f2819-b213-4946-ad0d-b15296b06de6:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "composite-bow",
+          "count": 28,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 2c4ddddf-412e-4035-9da7-18ec5c1e4a56:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts d89b37fb-87cb-4064-b861-5a850b18a564:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0742154f-3da3-4f8b-8c17-e8403c43e816:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 7013450c-33f3-4157-b03a-d303a08c2842:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 6dd96996-bc46-42fe-af89-c3b0944e3755:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts b8d7d0aa-d933-4055-bce6-ec867708e616:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 388ddee5-dea1-41d3-97e2-a4891b30b8a5:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "round-shield",
+          "count": 18,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 0ef5b71f-ef9a-46a1-b721-023a3828cc10:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "sword",
+          "count": 20,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts 553f088c-622d-48e4-8edd-71f45f10b685:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "fantasy-horse",
+          "count": 53,
+          "pass": "main"
+        },
+        {
+          "name": "VRM hand equipment and mounts da82656a-1522-4d73-a788-e782ee7e6606:09c86bf8-4e8c-46ff-b712-0c02fe7fa5ca",
+          "asset": "spear",
+          "count": 10,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Idle",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_ally Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Idle",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd hero_enemy Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_hero_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Idle",
+          "asset": null,
+          "count": 49,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_enemy Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Idle",
+          "asset": null,
+          "count": 39,
+          "pass": "main"
+        },
+        {
+          "name": "VRM same-source crowd troop_ally Run",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_BodyHair_soft_outline",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "SM_troop_ally_FaceSkin",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar background",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "LOD health bar fill",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "120 drifting sun motes and watercolor petals",
+          "asset": null,
+          "count": 1,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        },
+        {
+          "name": "Mesh",
+          "asset": null,
+          "count": 0,
+          "pass": "main"
+        }
+      ]
+    }
+  ],
+  "actor": {
+    "modelId": "hero_ally",
+    "state": "Idle",
+    "uuid": "6de47d33-3d3b-473f-be11-7bd5271c503c",
+    "weaponBone": "J_Bip_R_Hand",
+    "shieldBone": "J_Bip_L_Hand",
+    "materials": [
+      {
+        "mesh": "SM_hero_ally_BodyHair",
+        "textured": true,
+        "map": "T_hero_ally_BodyHair",
+        "alphaTest": 0.35,
+        "emissive": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "mesh": "SM_hero_ally_FaceSkin",
+        "textured": true,
+        "map": "T_hero_ally_Face",
+        "alphaTest": 0.35,
+        "emissive": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "label": "Idle",
+      "expected": "Idle",
+      "actual": "Idle",
+      "sameActor": true,
+      "visible": true
+    },
+    {
+      "label": "Run",
+      "expected": "Run",
+      "actual": "Run",
+      "sameActor": true,
+      "visible": true
+    },
+    {
+      "label": "Attack",
+      "expected": "Attack",
+      "actual": "Attack",
+      "sameActor": true,
+      "visible": true
+    },
+    {
+      "label": "Block",
+      "expected": "Block",
+      "actual": "Block",
+      "sameActor": true,
+      "visible": true
+    },
+    {
+      "label": "HitFlash",
+      "expected": "Idle",
+      "actual": "Idle",
+      "sameActor": true,
+      "visible": true
+    },
+    {
+      "label": "Death",
+      "expected": "Death",
+      "actual": "Death",
+      "sameActor": true,
+      "visible": true
+    }
+  ],
+  "mountedFar": {
+    "unitIndex": 0,
+    "mounted": true,
+    "lod": 1,
+    "inFrustum": true,
+    "calls": 32,
+    "horseDraws": 7,
+    "shieldDraws": 1
+  },
+  "layout": {
+    "quickbar": {
+      "x": 10,
+      "y": 78,
+      "right": 198,
+      "bottom": 122,
+      "width": 188,
+      "height": 44
+    },
+    "slots": [
+      {
+        "x": 10,
+        "y": 78,
+        "right": 54,
+        "bottom": 122
+      },
+      {
+        "x": 58,
+        "y": 78,
+        "right": 102,
+        "bottom": 122
+      },
+      {
+        "x": 106,
+        "y": 78,
+        "right": 150,
+        "bottom": 122
+      },
+      {
+        "x": 154,
+        "y": 78,
+        "right": 198,
+        "bottom": 122
+      }
+    ],
+    "status": {
+      "x": 66,
+      "y": 8,
+      "right": 253.40625,
+      "bottom": 74,
+      "width": 187.40625,
+      "height": 66
+    },
+    "command": {
+      "x": 12,
+      "y": 140.390625,
+      "right": 68,
+      "bottom": 196.390625,
+      "width": 56,
+      "height": 56
+    }
+  },
+  "errors": {
+    "console": [],
+    "page": [],
+    "http": [],
+    "requests": []
+  },
+  "checks": {
+    "field100": true,
+    "texturedActor": true,
+    "actionContinuity": true,
+    "quickbarVisible": true,
+    "quickbarInBounds": true,
+    "overworldRendered": true,
+    "siegeRendered": true,
+    "distantHorse": true,
+    "drawCallsUnder95": true,
+    "noErrors": true
+  },
+  "finishedAt": "2026-12-26T08:23:24.302Z",
+  "status": "PASS"
+}

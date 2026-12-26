@@ -358,13 +358,15 @@ export class ChunkManager {
           vec2 terrainPoint = vTerrainWorld;
           float meadow = terrainNoise(terrainPoint * 0.035);
           float wash = terrainNoise(terrainPoint * 0.085 + vec2(19.0, 7.0));
-          vec3 meadowColor = mix(${colorLiteral('#67C96E')}, ${colorLiteral('#8FE07A')}, smoothstep(0.08, 0.85, meadow));
-          meadowColor = mix(meadowColor, ${colorLiteral('#C2E57A')}, smoothstep(0.42, 0.92, wash) * 0.52);
+          vec3 meadowColor = mix(${colorLiteral('#66B96C')}, ${colorLiteral('#88D17A')}, smoothstep(0.08, 0.85, meadow));
+          meadowColor = mix(meadowColor, ${colorLiteral('#C5D991')}, smoothstep(0.42, 0.92, wash) * 0.38);
           float channel = min(abs(terrainPoint.x - 100.0 - sin(terrainPoint.y * 0.045) * 5.0),
             abs(terrainPoint.y - 100.0 - sin(terrainPoint.x * 0.045) * 5.0));
-          float water = 1.0 - smoothstep(2.5, 3.95, channel);
-          float shore = 1.0 - smoothstep(3.4, 6.7, channel + (wash - 0.5) * 0.5);
-          vec3 shoreColor = mix(meadowColor, ${colorLiteral('#EFE0BA')}, shore);
+          float channelWidth = 2.85 + (wash - 0.5) * 0.5;
+          float water = 1.0 - smoothstep(channelWidth - 0.32, channelWidth + 0.58, channel);
+          float shore = smoothstep(channelWidth + 0.18, channelWidth + 1.05, channel)
+            * (1.0 - smoothstep(5.8, 8.2, channel));
+          vec3 shoreColor = mix(meadowColor, ${colorLiteral('#E9D6A7')}, shore * 0.88);
           vec3 riverColor = mix(${colorLiteral('#7CE3F5')}, ${colorLiteral('#38AEE6')}, 1.0 - smoothstep(0.45, 2.75, channel));
           float roadDistance = 10000.0, bridgeDistance = 10000.0;
           for (int i = 0; i < ${roadCount}; i++) {
@@ -378,13 +380,14 @@ export class ChunkManager {
           vec3 terrainColor = mix(shoreColor, riverColor, water);
           terrainColor = mix(terrainColor, ${colorLiteral('#F4E2B5')}, road * mix(1.0, bridge, water));
           vec3 paper = texture2D(map, vMapUv).rgb;
-          diffuseColor.rgb = terrainColor * mix(vec3(1.0), paper, 0.65);
+          diffuseColor.rgb = terrainColor * mix(vec3(1.0), paper, 0.48);
           vec3 waves = texture2D(riverMap, terrainPoint * 0.16 + riverFlow).rgb;
           diffuseColor.rgb *= mix(vec3(1.0), 0.94 + waves * 0.22, flowingWater);
           float ripple = sin(terrainPoint.x * 2.8 + terrainPoint.y * 1.15 + terrainTime * 1.6)
             * sin(terrainPoint.y * 4.3 - terrainTime * 1.1);
           float waveGlint = smoothstep(0.82, 0.99, ripple) * flowingWater;
-          float foamEdge = smoothstep(2.25, 2.95, channel) * (1.0 - smoothstep(3.25, 3.95, channel));
+          float foamEdge = smoothstep(channelWidth - 0.12, channelWidth + 0.18, channel)
+            * (1.0 - smoothstep(channelWidth + 0.7, channelWidth + 1.35, channel));
           float shoreFoam = foamEdge * smoothstep(-0.05, 0.8, sin(terrainPoint.x * 2.1 + terrainPoint.y * 1.7 - terrainTime * 1.5))
             * (1.0 - bridge);
           diffuseColor.rgb = mix(diffuseColor.rgb, ${colorLiteral('#F5FFFF')}, waveGlint * 0.38 + shoreFoam * 0.5);`)
@@ -517,8 +520,8 @@ export class ChunkManager {
         : town.settlementType === 'castle' ? 'fortress' : town.settlementType === 'town' ? 'city' : town.settlementType ?? town.style ?? 'town'
       const townRoot = createMiniatureTown(style, faction, bannerHex)
       townRoot.name = town.id
-      const townScale = style === 'fortress' || style === 'pass' ? 2.2
-        : style === 'village' || style === 'windmill-village' ? 1.8 : 2.6
+      const townScale = style === 'fortress' || style === 'pass' ? 2.85
+        : style === 'village' || style === 'windmill-village' ? 1.72 : 2.35
       townRoot.scale.setScalar(townScale)
       townRoot.traverse((object) => {
         const mesh = object as THREE.Mesh
@@ -551,7 +554,7 @@ export class ChunkManager {
       this.townAnchors.set(town.id, new THREE.Vector3(town.x, height + topY * townScale + 0.12, town.z))
       townAuras.push({
         townId: town.id, x: town.x, y: height + 0.025, z: town.z,
-        radius: style === 'fortress' || style === 'pass' ? 4.6 : style === 'village' || style === 'windmill-village' ? 3.35 : 4.0,
+        radius: style === 'fortress' || style === 'pass' ? 5.0 : style === 'village' || style === 'windmill-village' ? 3.35 : 4.0,
         color: faction === 'player' ? '#C83E37' : bannerHex ?? '#3A8C7D',
       })
     }

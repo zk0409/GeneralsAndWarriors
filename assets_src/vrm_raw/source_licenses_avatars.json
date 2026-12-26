@@ -1,0 +1,968 @@
+{
+  "verifiedDate": "2026-12-26",
+  "officialTermsUrl": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+  "models": [
+    {
+      "id": "AvatarSample_B",
+      "file": "assets_src/vrm_raw/avatars/AvatarSample_B.vrm",
+      "sourceRepo": "pixiv/ChatVRM",
+      "sourceCommit": "b542aa00e19dccf9fc48ba340cf7eee011d2329a",
+      "sourcePath": "public/AvatarSample_B.vrm",
+      "sourceType": "official VRMC_vrm 1.0 sample in pixiv ChatVRM",
+      "sourceUrl": "https://github.com/pixiv/ChatVRM/blob/b542aa00e19dccf9fc48ba340cf7eee011d2329a/public/AvatarSample_B.vrm",
+      "downloadUrl": "https://raw.githubusercontent.com/pixiv/ChatVRM/b542aa00e19dccf9fc48ba340cf7eee011d2329a/public/AvatarSample_B.vrm",
+      "officialVroidHubModelUrl": "https://hub.vroid.com/en/characters/7939147878897061040/models/2292219474373673889",
+      "bytes": 21047556,
+      "sha256": "ffbd8c92a9e67c0a948f69c7a2eec91e5c282c9ae70e9184309fc164d74cbc27",
+      "container": "GLB 2.0",
+      "vrmSpec": "VRMC_vrm 1.0",
+      "triangleCount": 35696,
+      "meshCount": 3,
+      "materialsCount": 18,
+      "skinCount": 3,
+      "fullBodyBoundsMetersYUp": {
+        "min": [
+          -0.6723686456680298,
+          1.6760455423536769e-07,
+          -0.33012717962265015
+        ],
+        "max": [
+          0.6723686456680298,
+          1.5803394317626953,
+          0.17771847546100616
+        ],
+        "size": [
+          1.3447372913360596,
+          1.580339264158141,
+          0.5078456550836563
+        ],
+        "verticesScanned": 132494
+      },
+      "humanoidBoneCount": 54,
+      "humanoidBones": {
+        "hips": {
+          "node": 1
+        },
+        "spine": {
+          "node": 2
+        },
+        "chest": {
+          "node": 3
+        },
+        "upperChest": {
+          "node": 4
+        },
+        "neck": {
+          "node": 9
+        },
+        "head": {
+          "node": 10
+        },
+        "leftEye": {
+          "node": 11
+        },
+        "rightEye": {
+          "node": 12
+        },
+        "leftUpperLeg": {
+          "node": 79
+        },
+        "leftLowerLeg": {
+          "node": 86
+        },
+        "leftFoot": {
+          "node": 94
+        },
+        "leftToes": {
+          "node": 95
+        },
+        "rightUpperLeg": {
+          "node": 96
+        },
+        "rightLowerLeg": {
+          "node": 103
+        },
+        "rightFoot": {
+          "node": 111
+        },
+        "rightToes": {
+          "node": 112
+        },
+        "leftShoulder": {
+          "node": 41
+        },
+        "leftUpperArm": {
+          "node": 42
+        },
+        "leftLowerArm": {
+          "node": 43
+        },
+        "leftHand": {
+          "node": 44
+        },
+        "rightShoulder": {
+          "node": 60
+        },
+        "rightUpperArm": {
+          "node": 61
+        },
+        "rightLowerArm": {
+          "node": 62
+        },
+        "rightHand": {
+          "node": 63
+        },
+        "leftThumbMetacarpal": {
+          "node": 57
+        },
+        "leftThumbProximal": {
+          "node": 58
+        },
+        "leftThumbDistal": {
+          "node": 59
+        },
+        "leftIndexProximal": {
+          "node": 45
+        },
+        "leftIndexIntermediate": {
+          "node": 46
+        },
+        "leftIndexDistal": {
+          "node": 47
+        },
+        "leftMiddleProximal": {
+          "node": 51
+        },
+        "leftMiddleIntermediate": {
+          "node": 52
+        },
+        "leftMiddleDistal": {
+          "node": 53
+        },
+        "leftRingProximal": {
+          "node": 54
+        },
+        "leftRingIntermediate": {
+          "node": 55
+        },
+        "leftRingDistal": {
+          "node": 56
+        },
+        "leftLittleProximal": {
+          "node": 48
+        },
+        "leftLittleIntermediate": {
+          "node": 49
+        },
+        "leftLittleDistal": {
+          "node": 50
+        },
+        "rightThumbMetacarpal": {
+          "node": 76
+        },
+        "rightThumbProximal": {
+          "node": 77
+        },
+        "rightThumbDistal": {
+          "node": 78
+        },
+        "rightIndexProximal": {
+          "node": 64
+        },
+        "rightIndexIntermediate": {
+          "node": 65
+        },
+        "rightIndexDistal": {
+          "node": 66
+        },
+        "rightMiddleProximal": {
+          "node": 70
+        },
+        "rightMiddleIntermediate": {
+          "node": 71
+        },
+        "rightMiddleDistal": {
+          "node": 72
+        },
+        "rightRingProximal": {
+          "node": 73
+        },
+        "rightRingIntermediate": {
+          "node": 74
+        },
+        "rightRingDistal": {
+          "node": 75
+        },
+        "rightLittleProximal": {
+          "node": 67
+        },
+        "rightLittleIntermediate": {
+          "node": 68
+        },
+        "rightLittleDistal": {
+          "node": 69
+        }
+      },
+      "embeddedMeta": {
+        "name": "AvatarSample_B",
+        "version": "1.1",
+        "authors": [
+          "VRoid Project"
+        ],
+        "copyrightInformation": "pixiv Inc.",
+        "contactInformation": "https://www.pixiv.net/support.php?mode=select_vroid",
+        "thumbnailImage": 29,
+        "licenseUrl": "https://vrm.dev/licenses/1.0/",
+        "avatarPermission": "everyone",
+        "allowExcessivelyViolentUsage": true,
+        "allowExcessivelySexualUsage": true,
+        "commercialUsage": "corporation",
+        "allowPoliticalOrReligiousUsage": true,
+        "allowAntisocialOrHateUsage": false,
+        "creditNotation": "unnecessary",
+        "allowRedistribution": true,
+        "modification": "allowModificationRedistribution",
+        "otherLicenseUrl": "https://vroid.pixiv.help/hc/ja/articles/4402394424089-AvatarSample-A-B-C"
+      },
+      "metadataPermissionCheck": {
+        "commercialUsage": "corporation",
+        "commercialUssageName": null,
+        "allowRedistribution": true,
+        "modification": "allowModificationRedistribution",
+        "creditNotation": "unnecessary",
+        "allowAntisocialOrHateUsage": false,
+        "otherLicenseUrl": "https://vroid.pixiv.help/hc/ja/articles/4402394424089-AvatarSample-A-B-C",
+        "licenseName": null,
+        "otherPermissionUrl": null
+      },
+      "officialTerms": {
+        "url": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+        "title": "VRoidPreset_A - Z",
+        "updatedAt": "2026-12-25T15:36:14Z",
+        "isCC0": false,
+        "copyrightWaived": false,
+        "commercialUse": "official page says model files may be used by anyone in any kind of activity, for-profit or not",
+        "creditRequired": false,
+        "modification": "texture and parameter edits; create an original character",
+        "redistribution": "modified model may be uploaded to VRoid Hub and redistributed; modified model may be uploaded to BOOTH for sale",
+        "prohibited": "do not distribute sample model/VRM under Copyright Disclaimer (CC0); do not redistribute sample .vroid/VRM or embedded image data in exchange for a fee; other prohibited conduct in the official terms",
+        "strictEmbeddedMetadataPass": true
+      }
+    },
+    {
+      "id": "AvatarSample_C",
+      "file": "assets_src/vrm_raw/avatars/AvatarSample_C.vrm",
+      "sourceRepo": "madjin/vrm-samples",
+      "sourceCommit": "e16eb187100149a315ad92c3c9968f1d5baa6c7d",
+      "sourcePath": "vroid/stable/AvatarSample_C.vrm",
+      "sourceType": "pinned public mirror of the model linked by official VRoid help center",
+      "sourceUrl": "https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_C.vrm",
+      "downloadUrl": "https://raw.githubusercontent.com/madjin/vrm-samples/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_C.vrm",
+      "officialVroidHubModelUrl": "https://hub.vroid.com/en/characters/1248981995540129234/models/8640547963669442173",
+      "bytes": 13132268,
+      "sha256": "395d5b04696e888f07bc856ae01bf72a974b7e773132c7443dc59d1688045b8a",
+      "container": "GLB 2.0",
+      "vrmSpec": "VRM 0.x",
+      "triangleCount": 26988,
+      "meshCount": 3,
+      "materialsCount": 14,
+      "skinCount": 3,
+      "fullBodyBoundsMetersYUp": {
+        "min": [
+          -0.7916141748428345,
+          -3.192960866726935e-05,
+          -0.15877637267112732
+        ],
+        "max": [
+          0.7926492691040039,
+          1.7561347484588623,
+          0.16973112523555756
+        ],
+        "size": [
+          1.5842634439468384,
+          1.7561666780675296,
+          0.3285074979066849
+        ],
+        "verticesScanned": 920810
+      },
+      "humanoidBoneCount": 54,
+      "humanoidBones": [
+        {
+          "bone": "hips",
+          "node": 3,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftUpperLeg",
+          "node": 79,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightUpperLeg",
+          "node": 91,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLowerLeg",
+          "node": 80,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLowerLeg",
+          "node": 92,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftFoot",
+          "node": 88,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightFoot",
+          "node": 100,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "spine",
+          "node": 4,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "chest",
+          "node": 5,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "neck",
+          "node": 7,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "head",
+          "node": 8,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftShoulder",
+          "node": 31,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightShoulder",
+          "node": 55,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftUpperArm",
+          "node": 32,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightUpperArm",
+          "node": 56,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLowerArm",
+          "node": 33,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLowerArm",
+          "node": 57,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftHand",
+          "node": 34,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightHand",
+          "node": 58,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftToes",
+          "node": 89,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightToes",
+          "node": 101,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftEye",
+          "node": 9,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightEye",
+          "node": 10,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftThumbProximal",
+          "node": 51,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftThumbIntermediate",
+          "node": 52,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftThumbDistal",
+          "node": 53,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftIndexProximal",
+          "node": 35,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftIndexIntermediate",
+          "node": 36,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftIndexDistal",
+          "node": 37,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftMiddleProximal",
+          "node": 43,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftMiddleIntermediate",
+          "node": 44,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftMiddleDistal",
+          "node": 45,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftRingProximal",
+          "node": 47,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftRingIntermediate",
+          "node": 48,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftRingDistal",
+          "node": 49,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLittleProximal",
+          "node": 39,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLittleIntermediate",
+          "node": 40,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLittleDistal",
+          "node": 41,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightThumbProximal",
+          "node": 75,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightThumbIntermediate",
+          "node": 76,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightThumbDistal",
+          "node": 77,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightIndexProximal",
+          "node": 59,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightIndexIntermediate",
+          "node": 60,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightIndexDistal",
+          "node": 61,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightMiddleProximal",
+          "node": 67,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightMiddleIntermediate",
+          "node": 68,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightMiddleDistal",
+          "node": 69,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightRingProximal",
+          "node": 71,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightRingIntermediate",
+          "node": 72,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightRingDistal",
+          "node": 73,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLittleProximal",
+          "node": 63,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLittleIntermediate",
+          "node": 64,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLittleDistal",
+          "node": 65,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "upperChest",
+          "node": 6,
+          "useDefaultValues": true
+        }
+      ],
+      "embeddedMeta": {
+        "version": "",
+        "author": "VRoid",
+        "contactInformation": "",
+        "reference": "",
+        "title": "AvatarSample_C",
+        "texture": 24,
+        "allowedUserName": "Everyone",
+        "violentUssageName": "Allow",
+        "sexualUssageName": "Allow",
+        "commercialUssageName": "Allow",
+        "otherPermissionUrl": "",
+        "licenseName": "Other",
+        "otherLicenseUrl": ""
+      },
+      "metadataPermissionCheck": {
+        "commercialUsage": null,
+        "commercialUssageName": "Allow",
+        "allowRedistribution": null,
+        "modification": null,
+        "creditNotation": null,
+        "allowAntisocialOrHateUsage": null,
+        "otherLicenseUrl": "",
+        "licenseName": "Other",
+        "otherPermissionUrl": ""
+      },
+      "officialTerms": {
+        "url": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+        "title": "VRoidPreset_A - Z",
+        "updatedAt": "2026-12-25T15:36:14Z",
+        "isCC0": false,
+        "copyrightWaived": false,
+        "commercialUse": "official page says model files may be used by anyone in any kind of activity, for-profit or not",
+        "creditRequired": false,
+        "modification": "texture and parameter edits; create an original character",
+        "redistribution": "modified model may be uploaded to VRoid Hub and redistributed; modified model may be uploaded to BOOTH for sale",
+        "prohibited": "do not distribute sample model/VRM under Copyright Disclaimer (CC0); do not redistribute sample .vroid/VRM or embedded image data in exchange for a fee; other prohibited conduct in the official terms",
+        "strictEmbeddedMetadataPass": false
+      }
+    },
+    {
+      "id": "AvatarSample_A",
+      "file": "assets_src/vrm_raw/avatars/AvatarSample_A.vrm",
+      "sourceRepo": "madjin/vrm-samples",
+      "sourceCommit": "e16eb187100149a315ad92c3c9968f1d5baa6c7d",
+      "sourcePath": "vroid/stable/AvatarSample_A.vrm",
+      "sourceType": "pinned public mirror of the model linked by official VRoid help center",
+      "sourceUrl": "https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_A.vrm",
+      "downloadUrl": "https://raw.githubusercontent.com/madjin/vrm-samples/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_A.vrm",
+      "officialVroidHubModelUrl": "https://hub.vroid.com/en/characters/2843975675147313744/models/5644550979324015604",
+      "bytes": 15096320,
+      "sha256": "b86b0b8a66d48911431d6f920a5211a974226f83aa672eca3f3dfade58ac346e",
+      "container": "GLB 2.0",
+      "vrmSpec": "VRM 0.x",
+      "triangleCount": 24854,
+      "meshCount": 3,
+      "materialsCount": 17,
+      "skinCount": 3,
+      "fullBodyBoundsMetersYUp": {
+        "min": [
+          -0.683464765548706,
+          -0.05489712953567505,
+          -0.13628864288330078
+        ],
+        "max": [
+          0.6834984421730042,
+          1.5582036972045898,
+          0.3079202473163605
+        ],
+        "size": [
+          1.3669632077217102,
+          1.613100826740265,
+          0.44420889019966125
+        ],
+        "verticesScanned": 664061
+      },
+      "humanoidBoneCount": 54,
+      "humanoidBones": [
+        {
+          "bone": "hips",
+          "node": 3,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftUpperLeg",
+          "node": 95,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightUpperLeg",
+          "node": 100,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLowerLeg",
+          "node": 96,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLowerLeg",
+          "node": 101,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftFoot",
+          "node": 97,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightFoot",
+          "node": 102,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "spine",
+          "node": 4,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "chest",
+          "node": 5,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "neck",
+          "node": 19,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "head",
+          "node": 20,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftShoulder",
+          "node": 47,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightShoulder",
+          "node": 71,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftUpperArm",
+          "node": 48,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightUpperArm",
+          "node": 72,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLowerArm",
+          "node": 49,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLowerArm",
+          "node": 73,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftHand",
+          "node": 50,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightHand",
+          "node": 74,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftToes",
+          "node": 98,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightToes",
+          "node": 103,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftEye",
+          "node": 21,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightEye",
+          "node": 22,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftThumbProximal",
+          "node": 67,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftThumbIntermediate",
+          "node": 68,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftThumbDistal",
+          "node": 69,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftIndexProximal",
+          "node": 51,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftIndexIntermediate",
+          "node": 52,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftIndexDistal",
+          "node": 53,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftMiddleProximal",
+          "node": 59,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftMiddleIntermediate",
+          "node": 60,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftMiddleDistal",
+          "node": 61,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftRingProximal",
+          "node": 63,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftRingIntermediate",
+          "node": 64,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftRingDistal",
+          "node": 65,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLittleProximal",
+          "node": 55,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLittleIntermediate",
+          "node": 56,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "leftLittleDistal",
+          "node": 57,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightThumbProximal",
+          "node": 91,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightThumbIntermediate",
+          "node": 92,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightThumbDistal",
+          "node": 93,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightIndexProximal",
+          "node": 75,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightIndexIntermediate",
+          "node": 76,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightIndexDistal",
+          "node": 77,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightMiddleProximal",
+          "node": 83,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightMiddleIntermediate",
+          "node": 84,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightMiddleDistal",
+          "node": 85,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightRingProximal",
+          "node": 87,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightRingIntermediate",
+          "node": 88,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightRingDistal",
+          "node": 89,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLittleProximal",
+          "node": 79,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLittleIntermediate",
+          "node": 80,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "rightLittleDistal",
+          "node": 81,
+          "useDefaultValues": true
+        },
+        {
+          "bone": "upperChest",
+          "node": 6,
+          "useDefaultValues": true
+        }
+      ],
+      "embeddedMeta": {
+        "version": "",
+        "author": "VRoid",
+        "contactInformation": "",
+        "reference": "",
+        "title": "AvatarSample_A",
+        "texture": 27,
+        "allowedUserName": "Everyone",
+        "violentUssageName": "Allow",
+        "sexualUssageName": "Allow",
+        "commercialUssageName": "Allow",
+        "otherPermissionUrl": "",
+        "licenseName": "Other",
+        "otherLicenseUrl": ""
+      },
+      "metadataPermissionCheck": {
+        "commercialUsage": null,
+        "commercialUssageName": "Allow",
+        "allowRedistribution": null,
+        "modification": null,
+        "creditNotation": null,
+        "allowAntisocialOrHateUsage": null,
+        "otherLicenseUrl": "",
+        "licenseName": "Other",
+        "otherPermissionUrl": ""
+      },
+      "officialTerms": {
+        "url": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+        "title": "VRoidPreset_A - Z",
+        "updatedAt": "2026-12-25T15:36:14Z",
+        "isCC0": false,
+        "copyrightWaived": false,
+        "commercialUse": "official page says model files may be used by anyone in any kind of activity, for-profit or not",
+        "creditRequired": false,
+        "modification": "texture and parameter edits; create an original character",
+        "redistribution": "modified model may be uploaded to VRoid Hub and redistributed; modified model may be uploaded to BOOTH for sale",
+        "prohibited": "do not distribute sample model/VRM under Copyright Disclaimer (CC0); do not redistribute sample .vroid/VRM or embedded image data in exchange for a fee; other prohibited conduct in the official terms",
+        "strictEmbeddedMetadataPass": false
+      }
+    }
+  ],
+  "officialTermsSummary": {
+    "isCC0": false,
+    "copyrightWaived": false,
+    "commercialUse": "Permitted for-profit or non-profit use for AvatarSample_A/B/C, subject to model conditions.",
+    "creditRequired": false,
+    "modification": "Texture and parameter modifications to create an original 3D character are permitted.",
+    "redistribution": "Modified models may be uploaded to VRoid Hub and redistributed; modified models may be sold on BOOTH.",
+    "prohibited": "Do not distribute the sample model/VRM under a Copyright Disclaimer (CC0) redistribution setting; do not redistribute sample .vroid/VRM or embedded image data in exchange for a fee; comply with the remaining prohibited-conduct terms.",
+    "source": "https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z",
+    "updatedAt": "2026-12-25T15:36:14Z",
+    "policyExplainer": "https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use"
+  },
+  "strictMetaAuditSummary": {
+    "AvatarSample_B": "PASS for embedded VRMC_vrm commercialUsage=corporation, allowRedistribution=true, modification=allowModificationRedistribution, creditNotation=unnecessary; separately preserve the model-linked VRoid conditions and their fee/CC0 restrictions.",
+    "AvatarSample_C": "FAIL metadata-only audit: legacy VRM0 commercialUssageName=Allow, licenseName=Other, otherLicenseUrl empty; no explicit embedded modification, redistribution, or credit fields. Official VRoid terms give additional rights/conditions; not equivalent to B metadata.",
+    "AvatarSample_A": "FAIL metadata-only audit for same reason as C; retained only as the requested alternate and is not a better permissions fit."
+  }
+}

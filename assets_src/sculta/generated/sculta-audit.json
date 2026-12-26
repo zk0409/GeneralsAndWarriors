@@ -1,0 +1,300 @@
+{
+  "generator": "sculta-3d@0.5.1",
+  "source": "assets_src/sculta/knight_kite.sculta",
+  "sourceSha256": "b65264d43652fcaced03f080dd0c1f55d1eddd8578e4bbfbd4d2517fa34c4d85",
+  "strict": true,
+  "booleanApproximate": false,
+  "triangles": 724,
+  "bytes": 86728,
+  "parts": {
+    "backing": {
+      "verts": 144,
+      "edges": 288,
+      "faces": 146,
+      "tris": 284,
+      "euler": 2,
+      "genus": 0,
+      "watertight": true,
+      "consistent_winding": true,
+      "non_manifold_edges": 0,
+      "non_manifold_verts": 0,
+      "boundary_edges": 0,
+      "degenerate_faces": 0,
+      "nan_verts": 0,
+      "components": 1,
+      "signed_volume": 0.016339316683668198,
+      "volume": 0.016339316683668198,
+      "surface_area": 0.8434442369330455,
+      "bbox_min": [
+        -0.27629835705996175,
+        -0.058,
+        -0.5207691044719988
+      ],
+      "bbox_max": [
+        0.27629835705996175,
+        -0.014,
+        0.4595139638354233
+      ],
+      "size": [
+        0.5525967141199235,
+        0.044000000000000004,
+        0.9802830683074221
+      ],
+      "tags": {
+        "back": 1,
+        "bevel": 72,
+        "bevel_corner": 48,
+        "front": 1,
+        "side": 24
+      }
+    },
+    "crest": {
+      "verts": 26,
+      "edges": 39,
+      "faces": 15,
+      "tris": 48,
+      "euler": 2,
+      "genus": 0,
+      "watertight": true,
+      "consistent_winding": true,
+      "non_manifold_edges": 0,
+      "non_manifold_verts": 0,
+      "boundary_edges": 0,
+      "degenerate_faces": 0,
+      "nan_verts": 0,
+      "components": 1,
+      "signed_volume": 0.0010772299999999996,
+      "volume": 0.0010772299999999996,
+      "surface_area": 0.141328009075049,
+      "bbox_min": [
+        -0.175,
+        -0.089,
+        -0.33
+      ],
+      "bbox_max": [
+        0.175,
+        -0.067,
+        0.35
+      ],
+      "size": [
+        0.35,
+        0.021999999999999992,
+        0.6799999999999999
+      ],
+      "tags": {
+        "back": 1,
+        "front": 1,
+        "side": 13
+      }
+    },
+    "enamel": {
+      "verts": 144,
+      "edges": 288,
+      "faces": 146,
+      "tris": 284,
+      "euler": 2,
+      "genus": 0,
+      "watertight": true,
+      "consistent_winding": true,
+      "non_manifold_edges": 0,
+      "non_manifold_verts": 0,
+      "boundary_edges": 0,
+      "degenerate_faces": 0,
+      "nan_verts": 0,
+      "components": 1,
+      "signed_volume": 0.00833311674171137,
+      "volume": 0.00833311674171137,
+      "surface_area": 0.6538645220277224,
+      "bbox_min": [
+        -0.2432693525684473,
+        -0.074,
+        -0.4745046413102974
+      ],
+      "bbox_max": [
+        0.2432693525684473,
+        -0.046,
+        0.41815770709023525
+      ],
+      "size": [
+        0.4865387051368946,
+        0.027999999999999997,
+        0.8926623484005327
+      ],
+      "tags": {
+        "back": 1,
+        "bevel": 72,
+        "bevel_corner": 48,
+        "front": 1,
+        "side": 24
+      }
+    },
+    "grip": {
+      "verts": 24,
+      "edges": 42,
+      "faces": 20,
+      "tris": 44,
+      "euler": 2,
+      "genus": 0,
+      "watertight": true,
+      "consistent_winding": true,
+      "non_manifold_edges": 0,
+      "non_manifold_verts": 0,
+      "boundary_edges": 0,
+      "degenerate_faces": 0,
+      "nan_verts": 0,
+      "components": 1,
+      "signed_volume": 0.00027441920174798277,
+      "volume": 0.00027441920174798277,
+      "surface_area": 0.036891553384956956,
+      "bbox_min": [
+        -0.10058845726811991,
+        -0.023,
+        0.017000000000000005
+      ],
+      "bbox_max": [
+        0.10058845726811991,
+        0.0705884572681199,
+        0.053000000000000005
+      ],
+      "size": [
+        0.20117691453623981,
+        0.0935884572681199,
+        0.036000000000000004
+      ],
+      "tags": {
+        "cap_end": 1,
+        "cap_start": 1,
+        "tube": 18
+      }
+    },
+    "jewel": {
+      "verts": 12,
+      "edges": 20,
+      "faces": 10,
+      "tris": 20,
+      "euler": 2,
+      "genus": 0,
+      "watertight": true,
+      "consistent_winding": true,
+      "non_manifold_edges": 0,
+      "non_manifold_verts": 0,
+      "boundary_edges": 0,
+      "degenerate_faces": 0,
+      "nan_verts": 0,
+      "components": 1,
+      "signed_volume": 0.0000990433728,
+      "volume": 0.0000990433728,
+      "surface_area": 0.014123211773536455,
+      "bbox_min": [
+        -0.046,
+        -0.10200000000000001,
+        0.066
+      ],
+      "bbox_max": [
+        0.046,
+        -0.06999999999999999,
+        0.174
+      ],
+      "size": [
+        0.092,
+        0.032000000000000015,
+        0.10799999999999998
+      ],
+      "tags": {
+        "bottom": 1,
+        "loft": 8,
+        "top": 1
+      }
+    },
+    "strap": {
+      "verts": 24,
+      "edges": 42,
+      "faces": 20,
+      "tris": 44,
+      "euler": 2,
+      "genus": 0,
+      "watertight": true,
+      "consistent_winding": true,
+      "non_manifold_edges": 0,
+      "non_manifold_verts": 0,
+      "boundary_edges": 0,
+      "degenerate_faces": 0,
+      "nan_verts": 0,
+      "components": 1,
+      "signed_volume": 0.00014869309772817316,
+      "volume": 0.00014869309772817316,
+      "surface_area": 0.025546445874850516,
+      "bbox_min": [
+        -0.08712435565298214,
+        -0.024,
+        -0.194
+      ],
+      "bbox_max": [
+        0.08712435565298214,
+        0.059124355652982144,
+        -0.16599999999999998
+      ],
+      "size": [
+        0.17424871130596428,
+        0.08312435565298215,
+        0.028000000000000025
+      ],
+      "tags": {
+        "cap_end": 1,
+        "cap_start": 1,
+        "tube": 18
+      }
+    }
+  },
+  "lint": {
+    "clean": false,
+    "contacts": [
+      {
+        "a": "backing",
+        "b": "enamel",
+        "kind": "Intersecting",
+        "min_distance": 0
+      },
+      {
+        "a": "backing",
+        "b": "grip",
+        "kind": "Intersecting",
+        "min_distance": 0
+      },
+      {
+        "a": "backing",
+        "b": "strap",
+        "kind": "Intersecting",
+        "min_distance": 0
+      },
+      {
+        "a": "crest",
+        "b": "enamel",
+        "kind": "Intersecting",
+        "min_distance": 0
+      },
+      {
+        "a": "crest",
+        "b": "jewel",
+        "kind": "Intersecting",
+        "min_distance": 0
+      },
+      {
+        "a": "enamel",
+        "b": "jewel",
+        "kind": "Intersecting",
+        "min_distance": 0
+      }
+    ],
+    "critique": "lint[WARN|PART_INTERSECTION]: backing<->enamel: parts volumetrically interpenetrate (add clearance or boolean-union)",
+    "findings": [
+      {
+        "code": "PART_INTERSECTION",
+        "message": "parts volumetrically interpenetrate (add clearance or boolean-union)",
+        "part": "backing<->enamel",
+        "severity": "warn"
+      }
+    ],
+    "text": "LINT: 1 finding(s)\n- [WARN|PART_INTERSECTION] backing<->enamel: parts volumetrically interpenetrate (add clearance or boolean-union)\ncontacts: backing<->enamel=INTERSECTING, backing<->grip=INTERSECTING, backing<->strap=INTERSECTING, crest<->enamel=INTERSECTING, crest<->jewel=INTERSECTING, enamel<->jewel=INTERSECTING"
+  }
+}

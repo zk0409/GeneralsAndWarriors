@@ -164,8 +164,8 @@ export function createMiniatureTown(
   const root = new THREE.Group()
   const fortress = style === 'castle' || style === 'fortress' || style === 'pass'
   const camp = style === 'bandit' || style === 'banditCamp'
-  const village = style === 'village'
   const windmill = style === 'windmill' || style === 'windmill-village' || style === 'windmillVillage'
+  const village = style === 'village' || windmill
   const modularAsset = camp ? undefined : fortress ? 'ivory-fortress'
     : windmill ? 'windmill-village' : village ? 'storybook-village' : 'storybook-city'
   if (modularAsset) {
@@ -210,7 +210,7 @@ export function createMiniatureTown(
       return root
     }
   }
-  const kind = fortress ? 'fortress' : camp ? 'camp' : village ? 'village' : 'city'
+  const kind = fortress ? 'fortress' : camp ? 'camp' : windmill ? 'windmill' : village ? 'village' : 'city'
   const stone = new THREE.Color(fortress ? '#E8E6DA' : '#F1E7D2')
   const roof = new THREE.Color(fortress ? '#68C3DA' : '#E9785A')
   const timber = new THREE.Color('#986C45')
@@ -233,19 +233,31 @@ export function createMiniatureTown(
     }
     flags.push([0, 1.57, -0.76])
   } else if (village) {
-    // 农舍、谷仓、风车与矮木栅采用独立轮廓。
+    // 农舍、谷仓与矮木栅组成村庄剪影；风车主体只出现在风车村。
     for (const [x, z, height] of [[-0.68, 0.31, 0.40], [0.10, 0.55, 0.44], [0.61, -0.26, 0.57], [-0.51, -0.54, 0.48]]) {
       parts.push(
         { geometry: boxGeometry(0.57, height, 0.47), position: new THREE.Vector3(x, height / 2, z), color: stone },
         { geometry: coneGeometry(0.48, 0.33, 4), position: new THREE.Vector3(x, height + 0.16, z), rotation: new THREE.Euler(0, Math.PI / 4, 0), color: roof },
       )
     }
-    parts.push(
-      { geometry: cylinderGeometry(0.14, 0.24, 0.95, 6), position: new THREE.Vector3(0.02, 0.48, -0.55), color: stone },
-      { geometry: coneGeometry(0.26, 0.32, 6), position: new THREE.Vector3(0.02, 1.11, -0.55), color: roof },
-    )
-    for (const rotation of [Math.PI / 4, -Math.PI / 4]) {
-      parts.push({ geometry: boxGeometry(0.10, 1.02, 0.04), position: new THREE.Vector3(0.02, 0.97, -0.28), rotation: new THREE.Euler(0, 0, rotation), color: canvas })
+    if (windmill) {
+      parts.push(
+        { geometry: cylinderGeometry(0.14, 0.24, 0.95, 6), position: new THREE.Vector3(0.02, 0.48, -0.55), color: stone },
+        { geometry: coneGeometry(0.26, 0.32, 6), position: new THREE.Vector3(0.02, 1.11, -0.55), color: roof },
+      )
+      const rotor = new THREE.Group()
+      rotor.name = 'Windmill_Blades'
+      rotor.userData.isWindmillRotor = true
+      rotor.position.set(0.02, 0.97, -0.28)
+      const bladeGeometry = boxGeometry(0.10, 1.02, 0.04)
+      const bladeMaterial = getToonMaterial(canvas.getHex())
+      for (const rotation of [Math.PI / 4, -Math.PI / 4]) {
+        const blade = new THREE.Mesh(bladeGeometry, bladeMaterial)
+        blade.rotation.z = rotation
+        blade.castShadow = false
+        rotor.add(blade)
+      }
+      root.add(rotor)
     }
     for (let index = 0; index < 8; index++) {
       parts.push({ geometry: boxGeometry(0.06, 0.32, 0.06), position: new THREE.Vector3(-1 + index * 0.28, 0.16, 1.01), color: timber })

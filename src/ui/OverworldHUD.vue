@@ -136,7 +136,7 @@ const labels = computed(() => {
   const data = snapshot.value
   const area = labelArea.value?.getBoundingClientRect()
   if (!data || !area) return []
-  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager' | 'caravan' | 'hideout' | 'escort'; text: string; flag: string; hostile: boolean; left: number; top: number }> = []
+  const placed: Array<{ id: string; kind: 'town' | 'lord' | 'enemy' | 'villager' | 'caravan' | 'hideout' | 'escort'; text: string; flag: string; hostile: boolean; left: number; top: number; width: number }> = []
   // 任务实体优先排位，防止匪巢或护送商队被同处城门的普通铭牌挤掉。
   const entriesByKind = {
     hideout: data.enemies.filter(e => e.tierLabel === '夜袭'),
@@ -161,17 +161,19 @@ const labels = computed(() => {
         : kind === 'caravan' ? `◆ ${'troopCount' in entry ? entry.troopCount : 0} 护卫 · ${entry.name}`
         : kind === 'villager' ? `商队 · ${entry.name}` : `${entry.name} · ${'troopCount' in entry ? entry.troopCount : 0}人`
       const flag = kind === 'town' ? townColor(entry.id) : 'bannerColor' in entry && entry.bannerColor ? entry.bannerColor : hostile ? '#cc4736' : '#e4c58a'
-      const left = Math.max(area.left, Math.min(area.right - 132, entry.x - 66))
+      const width = Math.min(kind === 'town' ? 168 : 144, 34 + Array.from(text).length * (kind === 'town' ? 10 : 9))
+      const left = Math.max(area.left, Math.min(area.right - width, entry.x - width / 2))
       for (const shift of [0, -28, 28, -56, 56]) {
         const top = entry.y - 28 + shift
         if (top < area.top || top + 28 > area.bottom) continue
         if (left < area.left + 214 && top < area.top + (objectivesCollapsed.value ? 50 : area.height - 54)) continue
-        if (left + 132 > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
-        if (left + 132 > area.right - 174 && top + 44 > area.bottom - 100) continue
+        if (left + width > area.right - 150 && top < area.top + (mapCollapsed.value ? 50 : 140)) continue
+        if (left + width > area.right - 174 && top + 44 > area.bottom - 100) continue
         if (left < area.left + 228 && top + 44 > area.bottom - 58) continue
-        if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + 132 > area.left + 228 && top + 28 > area.bottom - 54) continue
-        if (placed.some(other => Math.abs(left - other.left) < 134 && Math.abs(top - other.top) < 32)) continue
-        placed.push({ id: entry.id, kind, text, flag, hostile, left, top })
+        if ((game.playerCaravans.length || latestReport.value) && left < area.right - 174 && left + width > area.left + 228 && top + 28 > area.bottom - 54) continue
+        if (placed.some(other => Math.abs((left + width / 2) - (other.left + other.width / 2)) < (width + other.width) / 2 + 8
+          && Math.abs(top - other.top) < 30)) continue
+        placed.push({ id: entry.id, kind, text, flag, hostile, left, top, width })
         break
       }
     }
@@ -416,7 +418,7 @@ onBeforeUnmount(() => window.clearTimeout(snapshotTimer))
     </aside>
     <div ref="labelArea" class="label-area absolute" :style="{ top: game.urgentDefenseAlerts.length ? `calc(var(--t) + ${politicsBannerAlertOffset}px)` : undefined }" aria-hidden="true" />
     <template v-for="label in labels" :key="label.id">
-      <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="world-label pointer-events-auto absolute min-h-6 w-auto min-w-0 max-w-[180px] px-2.5 py-0.5 text-[11px] leading-4 whitespace-nowrap" :class="{ primary: label.hostile || label.kind === 'hideout', secondary: label.kind !== 'town' }" :style="{ left: `${label.left}px`, top: `${label.top}px`, '--label-accent': label.flag }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
+      <button v-if="['town','lord','hideout','escort'].includes(label.kind)" class="world-label pointer-events-auto absolute min-h-6 w-auto min-w-0 max-w-[168px] px-2 py-0.5 text-[11px] leading-4 whitespace-nowrap" :class="{ primary: label.hostile || label.kind === 'hideout', secondary: label.kind !== 'town' }" :style="{ left: `${label.left}px`, top: `${label.top}px`, '--label-accent': label.flag }" @click="label.kind === 'lord' ? scene.approachLord(label.id) : travel(label.id)">
         <i class="faction-shield mr-1 inline-flex size-3.5 items-center justify-center rounded-[4px] border border-[#fff4ce] text-[8px] leading-none" :style="{ backgroundColor: label.flag }" aria-hidden="true">⬟</i>{{ label.hostile ? '⚔ ' : '' }}{{ label.text }}
         <b v-if="label.kind === 'town' && world.townStates[label.id]?.hasTournament" class="block text-[#795118]">🏆 比武</b>
         <b v-if="label.kind === 'hideout'" class="block text-[#795118]">{{ night ? '夜袭' : '入夜突袭 · 20 时' }}</b>
@@ -461,10 +463,11 @@ header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 5
   gap: 1px;
   min-height: 24px;
   overflow: visible;
-  border: 1px solid color-mix(in srgb, var(--label-accent, #d8b86f) 72%, #fff4ce);
+  border: 1px solid color-mix(in srgb, var(--label-accent, #d8b86f) 48%, #fff4ce);
   border-radius: 999px;
-  background: rgb(255 250 236 / 82%);
-  box-shadow: 0 2px 8px rgb(84 65 35 / 18%), inset 0 1px rgb(255 255 255 / 85%);
+  background: rgb(255 250 236 / 72%);
+  box-shadow: 0 1px 5px rgb(84 65 35 / 12%), inset 0 1px rgb(255 255 255 / 78%);
+  backdrop-filter: blur(3px);
   color: #4d5360;
   white-space: nowrap;
   transform: translateZ(0);
@@ -478,12 +481,12 @@ header { top: var(--t); left: var(--l); right: calc(var(--r) + 154px); height: 5
 }
 .world-label.primary {
   color: #8e443b;
-  border-color: #d99568;
-  background: rgb(255 243 230 / 88%);
+  border-color: #d9ad88;
+  background: rgb(255 243 230 / 76%);
 }
 .world-label.secondary {
-  opacity: .72;
-  transform: scale(.92);
+  opacity: .68;
+  transform: scale(.88);
   transform-origin: center bottom;
 }
 .faction-shield {

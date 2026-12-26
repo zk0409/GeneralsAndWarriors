@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
       <span v-if="hero.couchedCooldown > 0" class="relative z-10 ml-1">{{ hero.couchedCooldown.toFixed(1) }}s 重整</span>
       <i v-if="hero.couchedCooldown > 0" class="lance-cooldown" :style="{ transform: `scaleX(${hero.couchedCooldown / 3.5})` }" />
     </button>
-    <div v-if="!battleState.heroDown" class="weapon-quickbar pointer-events-auto absolute z-20 flex -translate-x-1/2 gap-1">
+    <div v-if="!battleState.heroDown" class="weapon-quickbar pointer-events-auto absolute z-20 flex gap-1">
       <button v-for="{ slot, index } in weaponSlots" :key="index" class="weapon-slot relative flex min-w-12 flex-col items-center justify-center px-1 text-[9px]"
         :aria-pressed="hero.activeWeaponSlot === index" :disabled="!slot || (slot.weapon === 'shield' && hero.shieldBroken)" :title="slot?.name"
         @click="scene.selectWeaponSlot(index)">
@@ -553,12 +553,13 @@ onBeforeUnmount(() => {
 }
 .lance-cooldown { position:absolute; inset:0; transform-origin:left; background:#e9786c55; }
 .weapon-quickbar {
-  left:max(12px,var(--safe-area-left));
+  left:max(10px,var(--safe-area-left));
   top:calc(max(8px,var(--safe-area-top)) + 82px);
   bottom:auto;
   transform:none;
 }
 .weapon-slot {
+  flex-shrink:0;
   min-width:44px;
   width:44px;
   height:44px;

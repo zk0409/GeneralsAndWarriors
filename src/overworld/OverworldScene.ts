@@ -115,7 +115,8 @@ export class OverworldScene {
     height: number,
   ) {
     this.scene.background = new THREE.Color('#CBE8FA')
-    this.scene.fog = new THREE.FogExp2('#CBE8FA', 0.0044)
+    // 稍薄的远雾保留微缩纵深，同时让远处城堡轮廓与旗色更清楚。
+    this.scene.fog = new THREE.FogExp2('#CBE8FA', 0.0038)
     // 天穹、两层山脊与远处薄雾共用一批；俯视镜头下映入地图边缘的留白区。
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,

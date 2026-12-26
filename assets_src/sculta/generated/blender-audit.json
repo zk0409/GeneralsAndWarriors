@@ -1,0 +1,44 @@
+{
+  "source": "assets_src/sculta/knight_kite.sculta",
+  "generator": "sculta-3d@0.5.1",
+  "postProcessor": "Blender 5.3.1",
+  "file": "public/models/equipment/sculta_kite_shield.glb",
+  "bytes": 59924,
+  "triangles": 724,
+  "materials": 1,
+  "meshes": 1,
+  "nodes": [
+    "ASSET_sculta-kite-shield-v51",
+    "SM_sculta_kite_shield-v51"
+  ],
+  "pivot": "grip center at world origin",
+  "bounds": {
+    "x": [
+      -0.2762983441352844,
+      0.2762983441352844
+    ],
+    "y": [
+      -0.14899998903274536,
+      0.023588456213474274
+    ],
+    "z": [
+      -0.5207691192626953,
+      0.45951396226882935
+    ]
+  },
+  "sourceParts": [
+    "backing.003",
+    "crest.003",
+    "enamel.003",
+    "grip.003",
+    "jewel.003",
+    "strap.003"
+  ],
+  "vertexColorAttribute": "Color / CORNER",
+  "multiview": [
+    "output/blender/sculta-shield-front.png",
+    "output/blender/sculta-shield-back.png",
+    "output/blender/sculta-shield-side.png",
+    "output/blender/sculta-shield-three-quarter.png"
+  ]
+}

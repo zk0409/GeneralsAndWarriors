@@ -1,630 +1,266 @@
-import * as THREE from 'three'
-import {
-  modelRegistry,
-  type AnimatedModelInstance,
-  type ModelAnimationState,
-} from '../assets/ModelRegistry'
+﻿import * as THREE from 'three'
+import { modelRegistry, type ActorModelId, type AnimatedModelInstance, type ModelAnimationState } from '../assets/ModelRegistry'
 import balanceData from '../config/balance.json'
-import {
-  createLod0Unit,
-  getLod1Geometry,
-  getLod2Geometry,
-  type Lod0UnitRig,
-  type Lod1Archetype,
-} from '../engine/ProceduralModels'
-import { getOutlineMaterial, getToonMaterial, setOutlinesVisible } from '../engine/ToonMaterialFactory'
-import type { BalanceConfig, LodLevel, LodManagedUnit } from '../types/battle'
+import { createLod0Unit, type Lod0UnitRig } from '../engine/ProceduralModels'
+import type { BalanceConfig, LodManagedUnit } from '../types/battle'
 import type { QualityLevel } from '../types/game'
-import { Lod0InstanceBatches } from './Lod0InstanceBatches'
+import { actorModelId, ActorLodBatches, unitSpeed } from './ActorLodBatches'
+import { ActorEquipmentBatches } from './ActorEquipmentBatches'
 import { LodHealthBars } from './LodHealthBars'
 
 const balance = balanceData as BalanceConfig
-const FACTION_COLOR_VALUES = {
-  // 仅作为轻微阵营滤镜，主体细节来自 LOD 顶点色，避免整身变成红蓝塑料块。
-  player: 0xf4c8d2,
-  enemy: 0xc9d9f5,
-  bandit: 0x4a4e59,
-  neutral: 0xc8eee0,
-} as const
+const ANIMATED_BUDGET: Record<QualityLevel, number> = { high: 16, medium: 10, low: 6 }
+const OUTLINE_BUDGET: Record<QualityLevel, number> = { high: 8, medium: 5, low: 3 }
+interface ActorRecord {
+  instance: AnimatedModelInstance
+  modelId: ActorModelId
+  state: ModelAnimationState
+  deathElapsed: number
+  lastAttackTime: number
+}
 
-// 所有帧内矩阵和视锥工作空间只初始化一次，供整个管理器重复使用。
-const worldUp = new THREE.Vector3(0, 1, 0)
-
+// 旧逻辑 rig 只提供装备、马与战斗数据；人物始终使用同源 UV 动漫资产。
 export class LODManager {
-  private readonly lod0Rigs: Lod0UnitRig[]
-  private readonly lod0Pools = new Map<string, Lod0UnitRig[]>()
-  private readonly lod0Instances: Lod0InstanceBatches
+  private readonly rigs: Lod0UnitRig[]
   private readonly desiredLods: Int8Array
-  private readonly lastLods: Int8Array
-  private readonly candidateIndices: Int32Array
-  private readonly distanceSquared: Float64Array
+  private readonly actors = new Map<number, ActorRecord>()
+  private readonly pendingActorLoads = new Map<number, ActorModelId>()
+  private readonly unavailableActorModels = new Set<ActorModelId>()
+  private readonly parkedActors = new Map<ActorModelId, AnimatedModelInstance[]>()
+  private readonly selectedActors = new Set<number>()
+  private readonly activeActors = new Set<number>()
+  private readonly outlinedActors = new Set<number>()
+  private readonly outlineCandidateIndices: number[] = []
+  private readonly candidateIndices: number[] = []
+  private readonly priorities: Float64Array
   private readonly frustum = new THREE.Frustum()
   private readonly frustumMatrix = new THREE.Matrix4()
   private readonly sphere = new THREE.Sphere()
-  private readonly transform = new THREE.Object3D()
-  private readonly factionColor = new THREE.Color()
-  private readonly white = new THREE.Color(0xffffff)
-  private readonly factionColors = {
-    player: new THREE.Color(FACTION_COLOR_VALUES.player),
-    enemy: new THREE.Color(FACTION_COLOR_VALUES.enemy),
-    bandit: new THREE.Color(FACTION_COLOR_VALUES.bandit),
-    neutral: new THREE.Color(FACTION_COLOR_VALUES.neutral),
-  }
-  private readonly lod1Meshes: Record<Lod1Archetype, THREE.InstancedMesh>
-  private readonly lod2Meshes: { foot: THREE.InstancedMesh; mounted: THREE.InstancedMesh }
+  private readonly cameraPosition = new THREE.Vector3()
+  private readonly sameSourceCrowd: ActorLodBatches
+  private readonly equipment: ActorEquipmentBatches
   private readonly healthBars: LodHealthBars
-  private readonly animatedActors = new Map<number, {
-    instance: AnimatedModelInstance
-    state: ModelAnimationState
-    modelId: 'hero' | 'cavalry'
-    registryRevision: number
-  }>()
-  private readonly pendingActorLoads = new Map<number, 'hero' | 'cavalry'>()
-  private readonly unavailableActorModels = new Map<number, { modelId: 'hero' | 'cavalry'; revision: number }>()
+  private readonly stats = {
+    lod0: 0, lod1: 0, lod2: 0, culled: 0, animatedActors: 0, instancedActors: 0, actorBudget: 16,
+    outlinedActors: 0, outlineBudget: 8,
+  }
   private modelRegistryRevision = modelRegistry.revision
-  private readonly lod1Material = getToonMaterial(0xffffff, { vertexColors: true })
-  private readonly lod0Material = getToonMaterial(0xffffff)
-  private readonly lod0VertexColorMaterial = getToonMaterial(0xffffff, { vertexColors: true })
-  private readonly outlineMaterial = getOutlineMaterial()
-  private readonly lod1Interval = 1 / balance.lod.lod1UpdateHz
-  private readonly lod2Interval = 1 / balance.lod.lod2UpdateHz
-  private quality: QualityLevel
   private qualityCap: number | undefined
   private outlineEnabled = true
-  private lod1Elapsed = Number.POSITIVE_INFINITY
-  private lod2Elapsed = Number.POSITIVE_INFINITY
-  private readonly stats = { lod0: 0, lod1: 0, lod2: 0, culled: 0 }
+  private elapsed = 0
   private disposed = false
 
-  constructor(
-    private readonly scene: THREE.Scene,
-    private readonly units: readonly LodManagedUnit[],
-    quality: QualityLevel = 'high',
-  ) {
-    this.quality = quality
+  constructor(private readonly scene: THREE.Scene, private readonly units: readonly LodManagedUnit[], private quality: QualityLevel = 'high') {
     this.desiredLods = new Int8Array(units.length)
     this.desiredLods.fill(-1)
-    this.lastLods = new Int8Array(units.length)
-    this.lastLods.fill(-1)
-    this.candidateIndices = new Int32Array(units.length)
-    this.distanceSquared = new Float64Array(units.length)
-    this.lod0Rigs = new Array<Lod0UnitRig>(units.length)
-
-    for (let index = 0; index < units.length; index++) {
-      const unit = units[index]!
-      const signature = this.appearanceSignature(unit)
-      const rig = unit.rig ?? createLod0Unit(unit, this.outlineEnabled)
+    this.priorities = new Float64Array(units.length)
+    this.rigs = units.map(unit => {
+      const rig = unit.rig ?? createLod0Unit(unit, false)
       rig.root.visible = false
-      for (const part of rig.meshes) part.geometry.clearGroups()
-      // 主角同样只提供动画矩阵，禁止额外挂载几十个独立网格。
+      rig.root.userData.externalVisual = true
       rig.root.removeFromParent()
-      this.lod0Rigs[index] = rig
       unit.rig = rig
-      const pool = this.lod0Pools.get(signature)
-      if (pool) pool.push(rig)
-      else this.lod0Pools.set(signature, [rig])
-    }
-    this.lod0Instances = new Lod0InstanceBatches(
-      scene,
-      units,
-      this.lod0Rigs,
-      this.lod0Material,
-      this.lod0VertexColorMaterial,
-      this.outlineMaterial,
-      Math.max(1, ...Object.values(balance.lod.lod0BudgetCap)),
-    )
+      return rig
+    })
+    this.sameSourceCrowd = new ActorLodBatches(scene, units)
+    this.equipment = new ActorEquipmentBatches(scene, units, this.rigs)
     this.healthBars = new LodHealthBars(scene, units)
-
-    const capacity = Math.max(1, units.length)
-    this.lod1Meshes = {
-      infantry: this.createInstanceMesh(getLod1Geometry('infantry'), this.lod1Material, capacity),
-      shield: this.createInstanceMesh(getLod1Geometry('shield'), this.lod1Material, capacity),
-      archer: this.createInstanceMesh(getLod1Geometry('archer'), this.lod1Material, capacity),
-      cavalry: this.createInstanceMesh(getLod1Geometry('cavalry'), this.lod1Material, capacity),
-    }
-    this.lod2Meshes = {
-      foot: this.createInstanceMesh(getLod2Geometry(false), this.lod1Material, capacity),
-      mounted: this.createInstanceMesh(getLod2Geometry(true), this.lod1Material, capacity),
-    }
-    // 外部骨骼资产只接到双方将领，保留士兵静态 InstancedMesh 的 draw-call 预算。
-    let actorBudget = 2
-    for (let index = 0; index < units.length && actorBudget > 0; index++) {
-      const unit = units[index]!
-      if (!unit.isHero) continue
-      actorBudget--
-      void this.loadAnimatedActor(index, unit, unit.mounted ? 'cavalry' : 'hero')
-    }
   }
 
-  // 每帧更新可见性和低模选择；低模矩阵按配置频率刷新。
-  update(camera: THREE.Camera, focus: THREE.Vector3, deltaSeconds: number): void {
+  update(camera: THREE.Camera, _focus: THREE.Vector3, deltaSeconds: number): void {
     if (this.disposed) return
+    const dt = Math.max(0, Math.min(0.1, deltaSeconds))
+    this.elapsed += dt
     if (this.modelRegistryRevision !== modelRegistry.revision) {
       this.modelRegistryRevision = modelRegistry.revision
       this.unavailableActorModels.clear()
-    }
-    for (let index = 0; index < this.units.length; index++) {
-      const unit = this.units[index]!
-      if (!unit.isHero || this.animatedActors.has(index)) continue
-      const modelId = unit.mounted ? 'cavalry' : 'hero'
-      const unavailable = this.unavailableActorModels.get(index)
-      if (unavailable?.modelId === modelId || this.pendingActorLoads.has(index)) continue
-      void this.loadAnimatedActor(index, unit, modelId)
+      for (const actor of this.actors.values()) actor.instance.dispose()
+      this.actors.clear()
+      this.disposeParked()
     }
     camera.updateMatrixWorld()
+    camera.getWorldPosition(this.cameraPosition)
     this.frustumMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.frustumMatrix)
-
-    const maximumDistanceSquared = balance.lod.lod0MaxDistance ** 2
-    const lod1DistanceSquared = balance.lod.lod1MaxDistance ** 2
-    let candidateCount = 0
-    let heroIndex = -1
-    let rigChanged = false
-
-    // 先确定主将索引，确保他优先占用近景模型预算。
-    for (let index = 0; index < this.units.length; index++) {
-      if (this.units[index]!.isHero) {
-        heroIndex = index
-        break
-      }
-    }
-
-    // 复用球体与距离缓存，集中更新视锥结果和候选单位距离。
+    this.candidateIndices.length = 0
+    this.selectedActors.clear()
+    let culled = 0
+    let farCount = 0
     for (let index = 0; index < this.units.length; index++) {
       const unit = this.units[index]!
-      const currentRig = unit.rig
-      if (currentRig && currentRig !== this.lod0Rigs[index]) {
-        // 援军可能换兵种重建外观；保留 unit.position 原引用并同步到新 root。
-        this.lod0Rigs[index]!.root.visible = false
-        this.lod0Rigs[index]!.root.removeFromParent()
-        currentRig.root.visible = false
-        currentRig.root.position.copy(unit.position)
-        currentRig.root.rotation.y = unit.facing
-        for (const part of currentRig.meshes) part.geometry.clearGroups()
-        setOutlinesVisible(currentRig.root, this.outlineEnabled)
-        currentRig.root.removeFromParent()
-        this.lod0Rigs[index] = currentRig
-        rigChanged = true
+      const replacement = unit.rig
+      if (replacement && replacement !== this.rigs[index]) {
+        this.rigs[index]!.root.removeFromParent()
+        this.rigs[index] = replacement
       }
-      this.desiredLods[index] = -1
-      unit.inFrustum = unit.hp > 0 && this.frustum.intersectsSphere(this.sphere
-        .set(unit.position, unit.mounted ? 2.35 : 1.65))
+      const rig = this.rigs[index]!
+      rig.root.visible = false
+      rig.root.userData.externalVisual = true
+      rig.root.removeFromParent()
+      const dyingActor = this.actors.get(index)
+      const dying = unit.hp <= 0 && !!dyingActor && dyingActor.deathElapsed < 1.35
+      unit.inFrustum = (unit.hp > 0 || dying) && this.frustum.intersectsSphere(this.sphere.set(unit.position, unit.mounted ? 2.4 : 1.7))
       if (!unit.inFrustum) {
-        unit.lod = 2
-        this.lod0Rigs[index]!.root.visible = false
-        this.distanceSquared[index] = Number.POSITIVE_INFINITY
-        continue
-      }
-
-      const dx = unit.position.x - focus.x
-      const dz = unit.position.z - focus.z
-      this.distanceSquared[index] = unit.isHero ? 0 : dx * dx + dz * dz
-    }
-
-    if (heroIndex >= 0 && this.units[heroIndex]!.inFrustum) {
-      this.candidateIndices[candidateCount++] = heroIndex
-    }
-    const firstSortedIndex = candidateCount
-    for (let index = 0; index < this.units.length; index++) {
-      const unit = this.units[index]!
-      if (
-        unit.isHero ||
-        !unit.inFrustum ||
-        this.distanceSquared[index]! > maximumDistanceSquared
-      ) continue
-
-      const distance = this.distanceSquared[index]!
-      let position = candidateCount
-      while (
-        position > firstSortedIndex &&
-        distance < this.distanceSquared[this.candidateIndices[position - 1]!]!
-      ) {
-        this.candidateIndices[position] = this.candidateIndices[position - 1]!
-        position--
-      }
-      this.candidateIndices[position] = index
-      candidateCount++
-    }
-
-    const requestedCap = Math.min(
-      this.qualityCap ?? balance.lod.lod0BudgetCap[this.quality],
-      balance.lod.lod0BudgetCap[this.quality],
-    )
-    const lod0Budget = Math.max(0, Math.min(this.units.length, Math.floor(requestedCap)))
-    const allottedLod0 = Math.min(candidateCount, lod0Budget)
-    for (let index = 0; index < allottedLod0; index++) {
-      const unitIndex = this.candidateIndices[index]!
-      this.desiredLods[unitIndex] = 0
-    }
-
-    let lod0Count = 0
-    let lod1Count = 0
-    let lod2Count = 0
-    let culledCount = 0
-    let membershipChanged = rigChanged
-
-    for (let index = 0; index < this.units.length; index++) {
-      const unit = this.units[index]!
-      let lod: LodLevel
-      if (!unit.inFrustum) {
-        culledCount++
         this.desiredLods[index] = -1
-        if (this.lastLods[index] !== -1) {
-          this.lastLods[index] = -1
-          membershipChanged = true
-        }
+        unit.lod = 2
+        culled++
         continue
       }
-
-      if (this.desiredLods[index] === 0) {
-        lod = 0
-        lod0Count++
-        const rig = this.lod0Rigs[index]!
-        rig.root.visible = false
-        rig.root.position.copy(unit.position)
-        rig.root.rotation.y = unit.facing
-        unit.updateLod0?.(rig, deltaSeconds)
-        // 隐藏骨架仍更新世界矩阵，主角、普通士兵统一写入实例批次。
-        rig.root.updateMatrixWorld(true)
-      } else if (this.distanceSquared[index]! <= lod1DistanceSquared) {
-        lod = 1
-        lod1Count++
-        this.lod0Rigs[index]!.root.visible = false
-      } else {
-        lod = 2
-        lod2Count++
-        this.lod0Rigs[index]!.root.visible = false
+      const distanceSquared = unit.position.distanceToSquared(this.cameraPosition)
+      this.desiredLods[index] = distanceSquared <= balance.lod.lod1MaxDistance ** 2 ? 1 : 2
+      if (this.desiredLods[index] === 2) farCount++
+      // 主角与敌将优先，其余按照相机距离分配；保留少量滞后避免边界反复切换。
+      const general = (unit as LodManagedUnit & { isGeneral?: boolean }).isGeneral === true
+      const keepDeathVisible = dying ? -1e5 : 0
+      this.priorities[index] = (unit.isHero ? -1e9 : general ? -1e6 : keepDeathVisible)
+        + distanceSquared * (this.actors.has(index) ? 0.86 : 1)
+      if ((unit.hp > 0 && distanceSquared <= balance.lod.lod0MaxDistance ** 2) || dying) this.candidateIndices.push(index)
+      rig.root.position.copy(unit.position)
+      rig.root.rotation.y = unit.facing
+      unit.updateLod0?.(rig, dt)
+      rig.root.updateMatrixWorld(true)
+    }
+    this.candidateIndices.sort((a, b) => this.priorities[a]! - this.priorities[b]!)
+    const budget = Math.min(ANIMATED_BUDGET[this.quality], this.qualityCap ?? Number.POSITIVE_INFINITY)
+    for (let i = 0; i < Math.min(budget, this.candidateIndices.length); i++) this.selectedActors.add(this.candidateIndices[i]!)
+    this.reconcileActorPool()
+    this.outlinedActors.clear()
+    this.outlineCandidateIndices.length = 0
+    const outlineBudget = this.outlineEnabled ? OUTLINE_BUDGET[this.quality] : 0
+    if (outlineBudget > 0) {
+      for (const index of this.actors.keys()) {
+        if (this.selectedActors.has(index) && this.desiredLods[index] !== -1) this.outlineCandidateIndices.push(index)
       }
-
-      unit.lod = lod
-      this.desiredLods[index] = lod
-      if (this.lastLods[index] !== lod) {
-        this.lastLods[index] = lod
-        membershipChanged = true
+      // 主角保留清晰轮廓，其余按实际相机距离分配；不减少骨骼演员数量。
+      this.outlineCandidateIndices.sort((a, b) => Number(this.units[b]!.isHero) - Number(this.units[a]!.isHero)
+        || this.units[a]!.position.distanceToSquared(this.cameraPosition) - this.units[b]!.position.distanceToSquared(this.cameraPosition))
+      for (let i = 0; i < Math.min(outlineBudget, this.outlineCandidateIndices.length); i++) {
+        this.outlinedActors.add(this.outlineCandidateIndices[i]!)
       }
     }
-
-    this.stats.lod0 = lod0Count
-    this.stats.lod1 = lod1Count
-    this.stats.lod2 = lod2Count
-    this.stats.culled = culledCount
-
-    this.lod1Elapsed += Math.max(0, deltaSeconds)
-    this.lod2Elapsed += Math.max(0, deltaSeconds)
-    if (membershipChanged || this.lod1Elapsed >= this.lod1Interval) {
-      this.updateLod1()
-      this.lod1Elapsed = 0
+    this.activeActors.clear()
+    for (const [index, actor] of this.actors) {
+      const unit = this.units[index]!
+      const state = this.animationState(unit)
+      actor.instance.root.visible = this.selectedActors.has(index) && this.desiredLods[index] !== -1
+      if (!actor.instance.root.visible) continue
+      if (unit.hp <= 0) actor.deathElapsed += dt
+      else actor.deathElapsed = 0
+      this.activeActors.add(index)
+      this.desiredLods[index] = 0
+      unit.lod = 0
+      actor.instance.root.position.copy(unit.position)
+      actor.instance.root.position.y += unit.mounted ? 0.9 : 0
+      actor.instance.root.rotation.set(0, unit.facing, 0)
+      actor.instance.setEquipment(unit.weapon, unit.mounted)
+      actor.instance.setHitFlash(unit.flashTime && unit.flashTime > 0 ? Math.min(1, unit.flashTime * 9) : 0)
+      actor.instance.setOutlineEnabled(this.outlinedActors.has(index))
+      const action = unit as LodManagedUnit & { attackTime?: number; attackDuration?: number }
+      const attackTime = action.attackTime ?? 0
+      const repeatAttack = state === 'Attack' && actor.state === state && attackTime > actor.lastAttackTime + 0.015
+      if (actor.state !== state || repeatAttack) {
+        // 轻击、重击和弓各自使用战斗系统计算的周期，完整播放同一条挥砍轨道。
+        const attackDuration = action.attackDuration && action.attackDuration > 0 ? action.attackDuration : attackTime
+        actor.instance.setState(state, 0.12, repeatAttack, state === 'Attack' ? attackDuration : undefined)
+        actor.state = state
+      }
+      actor.lastAttackTime = attackTime
+      actor.instance.update(dt)
     }
-    if (membershipChanged || this.lod2Elapsed >= this.lod2Interval) {
-      this.updateLod2()
-      this.lod2Elapsed = 0
+    for (let index = 0; index < this.units.length; index++) {
+      if (this.desiredLods[index] !== -1 && !this.activeActors.has(index)) this.units[index]!.lod = this.desiredLods[index] === 2 ? 2 : 1
     }
-    this.updateAnimatedActors(deltaSeconds)
-    this.lod0Instances.update(this.desiredLods, this.outlineEnabled)
+    const instanced = this.sameSourceCrowd.update(this.desiredLods, this.activeActors, this.elapsed)
+    this.equipment.update(this.desiredLods, this.actors)
     this.healthBars.update(camera)
+    this.stats.lod0 = this.activeActors.size
+    this.stats.lod1 = Math.max(0, instanced - farCount)
+    this.stats.lod2 = Math.min(instanced, farCount)
+    this.stats.culled = culled
+    this.stats.animatedActors = this.activeActors.size
+    this.stats.instancedActors = instanced
+    this.stats.actorBudget = budget
+    this.stats.outlinedActors = this.outlinedActors.size
+    this.stats.outlineBudget = outlineBudget
   }
 
-  // 质量或外部设置改变后仍受最高画质档位预算限制。
-  setQualityCap(cap: number): void {
-    this.qualityCap = Number.isFinite(cap) ? Math.max(0, Math.floor(cap)) : 0
-    this.lastLods.fill(-1)
-  }
-
-  // 切换画质时清除旧预算覆盖，允许近景数量按档位自由升降。
-  setQuality(quality: QualityLevel): void {
-    this.quality = quality
-    this.qualityCap = undefined
-    this.lastLods.fill(-1)
-  }
-
-  // 实时切换全部近景单位模型的描边。
+  setQualityCap(cap: number): void { this.qualityCap = Number.isFinite(cap) ? Math.max(0, Math.floor(cap)) : 0 }
+  setQuality(quality: QualityLevel): void { this.quality = quality; this.qualityCap = undefined }
   setOutlineEnabled(enabled: boolean): void {
     this.outlineEnabled = enabled
-    for (let index = 0; index < this.lod0Rigs.length; index++) {
-      setOutlinesVisible(this.lod0Rigs[index]!.root, enabled)
-    }
-    this.lod0Instances.setOutlineEnabled(enabled)
+    for (const [index, actor] of this.actors) actor.instance.setOutlineEnabled(enabled && this.outlinedActors.has(index))
+    this.stats.outlinedActors = enabled ? this.outlinedActors.size : 0
   }
+  getStats(): typeof this.stats { return this.stats }
 
-  // 返回最近一帧的可见单位和距离层级统计。
-  getStats(): { lod0: number; lod1: number; lod2: number; culled: number } {
-    return this.stats
-  }
-
-  // 只释放当前管理器拥有的几何、材质和实例网格。
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
-    for (const [index, actor] of this.animatedActors) {
-      actor.instance.dispose()
-      const rig = this.lod0Rigs[index]
-      if (rig) {
-        rig.root.userData.externalVisual = false
-        rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
-      }
-    }
-    this.animatedActors.clear()
+    for (const actor of this.actors.values()) actor.instance.dispose()
+    this.actors.clear()
+    this.disposeParked()
     this.pendingActorLoads.clear()
-    for (const rig of this.lod0Rigs) rig.root.removeFromParent()
-    this.lod0Instances.dispose()
-    for (const mesh of Object.values(this.lod1Meshes)) this.disposeInstanceMesh(mesh)
-    for (const mesh of Object.values(this.lod2Meshes)) this.disposeInstanceMesh(mesh)
+    this.sameSourceCrowd.dispose()
+    this.equipment.dispose()
     this.healthBars.dispose()
-    this.lod0Pools.clear()
+    for (const rig of this.rigs) rig.root.removeFromParent()
     modelRegistry.clearCache()
   }
 
-  private async loadAnimatedActor(
-    index: number,
-    unit: LodManagedUnit,
-    modelId: 'hero' | 'cavalry',
-  ): Promise<void> {
+  private reconcileActorPool(): void {
+    for (const [index, actor] of this.actors) {
+      if (!this.selectedActors.has(index) || actor.modelId !== actorModelId(this.units[index]!)) {
+        actor.instance.root.visible = false
+        let pool = this.parkedActors.get(actor.modelId)
+        if (!pool) { pool = []; this.parkedActors.set(actor.modelId, pool) }
+        // 每种配色只留少量待复用实例；活动池仍严格受画质预算限制。
+        if (pool.length < 3) pool.push(actor.instance)
+        else actor.instance.dispose()
+        this.actors.delete(index)
+      }
+    }
+    for (const index of this.selectedActors) {
+      if (this.actors.has(index)) continue
+      const modelId = actorModelId(this.units[index]!)
+      if (this.unavailableActorModels.has(modelId) || this.pendingActorLoads.has(index)) continue
+      const cached = this.parkedActors.get(modelId)?.pop()
+      if (cached) this.assignActor(index, modelId, cached)
+      else void this.loadAnimatedActor(index, modelId)
+    }
+  }
+
+  private async loadAnimatedActor(index: number, modelId: ActorModelId): Promise<void> {
     this.pendingActorLoads.set(index, modelId)
-    const requestRevision = modelRegistry.revision
+    const revision = modelRegistry.revision
     const instance = await modelRegistry.loadAnimatedModel(modelId)
     if (this.pendingActorLoads.get(index) === modelId) this.pendingActorLoads.delete(index)
-    if (requestRevision !== modelRegistry.revision) {
-      instance?.dispose()
-      return
-    }
-    if (!instance) {
-      this.unavailableActorModels.set(index, { modelId, revision: requestRevision })
-      return
-    }
-    if (this.disposed || this.units[index] !== unit
-      || (unit.mounted ? 'cavalry' : 'hero') !== modelId
-      || this.animatedActors.has(index)) {
+    if (!instance) { if (revision === modelRegistry.revision) this.unavailableActorModels.add(modelId); return }
+    if (this.disposed || revision !== modelRegistry.revision || !this.selectedActors.has(index)
+      || actorModelId(this.units[index]!) !== modelId || this.actors.has(index)) {
       instance.dispose()
       return
     }
-    const rig = this.lod0Rigs[index]!
-    rig.root.userData.externalVisual = true
-    rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
-    instance.root.name = `GLB ${modelId} animated actor`
+    this.assignActor(index, modelId, instance)
+  }
+
+  private assignActor(index: number, modelId: ActorModelId, instance: AnimatedModelInstance): void {
+    instance.root.userData.resetActorPose?.()
+    instance.root.name = `VRM animated ${modelId} unit ${this.units[index]!.id}`
     instance.root.visible = false
     this.scene.add(instance.root)
-    this.animatedActors.set(index, { instance, state: 'Idle', modelId, registryRevision: requestRevision })
-  }
-
-  private updateAnimatedActors(deltaSeconds: number): void {
-    for (const [index, actor] of this.animatedActors) {
-      const unit = this.units[index]!
-      const desiredModelId = unit.mounted ? 'cavalry' : 'hero'
-      const unavailable = this.unavailableActorModels.get(index)
-      const unavailableForDesiredModel = unavailable?.modelId === desiredModelId
-        && unavailable.revision === modelRegistry.revision
-      if ((actor.modelId !== desiredModelId || actor.registryRevision !== modelRegistry.revision)
-        && !unavailableForDesiredModel
-        && this.pendingActorLoads.get(index) !== desiredModelId) {
-        void this.replaceAnimatedActor(index, unit, desiredModelId)
-      }
-      const compatible = actor.modelId === desiredModelId && this.isActorCompatible(index, unit, actor)
-      this.setExternalVisual(index, compatible)
-      const visible = (this.desiredLods[index] === 0 && unit.hp > 0) || (unit.isHero && unit.hp <= 0)
-      actor.instance.root.visible = compatible && visible
-      if (!actor.instance.root.visible) continue
-      actor.instance.root.position.copy(unit.position)
-      actor.instance.root.rotation.y = unit.facing
-      actor.instance.root.updateMatrixWorld(true)
-      const state = this.animationState(unit)
-      if (state !== actor.state) {
-        actor.instance.setState(state)
-        actor.state = state
-      }
-      actor.instance.update(deltaSeconds)
-    }
-  }
-
-  private async replaceAnimatedActor(
-    index: number,
-    unit: LodManagedUnit,
-    modelId: 'hero' | 'cavalry',
-  ): Promise<void> {
-    this.pendingActorLoads.set(index, modelId)
-    const requestRevision = modelRegistry.revision
-    const instance = await modelRegistry.loadAnimatedModel(modelId)
-    if (this.pendingActorLoads.get(index) === modelId) this.pendingActorLoads.delete(index)
-    if (requestRevision !== modelRegistry.revision) {
-      instance?.dispose()
-      return
-    }
-    if (!instance) {
-      this.unavailableActorModels.set(index, { modelId, revision: requestRevision })
-      return
-    }
-    if (this.disposed || this.units[index] !== unit
-      || (unit.mounted ? 'cavalry' : 'hero') !== modelId) {
-      instance.dispose()
-      return
-    }
-    const actor = this.animatedActors.get(index)
-    if (!actor) {
-      instance.dispose()
-      return
-    }
-    const previous = actor.instance
-    instance.root.name = `GLB ${modelId} animated actor`
-    instance.root.position.copy(unit.position)
-    instance.root.rotation.y = unit.facing
-    instance.root.visible = false
-    this.scene.add(instance.root)
-    actor.instance = instance
-    actor.modelId = modelId
-    actor.state = 'Idle'
-    actor.registryRevision = requestRevision
-    previous.dispose()
-    this.unavailableActorModels.delete(index)
-  }
-
-  private isActorCompatible(
-    index: number,
-    unit: LodManagedUnit,
-    actor: { instance: AnimatedModelInstance; modelId: 'hero' | 'cavalry' },
-  ): boolean {
-    const profile = actor.instance.battleProfile
-    if (!profile || !actor.instance.hasAnimation('Idle')) return false
-    const animatedUnit = unit as LodManagedUnit & {
-      weaponSubType?: string
-      attackTime?: number
-      blocking?: boolean
-      dodgeTime?: number
-      stagger?: number
-      couchedLance?: boolean
-      velocity?: THREE.Vector3
-      speed?: number
-    }
-    const training = this.lod0Rigs[index]?.root.userData.training === true
-    if (
-      profile.mounted !== unit.mounted
-      || profile.weapon !== unit.weapon
-      || profile.weaponSubType !== animatedUnit.weaponSubType
-      || profile.hasShield !== unit.hasShield
-      || (profile.training ?? false) !== training
-    ) return false
-    if (unit.hp <= 0) return actor.instance.hasAnimation('Death')
-    if (
-      unit.flashTime && unit.flashTime > 0
-      || animatedUnit.blocking
-      || animatedUnit.couchedLance
-      || (animatedUnit.attackTime ?? 0) > 0
-      || (animatedUnit.dodgeTime ?? 0) > 0
-      || (animatedUnit.stagger ?? 0) > 0
-    ) return false
-    const speed = animatedUnit.velocity
-      ? Math.hypot(animatedUnit.velocity.x, animatedUnit.velocity.z)
-      : animatedUnit.speed ?? 0
-    return speed <= 0.55 || actor.instance.hasAnimation('Run')
-  }
-
-  private setExternalVisual(index: number, enabled: boolean): void {
-    const rig = this.lod0Rigs[index]
-    if (!rig || rig.root.userData.externalVisual === enabled) return
-    rig.root.userData.externalVisual = enabled
-    rig.root.userData.visualVersion = (rig.root.userData.visualVersion ?? 0) + 1
+    this.actors.set(index, { instance, state: 'Idle', modelId, deathElapsed: 0, lastAttackTime: 0 })
   }
 
   private animationState(unit: LodManagedUnit): ModelAnimationState {
-    const animatedUnit = unit as LodManagedUnit & {
-      attackTime?: number
-      blocking?: boolean
-      speed?: number
-      velocity?: THREE.Vector3
-    }
+    const action = unit as LodManagedUnit & { attackTime?: number; blocking?: boolean }
     if (unit.hp <= 0) return 'Death'
-    if (animatedUnit.blocking) return 'Block'
-    if ((animatedUnit.attackTime ?? 0) > 0) return 'Attack'
-    const speed = animatedUnit.velocity
-      ? Math.hypot(animatedUnit.velocity.x, animatedUnit.velocity.z)
-      : animatedUnit.speed ?? 0
-    return speed > 0.55 ? 'Run' : 'Idle'
+    if ((action.attackTime ?? 0) > 0) return 'Attack'
+    if (action.blocking) return 'Block'
+    return unitSpeed(unit) > 0.55 ? 'Run' : 'Idle'
   }
 
-  // 初始化时预热 instanceColor，避免第一次渲染产生延迟分配。
-  private createInstanceMesh(
-    geometry: THREE.BufferGeometry,
-    material: THREE.Material,
-    capacity: number,
-  ): THREE.InstancedMesh {
-    const mesh = new THREE.InstancedMesh(geometry, material, capacity)
-    mesh.count = 0
-    mesh.frustumCulled = false
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    for (let index = 0; index < capacity; index++) mesh.setColorAt(index, this.white)
-    if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    this.scene.add(mesh)
-    return mesh
-  }
-
-  // 仅在实例数据准备阶段创建外观键，不在渲染帧中生成字符串。
-  private appearanceSignature(unit: LodManagedUnit): string {
-    const troopId = (unit as LodManagedUnit & { troopId?: string }).troopId
-    return `${unit.faction}:${troopId ?? `${unit.squadType}:${unit.weapon}:${unit.hasShield}:${unit.mounted}:tier${unit.tier}`}:${unit.isHero}`
-  }
-
-  // 把符合兵种外观的单位压紧写入四类低模实例缓冲区。
-  private updateLod1(): void {
-    this.writeLod1('infantry')
-    this.writeLod1('shield')
-    this.writeLod1('archer')
-    this.writeLod1('cavalry')
-  }
-
-  // 每种兵种只扫描固定单位表，按阵营填充位置矩阵和实例色。
-  private writeLod1(archetype: Lod1Archetype): void {
-    const mesh = this.lod1Meshes[archetype]
-    let count = 0
-    for (let index = 0; index < this.units.length; index++) {
-      const unit = this.units[index]!
-      if (this.desiredLods[index] !== 1) continue
-      const unitArchetype: Lod1Archetype = unit.mounted
-        ? 'cavalry'
-        : unit.squadType === 'archer'
-          ? 'archer'
-          : unit.hasShield
-            ? 'shield'
-            : 'infantry'
-      if (unitArchetype !== archetype) continue
-      this.setUnitTransform(unit, unitArchetype === 'cavalry' ? 1.64 : 0.98)
-      mesh.setMatrixAt(count, this.transform.matrix)
-      this.setInstanceFactionColor(mesh, count, unit.faction, 1)
-      count++
-    }
-    mesh.count = count
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  }
-
-  // 远景步兵与骑兵分别合批，统一使用低面数剪影几何。
-  private updateLod2(): void {
-    this.writeLod2(false)
-    this.writeLod2(true)
-  }
-
-  // 远景实例按是否骑乘压紧写入固定容量的共享网格。
-  private writeLod2(mounted: boolean): void {
-    const mesh = mounted ? this.lod2Meshes.mounted : this.lod2Meshes.foot
-    let count = 0
-    for (let index = 0; index < this.units.length; index++) {
-      const unit = this.units[index]!
-      if (this.desiredLods[index] !== 2 || unit.mounted !== mounted) continue
-      this.setUnitTransform(unit, mounted ? 1.64 : 0.98)
-      mesh.setMatrixAt(count, this.transform.matrix)
-      this.setInstanceFactionColor(mesh, count, unit.faction, 1)
-      count++
-    }
-    mesh.count = count
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  }
-
-  // 复用同一变换对象构造骑乘或步行实例矩阵。
-  private setUnitTransform(unit: LodManagedUnit, verticalOffset: number): void {
-    this.transform.position.set(
-      unit.position.x,
-      unit.position.y + verticalOffset,
-      unit.position.z,
-    )
-    this.transform.quaternion.setFromAxisAngle(worldUp, unit.facing)
-    this.transform.scale.set(1, 1, 1)
-    this.transform.updateMatrix()
-  }
-
-  // 阵营颜色和暗化后的血条底色通过同一组复用颜色对象写入。
-  private setInstanceFactionColor(
-    mesh: THREE.InstancedMesh,
-    index: number,
-    faction: LodManagedUnit['faction'],
-    brightness: number,
-  ): void {
-    this.factionColor.copy(this.factionColors[faction]).multiplyScalar(brightness)
-    mesh.setColorAt(index, this.factionColor)
-  }
-
-  // 移除网格并释放由当前实例持有的 GPU 资源。
-  private disposeInstanceMesh(mesh: THREE.InstancedMesh): void {
-    this.scene.remove(mesh)
-    mesh.dispose()
+  private disposeParked(): void {
+    for (const pool of this.parkedActors.values()) for (const instance of pool) instance.dispose()
+    this.parkedActors.clear()
   }
 }

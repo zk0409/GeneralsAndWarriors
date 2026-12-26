@@ -117,8 +117,9 @@ function createShield(rig: Lod0UnitRig, state: UnitEquipmentState, outlined: boo
   if (!state.hasShield || state.weapon === 'bow') return []
   const round = state.weapon === 'dao' && !rig.root.userData.isHero
   const shieldAsset = round ? 'round-shield' : 'kite-shield'
-  const modularGeometry = getModularGeometry(shieldAsset, `SM_${shieldAsset.replaceAll('-', '_')}`)
-  if (modularGeometry) return [addPart(rig.shieldAnchor, modularGeometry, state.color, rig.meshes, outlined)]
+  const modularGeometry = getModularGeometry(shieldAsset)
+  // 鸢盾的珐琅、鎏金纹章与铆钉已在 Blender 中烘成顶点色，避免整盾再乘阵营色。
+  if (modularGeometry) return [addPart(rig.shieldAnchor, modularGeometry, round ? state.color : 0xffffff, rig.meshes, outlined)]
   const surface = round
     ? cylinderGeometry(0.285, 0.285, 0.065, 12)
     : cachedGeometry('shield:kite', () => {
@@ -195,10 +196,10 @@ export function setUnitWeapon(rig: Lod0UnitRig, weapon: WeaponType, hasShield?: 
 }
 
 function modularHorseNodes() {
-  const body = getModularNode('fantasy-horse', 'Horse_Body')
-  const head = getModularNode('fantasy-horse', 'Horse_Head')
-  const tail = getModularNode('fantasy-horse', 'Horse_Tail')
-  const legs = ['Horse_Leg_0_0', 'Horse_Leg_0_1', 'Horse_Leg_1_0', 'Horse_Leg_1_1']
+  const body = getModularNode('fantasy-horse', 'Horse_Body_V51')
+  const head = getModularNode('fantasy-horse', 'Horse_Head_V51')
+  const tail = getModularNode('fantasy-horse', 'Horse_Tail_V51')
+  const legs = ['Horse_Leg_0_0_V51', 'Horse_Leg_0_1_V51', 'Horse_Leg_1_0_V51', 'Horse_Leg_1_1_V51']
     .map((name) => getModularNode('fantasy-horse', name))
   if (!(body instanceof THREE.Mesh) || !(head instanceof THREE.Mesh) || !(tail instanceof THREE.Mesh)
     || !legs.every((leg): leg is THREE.Mesh => leg instanceof THREE.Mesh)) return undefined
@@ -211,7 +212,7 @@ function copyLocalTransform(target: THREE.Object3D, source: THREE.Object3D): voi
   target.scale.copy(source.scale)
 }
 
-// 马身、马头、四蹄和马尾各用一种跨阵营几何，鞍具与马铠并入马身。
+// 七块 Blender 几何跨骑兵共享；四腿保留各自的轮廓、关节枢轴与步态。
 export function createHorse(
   root: THREE.Group,
   meshes: THREE.Mesh[],
@@ -226,6 +227,12 @@ export function createHorse(
   const leather = new THREE.Color('#9B6941')
   // 任一关键节点缺失时整匹马回退，避免混用不同尺寸的身体与关节。
   const modularHorse = modularHorseNodes()
+  // Blender +Y 前方导出为 glTF -Z；整匹马只在装配根统一转向，保留腿部局部枢轴。
+  if (modularHorse) {
+    horseRoot.rotation.y = Math.PI
+    horseRoot.name = 'Mounted fantasy horse V51'
+    horseRoot.userData.modularAssetId = 'fantasy-horse'
+  }
   const bodyGeometry = modularHorse?.body.geometry ?? composeGeometry('horse:body', [
     { geometry: sphereGeometry(0.55, 18, 12), position: new THREE.Vector3(0, 1.05, -0.02), scale: new THREE.Vector3(0.64, 0.82, 1.65), color: coat },
     { geometry: sphereGeometry(0.31, 16, 12), position: new THREE.Vector3(0, 1.35, 0.54), scale: new THREE.Vector3(0.72, 1.03, 0.72), color: coat },
@@ -260,7 +267,7 @@ export function createHorse(
     { geometry: capsuleGeometry(0.055, 0.20, 3, 9), position: new THREE.Vector3(0, 0.10, 0.21), rotation: new THREE.Euler(0.15, 0, 0), color: mane },
     { geometry: capsuleGeometry(0.12, 0.035, 3, 10), position: new THREE.Vector3(0, -0.16, 0.32), scale: new THREE.Vector3(1.2, 0.8, 0.6), color: leather },
   ]), 0xffffff, meshes, outlined)
-  const legGeometry = modularHorse?.legs[0].geometry ?? composeGeometry('horse:leg', [
+  const fallbackLegGeometry = () => composeGeometry('horse:leg', [
     { geometry: capsuleGeometry(0.064, 0.36, 4, 9), position: new THREE.Vector3(0, -0.36, 0), color: coat },
     { geometry: sphereGeometry(0.075, 10, 8), position: new THREE.Vector3(0, -0.65, 0.035), scale: new THREE.Vector3(1, 0.7, 1.25), color: mane },
   ])
@@ -272,7 +279,7 @@ export function createHorse(
       if (source) copyLocalTransform(leg, source)
       else leg.position.set(x, 0.84, z)
       horseRoot.add(leg)
-      const record = addPart(leg, legGeometry, 0xffffff, meshes, false)
+      const record = addPart(leg, source?.geometry ?? fallbackLegGeometry(), 0xffffff, meshes, false)
       record.mesh.userData.noOutline = true
       horseLegs.push(leg)
     }

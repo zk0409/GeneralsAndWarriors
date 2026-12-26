@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "coordinateSystem": "glTF +Y up; Three.js +Z forward",
   "unitScale": 1,
   "material": "Shared toon-ready vertex color",
@@ -23,6 +23,16 @@
       "id": "siege",
       "file": "siege/siege.glb",
       "bytes": 355436
+    },
+    {
+      "id": "sculta-equipment-v51",
+      "file": "equipment/sculta_kite_shield.glb",
+      "bytes": 59924
+    },
+    {
+      "id": "fantasy-horse-v51",
+      "file": "horses/fantasy-horse.glb",
+      "bytes": 69432
     }
   ],
   "assets": [
@@ -98,12 +108,12 @@
     },
     {
       "id": "kite-shield",
-      "pack": "equipment",
-      "root": "ASSET_kite-shield",
+      "pack": "sculta-equipment-v51",
+      "root": "ASSET_sculta-kite-shield-v51",
       "pivot": "attachment",
-      "triangles": 216,
+      "triangles": 724,
       "nodes": [
-        "SM_kite_shield"
+        "SM_sculta_kite_shield-v51"
       ]
     },
     {
@@ -341,18 +351,20 @@
     },
     {
       "id": "fantasy-horse",
-      "pack": "characters",
-      "root": "ASSET_fantasy-horse",
+      "pack": "fantasy-horse-v51",
+      "root": "ASSET_fantasy-horse-v51",
       "pivot": "ground",
-      "triangles": 1350,
+      "triangles": 1928,
+      "sourceForward": "-Z",
+      "engineRotationYDegrees": 180,
       "nodes": [
-        "Horse_Body",
-        "Horse_Head",
-        "Horse_Leg_0_0",
-        "Horse_Leg_0_1",
-        "Horse_Leg_1_0",
-        "Horse_Leg_1_1",
-        "Horse_Tail"
+        "Horse_Body_V51",
+        "Horse_Head_V51",
+        "Horse_Leg_0_0_V51",
+        "Horse_Leg_0_1_V51",
+        "Horse_Leg_1_0_V51",
+        "Horse_Leg_1_1_V51",
+        "Horse_Tail_V51"
       ]
     },
     {
@@ -436,6 +448,96 @@
         "Banner_Staff",
         "Banner_Flag"
       ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "hero_ally",
+      "file": "actors/hero_ally.glb",
+      "lodFile": "actors/hero_ally_lod.glb",
+      "triangles": 9631,
+      "bytes": 1203592,
+      "materials": 2,
+      "lodTrianglesPerPose": [
+        2299,
+        2299
+      ],
+      "lodBytes": 758104,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death"
+      ],
+      "source": "VRM1_Constraint_Twist_Sample",
+      "license": "VRM Public License 1.0"
+    },
+    {
+      "id": "troop_ally",
+      "file": "actors/troop_ally.glb",
+      "lodFile": "actors/troop_ally_lod.glb",
+      "triangles": 9744,
+      "bytes": 1236028,
+      "materials": 2,
+      "lodTrianglesPerPose": [
+        2300,
+        2300
+      ],
+      "lodBytes": 987088,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death"
+      ],
+      "source": "AvatarSample_B",
+      "license": "VRM Public License 1.0"
+    },
+    {
+      "id": "hero_enemy",
+      "file": "actors/hero_enemy.glb",
+      "lodFile": "actors/hero_enemy_lod.glb",
+      "triangles": 9631,
+      "bytes": 1203508,
+      "materials": 2,
+      "lodTrianglesPerPose": [
+        2299,
+        2299
+      ],
+      "lodBytes": 757796,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death"
+      ],
+      "source": "VRM1_Constraint_Twist_Sample",
+      "license": "VRM Public License 1.0"
+    },
+    {
+      "id": "troop_enemy",
+      "file": "actors/troop_enemy.glb",
+      "lodFile": "actors/troop_enemy_lod.glb",
+      "triangles": 9744,
+      "bytes": 1234396,
+      "materials": 2,
+      "lodTrianglesPerPose": [
+        2300,
+        2300
+      ],
+      "lodBytes": 985608,
+      "animations": [
+        "Idle",
+        "Run",
+        "Attack",
+        "Block",
+        "Death"
+      ],
+      "source": "AvatarSample_B",
+      "license": "VRM Public License 1.0"
     }
   ]
 }

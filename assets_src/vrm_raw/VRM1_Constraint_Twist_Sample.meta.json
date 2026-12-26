@@ -1,0 +1,40 @@
+{
+  "id": "VRM1_Constraint_Twist_Sample",
+  "file": "VRM1_Constraint_Twist_Sample.vrm",
+  "source": "https://github.com/vrm-c/vrm-specification/blob/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm",
+  "download": "https://raw.githubusercontent.com/vrm-c/vrm-specification/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm",
+  "license": "VRM Public License 1.0",
+  "licenseUrl": "https://vrm.dev/en/licenses/1.0/",
+  "authors": [
+    "pixiv Inc."
+  ],
+  "copyright": "(c) 2022 pixiv Inc.",
+  "attributionRequired": false,
+  "bytes": 10776032,
+  "sha256": "12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2",
+  "triangles": 36470,
+  "materials": 13,
+  "meshes": 3,
+  "skinCount": 3,
+  "humanoidBoneCount": 54,
+  "hasUV": true,
+  "meta": {
+    "allowAntisocialOrHateUsage": false,
+    "allowExcessivelySexualUsage": true,
+    "allowExcessivelyViolentUsage": true,
+    "allowPoliticalOrReligiousUsage": true,
+    "allowRedistribution": true,
+    "authors": [
+      "pixiv Inc."
+    ],
+    "avatarPermission": "everyone",
+    "commercialUsage": "corporation",
+    "copyrightInformation": "(c) 2022 pixiv Inc.",
+    "creditNotation": "unnecessary",
+    "licenseUrl": "https://vrm.dev/licenses/1.0/",
+    "modification": "allowModificationRedistribution",
+    "name": "VRM1_Constraint_Twist_Sample",
+    "thumbnailImage": 18,
+    "version": "v1.0.1"
+  }
+}
